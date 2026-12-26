@@ -47,18 +47,25 @@
     passive: {label: "Passive", bet: 0.6, call: 1.3, say: "rarely moves in first, calls too much"},
   };
 
-  /* Opening rows by players behind (the engine's "Play to win" rows, ranges.py): deep, and with 25bb or less. */
+  /* Opening rows by players behind, deep and with 25bb or less.  They are the quick guide's "Play to win" rows
+     (written for a big blind ante: 2.5bb in the pot) one seat tighter for the first three seats, because here
+     there is no ante and 1.5bb to win; the button's is about a solver's width three-handed without an ante
+     (40% of hands with 25bb).  On the bubble a seat with two or more players behind plays the row of the seat
+     before it (squeeze). */
+  const SB_ROW = "22+, A2s+, K2s+, Q2s+, J4s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A2o+, K5o+, Q8o+, J8o+, T8o+, 98o";
   const ROWS = {
-    deep: {5: "22+, A2s+, K7s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, ATo+, KTo+, QJo",
-           4: "22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 86s+, 76s, 65s, 54s, A9o+, KTo+, QTo+, JTo",
-           3: "22+, A2s+, K2s+, Q6s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A7o+, A5o, K9o+, Q9o+, J9o+, T9o",
-           2: "22+, A2s+, K2s+, Q2s+, J4s+, T6s+, 95s+, 85s+, 74s+, 64s+, 53s+, A2o+, K7o+, Q8o+, J8o+, T8o+, 98o, 87o",
-           1: "22+, A2s+, K2s+, Q2s+, J4s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A2o+, K5o+, Q8o+, J8o+, T8o+, 98o"},
-    short: {5: "44+, A2s+, K7s+, Q8s+, J9s+, T9s, ATo+, KTo+, QJo",
-            4: "44+, A2s+, K5s+, Q8s+, J9s+, T9s, A9o+, KTo+, QTo+, JTo",
-            3: "22+, A2s+, K2s+, Q6s+, J9s+, T9s, A7o+, A5o, K9o+, Q9o+, J9o+, T9o",
-            2: "22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A2o+, K8o+, Q9o+, J9o+, T9o",
-            1: "22+, A2s+, K2s+, Q2s+, J4s+, T6s+, 96s+, 85s+, 75s+, 64s+, 54s, A2o+, K5o+, Q8o+, J8o+, T8o+, 98o"},
+    deep: {6: "55+, A8s+, A5s-A4s, K9s+, Q9s+, J9s+, T9s, ATo+, KJo+",
+           5: "44+, A7s+, A5s-A3s, K9s+, Q9s+, J9s+, T9s, 98s, ATo+, KJo+",
+           4: "33+, A2s+, K8s+, Q9s+, J9s+, T8s+, 98s, 87s, ATo+, KJo+, QJo",
+           3: "22+, A2s+, K5s+, Q8s+, J8s+, T8s+, 97s+, 87s, 76s, 65s, A9o+, KTo+, QTo+, JTo",
+           2: "22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 96s+, 86s+, 75s+, 65s, 54s, A2o+, K8o+, Q9o+, J9o+, T9o",
+           1: SB_ROW},
+    short: {6: "66+, A9s+, A5s, KTs+, QTs+, JTs, AJo+, KQo",
+            5: "55+, A8s+, A5s-A4s, K9s+, Q9s+, J9s+, T9s, ATo+, KJo+",
+            4: "44+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, ATo+, KJo+, QJo",
+            3: "22+, A2s+, K7s+, Q8s+, J8s+, T8s+, 98s, 87s, A9o+, KTo+, QTo+, JTo",
+            2: "22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 86s+, 76s, 65s, A2o+, K8o+, Q9o+, J9o+, T9o",
+            1: SB_ROW},
     hu: "22+, A2s+, K2s+, Q2s+, J2s+, T2s+, 92s+, 82s+, 73s+, 63s+, 52s+, 43s, A2o+, K2o+, Q2o+, J3o+, T5o+, 95o+, 85o+, 75o+, 65o, 54o",
   };
   const PREMIUM = "QQ+, AKs, AKo", JAM = "77-22, A9s-A2s, AJo-A8o, KQo";
@@ -111,14 +118,15 @@
   function create(E) {
     const COMBOS = E.COMBOS, HANDS = E.HANDS;
     const rows = {deep: {}, short: {}, hu: parseRange(ROWS.hu)};
-    for (const k of [1, 2, 3, 4, 5]) { rows.deep[k] = parseRange(ROWS.deep[k]); rows.short[k] = parseRange(ROWS.short[k]); }
+    for (const k of [1, 2, 3, 4, 5, 6]) { rows.deep[k] = parseRange(ROWS.deep[k]); rows.short[k] = parseRange(ROWS.short[k]); }
     const premium = parseRange(PREMIUM), jam = parseRange(JAM);
     const widthOf = (R) => { let s = 0; for (let h = 0; h < NH; h++) s += COMBOS[h] * R[h]; return s / 1326; };
-    /* the hands a seat raises first in: n players, i his place in the order of play, eff his stack in play */
-    function openRow(n, i, eff) {
+    /* the hands a seat raises first in: n players, i his place in the order of play, eff his stack in play;
+       squeeze: one more player out means a prize */
+    function openRow(n, i, eff, squeeze) {
       if (n === 2) return rows.hu;
-      const behind = Math.min(5, n - 1 - i);
-      return (eff <= 25 ? rows.short : rows.deep)[Math.max(1, behind)];
+      const behind = n - 1 - i;
+      return (eff <= 25 ? rows.short : rows.deep)[behind <= 1 ? 1 : Math.min(6, behind + (squeeze ? 1 : 0))];
     }
     /* a range scaled to factor times its width: the best hands first */
     function scaled(R, factor) {
@@ -151,10 +159,13 @@
       this.profiles = input.profiles || [];
       this.runs = new Map();
       this.names = seatNames(this.n);
+      this.squeeze = this.n > 2 && this.n - this.prizes.length <= 1;
+      this.kept = new Map();
     }
+    Table.prototype.row = function (i, eff) { return openRow(this.n, i, eff, this.squeeze); };
     Table.prototype.run = function (key, make) {
       let run = this.runs.get(key);
-      if (!run) { run = E.begin(make(), {}); run.want = this.n >= 5 ? 70 : 90; this.runs.set(key, run); }
+      if (!run) { run = E.begin(make(), {}); run.want = this.n >= 5 ? 70 : 90; run.key = key; this.runs.set(key, run); }
       return run;
     };
     /* work on a run for about ms milliseconds; true when it is finished */
@@ -174,9 +185,10 @@
     Table.prototype.shaped = function (run, hero) {
       const profiles = this.profiles.map((p, k) => (k === hero || std(p) ? null : p));
       if (!profiles.some(Boolean)) return run.sol;
-      const key = "shape:" + hero;
-      if (run[key]) return run[key];
-      return (run[key] = run.sol.against(profiles));
+      /* kept by the table, not by the run: tables with other kinds of player may share a solved game */
+      const key = "shape:" + run.key + ":" + hero;
+      if (!this.kept.has(key)) this.kept.set(key, run.sol.against(profiles));
+      return this.kept.get(key);
     };
     Table.prototype.eff = function (hero, others) {
       let most = 0;
@@ -204,7 +216,7 @@
           const posted = blinds(table), prior = [];
           posted[raiser] = Math.max(posted[raiser], size);
           for (const c of callers) posted[c] = Math.max(posted[c], size);
-          prior[raiser] = scaled(openRow(n, raiser, table.eff(raiser, range(raiser + 1, n))), table.betFactor(raiser));
+          prior[raiser] = scaled(table.row(raiser, table.eff(raiser, range(raiser + 1, n))), table.betFactor(raiser));
           for (const c of callers) prior[c] = limpRange(1);
           return {stacks: table.stacks, prizes: table.prizes, posted, prior, claimer: raiser, acts: [hero].concat(later, [raiser], callers)};
         });
@@ -217,8 +229,11 @@
              caller when the big blind is the one asked (so that he has a decision) */
           return {stacks: table.stacks, prizes: table.prizes, posted, prior, claimer: hero === n - 1 ? limpers[0] : n - 1, acts: [hero].concat(later, limpers)};
         });
-      } else if (q.line === "re_allin") this.run = table.raised(hero, q.size || 2);
-      else throw new Error("no such line: " + q.line);
+      } else if (q.line === "re_allin") {
+        /* what the players behind hold depends on the hands hero raises: the game without a raise comes first */
+        this.pre = table.main();
+        this.make = () => table.raised(hero, q.size || 2);
+      } else throw new Error("no such line: " + q.line);
     }
     const range = (a, b) => { const out = []; for (let k = a; k < b; k++) out.push(k); return out; };
     function blinds(table) {
@@ -227,28 +242,53 @@
       posted[n - 1] = Math.min(1, table.stacks[n - 1]);
       return posted;
     }
+    /* the hands hero raises small first in, as the answer to "nobody in" has them (the game without a raise
+       is solved first if it was not); where that answer raises nothing, his row and the premium hands */
+    Table.prototype.raisers = function (hero) {
+      const key = "raisers:" + hero;
+      if (this.kept.has(key)) return this.kept.get(key);
+      const mine = new Float64Array(NH);
+      let any = false;
+      if (hero < this.n - 1) {
+        this.advance(this.main(), 1e9);
+        const out = new Ask(this, {hero, line: "open"}).build();
+        for (let h = 0; h < NH; h++) if (out.code[h] === "RAISE" || out.code[h] === "RAISE_CALL") { mine[h] = 1; any = true; }
+      }
+      if (!any) { const row = this.row(hero, this.eff(hero, range(hero + 1, this.n))); for (let h = 0; h < NH; h++) mine[h] = row[h] > 0 || premium[h] > 0 ? 1 : 0; }
+      this.kept.set(key, mine);
+      return mine;
+    };
     /* the game after hero's own small raise: the players behind move all-in or fold, hero is asked last */
     Table.prototype.raised = function (hero, size) {
       const n = this.n;
       return this.run(`raised:${hero}:${size}`, () => {
         const posted = blinds(this), prior = [];
         posted[hero] = Math.max(posted[hero], Math.min(size, this.stacks[hero]));
-        const eff = this.eff(hero, range(hero + 1, n)), row = openRow(n, hero, eff), mine = new Float64Array(NH);
-        for (let h = 0; h < NH; h++) mine[h] = row[h] > 0 || premium[h] > 0 ? 1 : 0;
-        prior[hero] = mine;
+        prior[hero] = this.raisers(hero);
         return {stacks: this.stacks, prizes: this.prizes, posted, prior, claimer: hero, acts: range(hero + 1, n).concat([hero])};
       });
     };
 
     Ask.prototype.step = function (ms) {
       if (this.ready) return true;
+      if (this.pre) {
+        if (!this.t.advance(this.pre, ms)) return false;
+        this.pre = null;
+        this.run = this.make();
+        return false;
+      }
       if (!this.t.advance(this.run, ms)) return false;
       this.out = this.build();
       this.ready = true;
       return true;
     };
     /* how far the solving is, 0 to 1 */
-    Ask.prototype.progress = function () { return this.ready ? 1 : Math.min(0.99, this.run.passes / this.run.want); };
+    Ask.prototype.progress = function () {
+      if (this.ready) return 1;
+      const part = (run) => Math.min(0.99, run.passes / run.want);
+      if (this.pre) return 0.5 * part(this.pre);
+      return this.make ? 0.5 + 0.5 * part(this.run) : part(this.run);
+    };
 
     /* For every hand: code (FOLD, ALLIN, RAISE, RAISE_CALL, CALL, CHECK, LIMP), gain (what the play is worth
        over the next best, in big blinds' worth of prize money), close; and what the page says beside it. */
@@ -268,12 +308,26 @@
       if (q.line !== "open") for (const k of q.from || q.limpers || []) others.push(k);
       const eff = t.eff(hero, q.line === "allin" || q.line === "re_allin" ? q.from : others);
       out.eff = eff;
-      const band = closeBand(eff);
+      /* What one big blind more or less is worth to hero, in big blinds' worth of prize money: about one at the
+         start of a game, less near the money, a quarter heads-up in a x4 game (three of the four buy-ins are
+         paid whatever happens).  The band inside which two plays count as equal shrinks with it. */
+      const worth = (() => {
+        const x = Math.min(1, t.stacks[hero] / 2), o = new Float64Array(n);
+        let rest = 0;
+        for (let k = 0; k < n; k++) if (k !== hero) rest += t.stacks[k];
+        const up = E.prizeValues(t.stacks.map((v, k) => (k === hero ? v + x : v - x * v / rest)), t.stacks, t.prizes, T.order, o)[hero];
+        const down = E.prizeValues(t.stacks.map((v, k) => (k === hero ? v - x : v + x * v / rest)), t.stacks, t.prizes, T.order, o)[hero];
+        return Math.min(1, Math.max(0.15, T.scale * (up - down) / (2 * x)));
+      })();
+      const band = closeBand(eff) * worth;
+      out.band = band; out.worth = worth;
 
       if (q.line === "open") {
-        const row = openRow(n, hero, eff), mixTop = n === 2 || hero === n - 2 ? 20 : 16;
+        /* the small blind of three or more acts first after the flop: it moves in, where that earns, up to 20bb */
+        const row = t.row(hero, eff), mixTop = n > 2 && hero === n - 2 ? 20 : 16;
         out.row = row; out.rowWidth = widthOf(row);
-        out.size = eff < 25 ? 2 : 2.2;
+        /* the small blind raises bigger: the big blind acts last after the flop */
+        out.size = n > 2 && hero === n - 2 ? (eff < 25 ? 2.5 : 3) : (eff < 25 ? 2 : 2.2);
         for (let h = 0; h < NH; h++) {
           const d = D[h];
           if (eff < RAISE_FROM) {
@@ -281,15 +335,20 @@
             else { code[h] = d > 0 ? "ALLIN" : "FOLD"; gain[h] = Math.abs(d); close[h] = Math.abs(d) < band; }
           } else if (eff <= mixTop) {
             if (premium[h]) { code[h] = "RAISE_CALL"; gain[h] = d; }
-            else if (d > 0.05) { code[h] = "ALLIN"; gain[h] = d; close[h] = d < band; }
-            else if (row[h] >= 0.5) { code[h] = "RAISE"; gain[h] = 0; close[h] = true; }
+            else if (d > 0) { code[h] = "ALLIN"; gain[h] = d; close[h] = d < band; }
+            else if (row[h] >= 0.5) { code[h] = "RAISE"; gain[h] = 0; }
             else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band; }
           } else {
-            if (row[h] >= 0.5 && jam[h] && d > 0.25 && eff <= 20) { code[h] = "ALLIN"; gain[h] = d; }
+            if ((jam[h] || row[h] < 0.5) && d > 0.25 * worth && eff <= 20) { code[h] = "ALLIN"; gain[h] = d; }
             else if (row[h] >= 0.5) { code[h] = premium[h] && eff <= 40 ? "RAISE_CALL" : "RAISE"; gain[h] = 0; }
             else { code[h] = "FOLD"; gain[h] = Math.max(0, -d); }
           }
         }
+        /* a handful of weak hands is no raising range: where the row leaves fewer than 3% of hands to raise
+           beside the premium ones, they fold */
+        let weak = 0;
+        for (let h = 0; h < NH; h++) if (code[h] === "RAISE") weak += COMBOS[h] / 1326;
+        if (weak > 0 && weak < 0.03) for (let h = 0; h < NH; h++) if (code[h] === "RAISE") { code[h] = "FOLD"; gain[h] = Math.max(0, -D[h]); close[h] = D[h] > -band; }
         out.raises = code.some((c) => c === "RAISE" || c === "RAISE_CALL");
       } else if (q.line === "allin" || q.line === "re_allin") {
         /* a call that leaves chips behind with players still to act is made as an all-in */
@@ -302,20 +361,32 @@
         let pot = 0;
         for (let k = 0; k < n; k++) pot += posted[k];
         const toCall = Math.min(size, t.stacks[hero]) - posted[hero], price = toCall / (pot + toCall);
-        const bb = hero === n - 1, last = raiser === n - 2 && callers.length === 0;
+        /* the big blind acts last after the flop against the small blind alone; heads-up the raiser is the button */
+        const bb = hero === n - 1, last = n > 2 && raiser === n - 2 && callers.length === 0;
         const er = T.hold[raiser].eqv, ec = callers.map((c) => T.hold[c].eqv);
         out.price = price; out.toCall = toCall; out.raiser = raiser; out.callers = callers; out.size = size;
         out.raiseWidth = T.hold[raiser].width;
+        /* the big blind's call, in prize money like the all-in: he wins the pot with the share of his equity
+           the hand keeps, or loses the call to the raiser */
+        const pays = bb && toCall > 0 && toCall < t.stacks[hero] - posted[hero];
+        let vWin = 0, vLose = 0;
+        if (pays) {
+          const final = t.stacks.map((v, k) => v - posted[k]), o = new Float64Array(n);
+          final[hero] += pot;
+          vWin = E.prizeValues(final, t.stacks, t.prizes, T.order, o)[hero];
+          final[hero] -= pot + toCall; final[raiser] += pot + toCall;
+          vLose = E.prizeValues(final, t.stacks, t.prizes, T.order, o)[hero];
+        }
         for (let h = 0; h < NH; h++) {
           const d = D[h];
           let callWorth = -1, eq = er[h];
           if (ec.length) { let o = (1 - eq) / Math.max(0.02, eq); for (const e of ec) o += (1 - e[h]) / Math.max(0.02, e[h]); eq = 1 / (1 + o); }
           const keep = realised(h, eff, last);
           const margin = CALL_MARGIN * (ec.length ? 2 / (2 + ec.length) : 1);
-          if (bb && toCall > 0 && toCall < t.stacks[hero] - posted[hero]) callWorth = eq * keep * (pot + toCall) - toCall;
-          const canCall = bb && callWorth > -1 && eq * keep >= price + margin;
-          if (d > 0 && (!canCall || d >= callWorth)) { code[h] = "ALLIN"; gain[h] = d - (canCall ? Math.max(0, callWorth) : 0); close[h] = d < band; }
-          else if (canCall) { code[h] = "CALL"; gain[h] = callWorth - Math.max(0, d); close[h] = eq * keep < price + margin + 0.03; }
+          if (pays) callWorth = (vLose + Math.min(0.95, eq * keep) * (vWin - vLose) - parts.fold[h]) * T.scale;
+          const canCall = pays && callWorth > 0 && eq * keep >= price + margin;
+          if (d > 0 && (!canCall || d >= callWorth)) { code[h] = "ALLIN"; gain[h] = d - (canCall ? callWorth : 0); close[h] = gain[h] < band; }
+          else if (canCall) { code[h] = "CALL"; gain[h] = callWorth - Math.max(0, d); close[h] = eq * keep < price + margin + 0.03 || (d > 0 && gain[h] < band); }
           else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band || (bb && eq * keep >= price); }
         }
         out.eq = er; out.keepLast = last;
@@ -390,20 +461,35 @@
        read(h) once it is done: [{player, name, code, gain}] */
     Table.prototype.plan = function (hero, size) {
       const run = this.raised(hero, size), t = this;
-      return {run, read(h) {
+      let rows = null;
+      const solved = () => {
         if (!run.done) return null;
-        const T = run.T, sol = t.shaped(run, hero), D = new Float64Array(NH), list = [];
+        if (rows) return rows;
+        const T = run.T, sol = t.shaped(run, hero);
+        rows = [];
         for (let k = hero + 1; k < t.n; k++) {
-          const id = hero * T.full + (((1 << k) | T.start) & T.before[hero]);
-          if (!sol.R[id]) continue;
-          sol.delta(hero, ((1 << k) | T.start) & T.before[hero], D);
-          list.push({player: k, name: t.names[k], code: D[h] > 0 ? "CALL" : "FOLD", gain: Math.abs(D[h] * T.scale)});
+          const mask = ((1 << k) | T.start) & T.before[hero];
+          if (!sol.R[hero * T.full + mask]) continue;
+          const D = new Float64Array(NH);
+          sol.delta(hero, mask, D);
+          for (let h = 0; h < NH; h++) D[h] *= T.scale;
+          rows.push({player: k, name: t.names[k], D});
         }
-        return list;
-      }};
+        return rows;
+      };
+      return {run,
+        read(h) { const r = solved(); return r && r.map((x) => ({player: x.player, name: x.name, code: x.D[h] > 0 ? "CALL" : "FOLD", gain: Math.abs(x.D[h])})); },
+        /* for every hand: 2 it calls every player's all-in, 1 some, 0 none */
+        calls() {
+          const r = solved();
+          if (!r) return null;
+          const out = new Uint8Array(NH);
+          for (let h = 0; h < NH; h++) { let c = 0; for (const x of r) if (x.D[h] > 0) c++; out[h] = r.length && c === r.length ? 2 : c ? 1 : 0; }
+          return out;
+        }};
     };
 
-    return {table: (input) => new Table(input), parseRange, openRow, widthOf, realised, seatNames, HANDS};
+    return {table: (input) => new Table(input), parseRange, openRow, widthOf, realised, seatNames, HANDS, rows};
   }
 
   /* What a round of folding costs: the stack when the big blind reaches the seat, and back in the same seat a

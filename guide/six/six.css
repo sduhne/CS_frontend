@@ -4,6 +4,11 @@
 .map.tall{aspect-ratio:9/6;max-width:460px}
 .map.tall .pod{min-width:54px}
 
+/* six wheels and six seats in one row each, down to the narrowest phone */
+.field.game .chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.field.game .chip{min-width:0;padding:0 2px}
+.seats .chip{min-width:0}
+
 /* a stack row: the seat, the kind of player, the stack, out of the game */
 .sstacks.six .srow{gap:6px}
 .sstacks.six .sname{flex:1 1 auto;min-width:0;padding:0 6px 0 10px}
@@ -24,9 +29,11 @@
 .bar{height:4px;margin-top:10px;border-radius:2px;background:var(--line);overflow:hidden}
 .bar span{display:block;height:100%;background:var(--yellow);transition:width .12s linear}
 
-/* the drill */
-.drill .ask{margin-top:12px;font-size:15px;line-height:1.4;color:var(--white);text-align:center}
-.drill .ask b{font:800 22px/1 var(--display);padding:3px 7px;border-radius:6px;background:var(--white);color:var(--ink)}
+/* the drill: on a phone its card comes before the answer, which is hidden until you have said yours */
+.guide.drilling #inputs{order:0}
+.drill > .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.drill .ask{margin-top:12px;font-size:15px;line-height:1.5;color:var(--white);text-align:center}
+.drill .ask b{font:800 22px/1 var(--display);padding:3px 7px;margin-right:4px;border-radius:6px;background:var(--white);color:var(--ink)}
 .drill .ask.good{color:var(--win)}
 .drill .ask.bad{color:var(--hot)}
 .drill .choices{display:flex;gap:8px;margin-top:12px}
@@ -40,6 +47,18 @@
 
 @media (hover:hover){
   .prof:hover,.out:hover{border-color:var(--white);color:var(--white)}
+}
+@media (min-width:560px){
+  .sstacks.six + .presets{grid-template-columns:repeat(12,1fr)}
+}
+@media (max-width:479px){                      /* a phone: three buttons beside the name, so Next hand is the short word; */
+  .next .long{display:none}                    /* and while the answer is in the bar, the drill button makes room for it */
+  .next .short{display:inline}
+  .top.away .drillbtn{display:none}
+}
+@media (max-width:359px){                      /* the narrowest phones: the mark stands for the name */
+  .brand .word{display:none}
+  .field.game .chip{font-size:13px}
 }
 @media (max-width:399px){
   .sstacks.six .stepper button{width:30px}

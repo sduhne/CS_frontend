@@ -1,8 +1,10 @@
 // The page's solver against exact solutions (files made by tools/spin6_check.py): node tools/spin6_compare.js [--passes N] file.json ...
+// Without --passes the tables are solved as the page solves them (the coach's own number of passes and its rule for stopping).
 const path = require("path");
 const fs = require("fs");
 const Spin6 = require(path.join(__dirname, "..", "guide", "six", "engine.js"));
 const E = Spin6.create(require(path.join(__dirname, "..", "guide", "six", "eq.js")), process.env.SPIN6_NO_THREE ? null : require(path.join(__dirname, "..", "guide", "six", "three.js")));
+const C = require(path.join(__dirname, "..", "guide", "six", "coach.js")).create(E);
 
 const args = process.argv.slice(2);
 let passes = 0;
@@ -12,15 +14,18 @@ const rows = [], byKind = {};
 for (const file of args) {
   const d = JSON.parse(fs.readFileSync(file, "utf8"));
   const t0 = Date.now();
-  const sol = E.solve({stacks: d.stacks, prizes: d.prizes}, passes ? {iters: passes} : {});
-  const ms = Date.now() - t0, T = sol.T, f = T.full, top = Math.max(...d.stacks);
+  let sol;
+  if (passes) sol = E.solve({stacks: d.stacks, prizes: d.prizes}, {iters: passes});
+  else { const t = C.table({stacks: d.stacks, prizes: d.prizes}), run = t.main(); t.advance(run, 1e9); sol = run.sol; }
+  const ms = Date.now() - t0, T = sol.T, f = T.full, top = Math.max(...d.stacks), D = new Float64Array(169);
   const band = Math.max(0.05, 0.008 * top);
   let loss = 0, nodes = 0, worst = 0, worstAt = "", differ = 0;
   for (const node of d.nodes) {
     const bits = pop(node.mask);
     if (bits > 2 || node.trembled || node.samples <= 0) continue;
-    const D = sol.D[sol.id(node.player, node.mask)];
-    if (!D) continue;
+    const id = sol.id(node.player, node.mask);
+    if (!sol.R[id]) continue;
+    sol.delta(node.player, id - node.player * f, D);
     let l = 0, df = 0, wj = 0, we = 0;
     for (let h = 0; h < 169; h++) {
       const c = E.COMBOS[h] / 1326, e = node.ev[h] / 100, j = D[h] * T.scale;

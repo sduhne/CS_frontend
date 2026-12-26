@@ -411,6 +411,7 @@ numbers and what they were checked against.
 
 ```bash
 node tools/spin6_test.js                         # the solver's and the coach's tests (tests/test_six.py runs it)
+NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright)
 python3 tools/spin6_check.py --work DIR          # the page's solver against the exact one: 31 tables, about an hour, needs gcc
 python3 tools/spin6_check.py --work DIR --compare   # compare again without solving
 python3 tools/build_spin6_data.py                # hand-against-hand equities -> guide/six/eq.js
@@ -447,25 +448,42 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   all-in); a small raise (a game in which the raiser holds his raising range, has the raise in the pot and
   is asked last; in the big blind also the call by its price); players who only called (the big blind
   checks what does not move in).
+- **First in with 13bb or more.** The opening rows are written for a game without an ante, so they are
+  tighter than the tournament rows: with 25bb or less 15% first of six, 18% second, 25% cutoff, 40% button,
+  50% small blind (the playbook lists them). When one more player out means a prize, every seat but the
+  small blind plays the row of the seat before it. Raises are to 2bb under 25bb and 2.2bb from there, the
+  small blind's to 2.5bb and 3bb. With 13 to 16bb (the small blind of three or more: to 20bb) a hand whose
+  all-in earns moves in and the rest of the row raises small; a rest under 3% of hands folds. QQ+ and AK
+  raise small from 12bb. The game after the raise is solved for the hands the page raises: the
+  answer's tag says "call any all-in", "call some all-ins" or "fold to an all-in", and the chart gives the
+  raises that call every all-in their own colour. A hand that raises small while its all-in also earns is a
+  judgment of the rows, not a priced choice: say so if the user asks why not all-in.
 - **Kinds of player.** Standard, Tight (moves in and calls with 0.7 times the solved hands), Calls wide
   (calls with 1.6 times), Wild (moves in 1.6, calls 1.5), Passive (moves in 0.6, calls 1.3): the answer is
   then the best reply to those ranges. "Everybody" sets all of them. Against callers who call too much the
   weak all-ins go; against a wild all-in the calls widen.
 - **The numbers** are big blinds' worth of prize money. "A call needs 52%, by chips alone 38%" is the cost
-  of going out: quote both when the user doubts a fold.
+  of going out: quote both when the user doubts a fold. Heads-up the numbers are small (in a x4 game a big
+  blind of chips is worth a quarter of one: three of the four buy-ins are paid whatever happens), and the
+  band for a close play shrinks with them. The big blind's call of a small raise is counted in the same
+  money as the all-in it is set against.
 - **The drill** (the Drill button): a spot dealt at random (players left, stacks, seat, a hand that is not a
-  coin flip), the answer hidden until the user says theirs, then the answer and what the miss gave up, with
-  a running score. This is what to point the user to for training.
+  coin flip; first in, or against one all-in), the answer hidden until the user says theirs, then the answer
+  and what the miss gave up, with a running score. A close hand counts as right either way, and so does an
+  all-in that earns where the page raises small. This is what to point the user to for training.
 - **When an answer looks wrong**, ask for the line over the chart and the stacks in the slab's corner, and
   run the same table with the `node -e` line above (`line`: open, allin with `from`, raise with `from` and
   `size`, limp with `limpers`, re_allin). If Node says the same, the cause is in the solver or the coach; if
   not, in `guide/six/six.js`. For the solver itself, `tools/spin6_check.py` is the judge.
-- **Checked**: against the exact solver with prizes (`tools/aof_solver.c`, `AOF_PRIZES`) on tables of three
-  to six players, less than a thousandth of a big blind a decision on average; the page through its own
-  buttons in a browser. Numbers in the playbook.
-- **Limits.** The prize model knows this hand only: not that the blinds go up (the page's blinds clock shows
-  what folding costs). Small raises and calls are rules on top of the solved game, not solved, and nothing
-  after the flop. The kinds of player are fixed multiples of the solved ranges. No whole games were
+- **Checked**: against the exact solver with prizes (`tools/aof_solver.c`, `AOF_PRIZES`) on 31 tables of
+  three to six players, about a thousandth of a big blind a decision at most; the page through its own
+  buttons in a browser (`tools/spin6_page_check.js`, 95 checks, ten of them all 169 answers against the
+  coach asked directly). Numbers in the playbook.
+- **Limits.** The prize model knows this hand only: not that the blinds go up, nor who posts the big blind
+  next (the page's blinds clock shows what folding costs). It is too tight for a stack of a few big blinds
+  just before its big blind (button of three with 2.5bb: 15% of hands): say so when the user finds such a
+  fold tight. Small raises and calls are rules on top of the solved game, not solved, and nothing after the
+  flop. The kinds of player are fixed multiples of the solved ranges. No whole games were
   simulated and nothing was measured against results: do not quote a win rate. An even player loses the 7%
   fee. Checked in headless Chromium on Linux only: never on the user's phone or on Windows. Say so.
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
@@ -473,7 +491,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   the poker client.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`); the guide was
   taken down there on 7 December 2026 and put back on 26 December, both on the owner's word in the Menlo
-  Gaming session. A new page goes up through that session, which asks the owner.
+  Gaming session. A new page goes up through that session, which asks the owner. The owner set one login
+  of their own for the page that day: from outside only the redirect and the refusal without a login can
+  be checked, and the Menlo Gaming session compares the files' hashes on the server.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

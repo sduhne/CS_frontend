@@ -1629,17 +1629,43 @@ way round (one prize, chips are money), which is why its tables are wrong for th
   folded took with them (by expected count of each rank), and pots of three from dealt cards
   (`guide/six/three.js`, made by `tools/gen_threeway.c` and `tools/build_spin6_three.js`).
 - **The coach** (`guide/six/coach.js`) asks it the right question. Nobody in: the all-in's worth; with 13bb
-  or more the hands of the seat's opening row that do not earn as an all-in raise small ("Play to win" rows).
+  or more the hands of the seat's opening row that do not earn as an all-in raise small (the rows are below).
   Players all-in: the solved call. A small raise in front: a game of its own, in which the raiser has his
   raise in the pot, holds his raising range and is asked last whether he calls; in the big blind also the
   call, by its price and the share of its equity the hand keeps. Players who only called: the same with
   their calls in the pot; the big blind checks what does not move in. After your own raise: a game in which
-  you have your raise in and are asked last.
+  you have your raise in, hold the hands the page raises there, and are asked last. The chart shows it: a
+  raise that calls every all-in behind it has its own colour, and the answer says "call any all-in", "call
+  some all-ins" or "fold to an all-in".
 - **The kind of player** makes his ranges wider or narrower than solved (Tight 0.7 times, Calls wide: calls
   1.6 times, Wild: moves in 1.6 and calls 1.5 times, Passive: moves in 0.6 and calls 1.3 times), and the
   answer is the best reply to that.
 - **The numbers** are in big blinds' worth of prize money: what a play adds to the share of the prizes,
-  times the chips in play over the prizes.
+  times the chips in play over the prizes. At the start of a game a big blind of chips is worth about one
+  such big blind; near the money less; heads-up in a x4 game a quarter, because three of the four buy-ins
+  are paid whatever happens. The band inside which two plays count as close (0.05bb, or 0.008bb for each
+  big blind in play) shrinks in the same proportion, and the big blind's call of a raise is counted in the
+  same money as the all-in it is set against.
+
+The opening rows, by the number of players still to act (the game has no ante, so they are tighter than the
+tournament rows, which count a big blind ante):
+
+| Players behind | Seat at six | 25bb or less | Deeper |
+|---|---|---|---|
+| 5 | UTG | 15%: 55+, A8s+, A5s-A4s, K9s+, Q9s+, J9s+, T9s, ATo+, KJo+ | 17% |
+| 4 | HJ | 18%: 44+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, ATo+, KJo+, QJo | 20% |
+| 3 | CO | 25%: 22+, A2s+, K7s+, Q8s+, J8s+, T8s+, 98s, 87s, A9o+, KTo+, QTo+, JTo | 26% |
+| 2 | BTN | 40%: 22+, A2s+, K2s+, Q5s+, J7s+, T7s+, 97s+, 86s+, 76s, 65s, A2o+, K8o+, Q9o+, J9o+, T9o | 41% |
+| 1 | SB | 50% | 50% |
+
+- **Sizes**: 2bb with less than 25bb in play, 2.2bb from there; the small blind 2.5bb and 3bb.
+- **13 to 16bb** (the small blind of three or more players, who acts first after the flop: to 20bb): a hand
+  whose all-in earns moves in; the rest of the row raises small, unless that rest is under 3% of hands,
+  which is no raising range: it folds. QQ+ and AK raise small at every depth from 12bb. Deeper, pairs up to
+  77, the suited aces up to A9s, AJo to A8o and KQo still move in up to 20bb when that earns a quarter of
+  a big blind, and so does a hand outside the row.
+- **One more player out means a prize** (three left in a x4 game, four in a x10): every seat but the small
+  blind plays the row of the seat before it. Heads-up the button plays four hands in five.
 
 ### What it was checked against
 
@@ -1664,18 +1690,27 @@ way round (one prize, chips are money), which is why its tables are wrong for th
   page's solver gives up 0.0004 to 0.0005bb a decision first in and against one all-in, and 0.002bb calling
   two all-ins.
 - **Heads-up with 10bb**: 57.8% of hands move in and 37.4% call; the published equilibrium is 58% and 37%.
-- **The page**: every line, the kinds of player, players out, next hand and the drill, through the page's
-  own buttons in a browser (25 checks); `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver
-  and the coach to twelve properties.
+- **The page**: every line, the kinds of player, stacks, players out, next hand, the plan after a raise, the
+  bar at the top, the drill and windows from 320 to 1280 wide, through the page's own buttons in a browser
+  (`tools/spin6_page_check.js`, 95 checks); at ten of them all 169 answers on the page are compared with the
+  coach asked directly. `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver and the coach
+  to fifteen properties.
+- **Heads-up against a small raise with 20bb**: the big blind moves in with 25% of hands and calls with 43%,
+  69% in all; a published solver figure for that spot is about 70% (the engine of the earlier guide: 24%
+  and 45%).
 
 ### Limits
 
 - **The prize model knows this hand only.** It does not know that the blinds go up, or who is the big blind
   next. In a x4 game, where a level is a hand or two, a stack that folds is worth less than the model says:
   the blinds clock on the page shows by how much, and a close fold with the blinds coming is better played.
+  It matters most for a stack of a few big blinds just before its big blind: on the button of three with
+  2.5bb the page moves in with 15% of hands, and a model that plays the next hands out would move in with
+  more. How many more was not measured.
 - **Everybody moves all-in or folds in the solved game.** Small raises and calls are rules on top of it (the
   opening rows are written by hand from standard ranges, the big blind's call goes by a formula), not solved,
-  and play after the flop is not covered.
+  and play after the flop is not covered. Where the page raises small and the all-in earns as well, it
+  cannot price the one against the other.
 - **The kinds of player are assumptions**: fixed multiples of the solved ranges. A player's real ranges can
   be any shape.
 - **It takes a moment.** About a second for six players on a desktop; fewer players are much faster. On a

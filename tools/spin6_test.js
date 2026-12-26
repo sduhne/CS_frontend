@@ -109,10 +109,61 @@ test("the coach: every line gives every hand a play", () => {
   assert.strictEqual(back.code[H["K9o"]], "FOLD");
 });
 
+test("the coach: after a small raise, the game is the one of the hands that raise", () => {
+  const t = C.table({stacks: [20, 20, 20], prizes: X4});
+  const open = answer(t, {hero: 0, line: "open"}).answer(), mine = t.raisers(0);
+  for (let h = 0; h < 169; h++) assert.strictEqual(mine[h] > 0, open.code[h] === "RAISE" || open.code[h] === "RAISE_CALL", E.HANDS[h]);
+  const plan = t.plan(0, open.size);
+  while (!t.advance(plan.run, 1000)) { /* until it is solved */ }
+  const calls = plan.calls(), rows = plan.read(H["AA"]);
+  assert.deepStrictEqual(rows.map((r) => [r.name, r.code]), [["SB", "CALL"], ["BB", "CALL"]]);
+  assert.strictEqual(calls[H["AA"]], 2);
+  assert.strictEqual(calls[H["K9o"]], 0);
+  /* asked from the other side, the same game answers: the same call, hand for hand */
+  const back = answer(t, {hero: 0, line: "re_allin", from: [2], size: open.size}).answer();
+  for (const h of ["AA", "QQ", "AQo", "K9o", "76s"]) assert.strictEqual(back.code[H[h]], plan.read(H[h])[1].code, h);
+});
+
+test("the coach: the big blind's call is counted in prize money, like the all-in", () => {
+  /* heads-up three of the four buy-ins are paid whatever happens: a big blind is worth a quarter of one there,
+     and a call counted in chips would beat every all-in (it once did: aces only called) */
+  const hu = C.table({stacks: [20, 20], prizes: X4});
+  const twenty = answer(hu, {hero: 1, line: "raise", from: [0], size: 2}).answer();
+  assert.ok(Math.abs(twenty.worth - 0.25) < 0.01, `a big blind heads-up in a x4 game: ${twenty.worth}`);
+  assert.strictEqual(twenty.code[H["AA"]], "ALLIN");
+  assert.strictEqual(twenty.code[H["T9s"]], "CALL");
+  assert.strictEqual(twenty.code[H["72o"]], "FOLD");
+  /* published for this spot: the big blind plays about 70% of hands (the earlier guide's engine: 24% all-in, 45% call) */
+  assert.ok(share(twenty, ["ALLIN"]) > 0.15 && share(twenty, ["ALLIN"]) < 0.35, `all-in ${share(twenty, ["ALLIN"])}`);
+  assert.ok(share(twenty, ["CALL"]) > 0.3 && share(twenty, ["CALL"]) < 0.55, `call ${share(twenty, ["CALL"])}`);
+  assert.ok(Math.abs(share(twenty, ["ALLIN", "CALL"]) - 0.7) < 0.06, `plays ${share(twenty, ["ALLIN", "CALL"])}`);
+  /* heads-up the raiser is the button: the big blind acts first after the flop and keeps less of its equity */
+  assert.strictEqual(twenty.keepLast, false);
+  const eight = answer(C.table({stacks: [8, 8], prizes: X4}), {hero: 1, line: "raise", from: [0], size: 2}).answer();
+  assert.ok(share(eight, ["ALLIN"]) > 0.4, `with 8bb the big blind moves in: ${share(eight, ["ALLIN"])}`);
+  /* against the small blind of three the big blind acts last */
+  const three = answer(C.table({stacks: [15, 15, 15], prizes: X4}), {hero: 2, line: "raise", from: [1], size: 2.5}).answer();
+  assert.strictEqual(three.keepLast, true);
+  /* at the start of a game a big blind is worth about a big blind */
+  const six = answer(C.table({stacks: [15, 15, 15, 15, 15, 15], prizes: X4}), {hero: 5, line: "raise", from: [3], size: 2}).answer();
+  assert.ok(six.worth > 0.85 && six.worth <= 1, `six players: ${six.worth}`);
+  assert.ok(six.band > 2 * twenty.band, "the band of a close play shrinks with what a chip is worth");
+});
+
+test("the coach: a handful of weak hands is no raising range", () => {
+  for (const [stacks, hero] of [[[20, 20, 20], 1], [[15, 15, 15], 1], [[15, 15, 15, 15, 15, 15], 3], [[15, 15, 15, 15, 15, 15], 0], [[18, 18, 18, 18], 2]]) {
+    const out = answer(C.table({stacks, prizes: X4}), {hero, line: "open"}).answer(), weak = share(out, ["RAISE"]);
+    assert.ok(weak === 0 || weak >= 0.03, `${stacks.join("/")} seat ${hero}: ${weak} of hands raise small`);
+    /* with 13 to 16bb a hand whose all-in earns moves in */
+    if (out.eff <= 16) for (let h = 0; h < 169; h++) if (out.delta[h] > 0 && out.code[h] !== "RAISE_CALL") assert.strictEqual(out.code[h], "ALLIN", E.HANDS[h]);
+  }
+});
+
 test("the coach: 12bb or less is all-in or fold, and a call that leaves chips behind with players to act is an all-in", () => {
   const t = C.table({stacks: [9, 9, 9, 9, 9, 9], prizes: X4});
   const open = answer(t, {hero: 2, line: "open"}).answer();
   assert.ok(open.code.every((c) => c === "ALLIN" || c === "FOLD"));
+  assert.ok(!open.raises);
   const t2 = C.table({stacks: [4, 12, 12, 12], prizes: X4});
   const over = answer(t2, {hero: 1, line: "allin", from: [0]}).answer();
   assert.ok(over.over && over.code[H["AA"]] === "ALLIN");
@@ -130,7 +181,10 @@ test("ranges are read as written", () => {
   assert.strictEqual(w("22+"), 5.9);
   assert.strictEqual(w("A2s+, AKo"), 4.5);
   assert.strictEqual(w("77-22, A9s-A2s, AJo-A8o, KQo"), 9.7);
-  assert.ok(Math.abs(C.widthOf(C.openRow(6, 3, 20)) - 0.406) < 0.005, "the button's row with 25bb or less");
+  assert.ok(Math.abs(C.widthOf(C.openRow(6, 3, 20)) - 0.397) < 0.005, "the button's row with 25bb or less");
+  assert.ok(Math.abs(C.widthOf(C.openRow(6, 0, 20)) - 0.154) < 0.005, "the first seat of six, without an ante");
+  assert.ok(C.widthOf(C.openRow(3, 0, 20, true)) < C.widthOf(C.openRow(3, 0, 20)) - 0.1, "on the bubble the button plays the row of the seat before it");
+  assert.strictEqual(C.openRow(3, 1, 20, true), C.openRow(3, 1, 20), "the small blind's row does not move");
 });
 
 test("the blinds clock: the big blind comes round, and a faster game costs more", () => {

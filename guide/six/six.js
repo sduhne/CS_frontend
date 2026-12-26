@@ -32,15 +32,16 @@
   const VERB = {FOLD: "Fold", CHECK: "Check", CALL: "Call", LIMP: "Call", RAISE: "Raise", RAISE_CALL: "Raise", ALLIN: "All-in"};
   const ATTACK = ["RAISE", "RAISE_CALL", "ALLIN"];
   const PRESETS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
-  const SIZES = [2, 2.5, 3];
+  const SIZES = [2, 2.2, 2.5, 3];
   const PROFILE_ORDER = ["std", "tight", "station", "wild", "passive"];
+  const SLICE = 14;                              // milliseconds of solving between two looks at the page
 
   const DEFAULTS = {
     game: "x4", n: 6, seat: 3, stacks: [15, 15, 15, 15, 15, 15], prof: ["std", "std", "std", "std", "std", "std"],
     r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, drill: null,
   };
   let state = JSON.parse(JSON.stringify(DEFAULTS));
-  let undo = null, undoTimer = null, notesOpen = false;
+  let undo = null, undoTimer = null, notesOpen = false, away = false;
 
   /* ---------- small helpers ---------- */
 
@@ -52,6 +53,7 @@
   const signed = (x) => (x >= 0 ? "+" : "&minus;") + Math.abs(x).toFixed(2) + "bb";
   const names = (st) => G.seatNames(st.n);
   const handName = (h) => C.HANDS[h];
+  const weight = (h) => (h % 14 === 0 ? 6 : Math.floor(h / 13) < h % 13 ? 4 : 12);
   function handIndex(st) {
     if (st.r1 == null || st.r2 == null) return null;
     if (st.r1 === st.r2) return st.r1 * 14;
@@ -75,38 +77,48 @@
   }
   function normalize(st) {
     st.n = Math.min(6, Math.max(2, st.n | 0));
-    while (st.stacks.length < st.n) { st.stacks.unshift(15); st.prof.unshift("std"); }
+    if (!Array.isArray(st.stacks)) st.stacks = [];
+    if (!Array.isArray(st.prof)) st.prof = [];
+    while (st.stacks.length < st.n) st.stacks.unshift(15);
+    while (st.prof.length < st.n) st.prof.unshift("std");
     st.stacks = st.stacks.slice(st.stacks.length - st.n).map((v) => Math.min(300, Math.max(0.5, Math.round((Number(v) || 15) * 10) / 10)));
     st.prof = st.prof.slice(st.prof.length - st.n).map((p) => (PROFILES[p] ? p : "std"));
     st.seat = Math.min(st.n - 1, Math.max(0, st.seat | 0));
     if (!GAMES[st.game]) st.game = "x4";
     if (!LINES.some((l) => l.id === st.line) || !can(st.line, st)) st.line = st.seat < st.n - 1 ? "open" : "allin";
     const ok = seatsFor(st.line, st);
-    st.who = (st.who || []).filter((k, i, a) => ok.includes(k) && a.indexOf(k) === i);
+    st.who = (Array.isArray(st.who) ? st.who : []).filter((k, i, a) => ok.includes(k) && a.indexOf(k) === i);
     if (st.line === "raise") {
       /* the raiser first, then the players between him and you who called */
       const raiser = st.who.length ? st.who[0] : ok[ok.length - 1];
       st.who = [raiser].concat(st.who.slice(1).filter((k) => k > raiser).sort((a, b) => a - b));
     } else if (st.line !== "open") {
-      if (!st.who.length) st.who = [st.line === "re_allin" ? ok[ok.length - 1] : ok[ok.length - 1]];
+      if (!st.who.length) st.who = [ok[ok.length - 1]];
       st.who.sort((a, b) => a - b);
     }
     if (!SIZES.includes(st.size)) st.size = 2;
-    if (st.edit != null && (st.edit < 0 || st.edit >= st.n)) st.edit = null;
+    if (st.edit != null && !(st.edit >= 0 && st.edit < st.n)) st.edit = null;
+    if (st.r1 != null && !(st.r1 >= 0 && st.r1 < 13)) st.r1 = null;
+    if (st.r2 != null && !(st.r2 >= 0 && st.r2 < 13)) st.r2 = null;
+    if (st.r1 == null) st.r2 = null;
     return st;
   }
 
   /* ---------- the question the page asks the coach ---------- */
 
-  const tables = new Map();
+  /* A table is solved once for all the questions about it.  The game without a raise does not depend on the
+     kinds of player (they are worked in afterwards), so tables that differ only in those share it. */
+  const tables = new Map(), mains = new Map();
   function tableOf(st) {
     const prizes = GAMES[st.game].prizes;
     const profiles = st.prof.map((p, k) => (k === st.seat || p === "std" ? null : {bet: PROFILES[p].bet, call: PROFILES[p].call}));
-    const key = JSON.stringify([st.stacks, prizes, profiles]);
+    const base = JSON.stringify([st.stacks, prizes]), key = base + JSON.stringify(profiles);
     let t = tables.get(key);
     if (!t) {
-      if (tables.size > 6) tables.delete(tables.keys().next().value);
+      if (tables.size > 8) tables.delete(tables.keys().next().value);
       t = C.table({stacks: st.stacks, prizes, profiles});
+      if (mains.has(base)) t.runs.set("main", mains.get(base));
+      else { if (mains.size > 8) mains.delete(mains.keys().next().value); mains.set(base, t.main()); }
       tables.set(key, t);
     }
     return t;
@@ -120,22 +132,40 @@
     return q;
   }
   let ask = null, askKey = "", plan = null, timer = null;
+  /* the game after your own small raise is wanted whenever the answer raises small: for the chart (which
+     hands call an all-in) and for "If the hand goes on" */
+  function wantsPlan() {
+    if (!ask || !ask.ready || state.line !== "open" || state.drill) return false;
+    const out = ask.answer();
+    return !out.none && !!out.raises;
+  }
+  const settled = () => !!ask && ask.ready && (!wantsPlan() || (!!plan && plan.run.done));
   function think() {
     const key = JSON.stringify([state.game, state.stacks, state.prof, state.seat, state.line, state.who, state.size]);
     if (key !== askKey) { askKey = key; ask = tableOf(state).ask(queryOf(state)); plan = null; }
-    if (!timer && !(ask.ready && (!plan || plan.run.done))) timer = setTimeout(work, 0);
+    if (!timer && !settled()) timer = setTimeout(work, 0);
   }
   function work() {
     timer = null;
     if (!ask) return;
     if (!ask.ready) {
-      if (ask.step(14)) { drawAnswer(); } else { const bar = $("progress"); if (bar) bar.style.width = Math.round(100 * ask.progress()) + "%"; }
-      timer = setTimeout(work, 0);
+      if (ask.step(SLICE)) drawAnswer();
+      else { const bar = $("progress"); if (bar) bar.style.width = Math.round(100 * ask.progress()) + "%"; timer = setTimeout(work, 0); }
       return;
     }
-    if (plan && !plan.run.done) {
-      if (tableOf(state).advance(plan.run, 14)) drawAnswer(); else timer = setTimeout(work, 0);
+    if (wantsPlan()) {
+      const t = tableOf(state);
+      if (!plan) plan = t.plan(state.seat, ask.answer().size);
+      if (t.advance(plan.run, SLICE)) drawAnswer(); else timer = setTimeout(work, 0);
     }
+  }
+  /* which hands call an all-in after the small raise, once that game is solved */
+  const planCalls = () => (plan && state.line === "open" ? plan.calls() : null);
+  /* a hand's play as the chart shows it: a raise that calls every all-in is its own colour */
+  function shown(out, h, calls) {
+    const code = out.code[h];
+    if (calls && (code === "RAISE" || code === "RAISE_CALL")) return calls[h] === 2 ? "RAISE_CALL" : "RAISE";
+    return code;
   }
 
   /* ---------- words ---------- */
@@ -144,40 +174,51 @@
     const nm = names(st), me = nm[st.seat], list = (a) => a.map((k) => nm[k]).join(" and ");
     switch (st.line) {
       case "open": return `${me}, first in`;
-      case "allin": return `${me} against ${st.who.length > 1 ? "all-ins from " : "a "}${list(st.who)}${st.who.length > 1 ? "" : " all-in"}`;
+      case "allin": return st.who.length > 1 ? `${me} against all-ins from ${list(st.who)}` : `${me} against a ${list(st.who)} all-in`;
       case "raise": return `${me} against a ${nm[st.who[0]]} raise to ${st.size}bb` + (st.who.length > 1 ? `, ${list(st.who.slice(1))} called` : "");
       case "limp": return `${me} behind ${list(st.who)}, who only called`;
       case "re_allin": return `${me} raised to ${st.size}bb, ${list(st.who)} all-in`;
     }
     return me;
   }
+  /* the players the answer was made against, when they are not all standard */
+  function against(st) {
+    const nm = names(st), list = [];
+    for (let k = 0; k < st.n; k++) if (k !== st.seat && st.prof[k] !== "std") list.push(`${nm[k]} ${PROFILES[st.prof[k]].label.toLowerCase()}`);
+    return list.length ? ` Counted: ${list.join(", ")}.` : "";
+  }
   function reason(st, out, h, f) {
     const hand = handName(h), code = out.code[h], d = out.delta ? out.delta[h] : 0, eff = bbText(out.eff), nm = names(st);
     const closeTail = out.close[h] ? " Close: the other play is nearly as good." : "";
     const through = f.through != null ? ` It gets through ${pct(f.through)} of the time` + (f.called != null ? ` and has about ${pct(f.called)} when called.` : ".") : "";
+    const amount = Math.abs(d).toFixed(2) + "bb";
     if (st.line === "open") {
-      if (code === "ALLIN") return `All-in: with ${eff} in play ${hand} gains ${Math.abs(d).toFixed(2)}bb of prize money by moving in.${through}${closeTail}`;
-      if (code === "RAISE_CALL") return `Raise to ${out.size}bb and call any all-in: a premium hand, and the small raise invites an all-in from worse.`;
-      if (code === "RAISE") return `Raise to ${out.size}bb: ${hand} is in the ${nm[st.seat]} opening range (${pct(out.rowWidth)} of hands) and earns nothing as an all-in here (${signed(d)}). Fold to an all-in unless the lines below say call.`;
-      if (out.eff >= 13) return `Fold: ${hand} is outside the ${nm[st.seat]} opening range (${pct(out.rowWidth)} of hands), and the all-in does not earn (${signed(d)}).`;
-      return `Fold: with ${eff} in play, moving in with ${hand} loses ${Math.abs(d).toFixed(2)}bb of prize money.${through}${closeTail}`;
+      const row = `${hand} is in the ${nm[st.seat]} opening range (${pct(out.rowWidth)} of hands)`;
+      if (code === "ALLIN") return `All-in: with ${eff} in play ${hand} gains ${amount} of prize money by moving in.${through}${closeTail}`;
+      if (code === "RAISE_CALL") return `Raise to ${out.size}bb: a premium hand, and the small raise invites an all-in from worse. Moving in at once would earn ${amount}.`;
+      if (code === "RAISE") {
+        return d > 0.05 ? `Raise to ${out.size}bb: ${row}. An all-in would earn ${amount}; with ${eff} in play the small raise risks less for the same pot.`
+                        : `Raise to ${out.size}bb: ${row}, and as an all-in it does not earn here (${signed(d)}).${closeTail}`;
+      }
+      if (out.eff >= 13) return `Fold: ${hand} is outside the ${nm[st.seat]} opening range (${pct(out.rowWidth)} of hands), and an all-in does not earn (${signed(d)}).`;
+      return `Fold: with ${eff} in play, moving in with ${hand} loses ${amount} of prize money.${through}${closeTail}`;
     }
     if (st.line === "allin" || st.line === "re_allin") {
       const eq = f.equity != null ? ` You have about ${pct(f.equity)} against the hands they move in with` : "";
-      const need = f.need != null ? `, and a call needs ${pct(f.need)}` + (f.chips != null && f.need - f.chips > 0.015 ? `: ${pct(f.chips)} by the chips, and the rest because going out costs more than doubling up wins` : "") + "." : eq ? "." : "";
-      const verb = code === "ALLIN" ? "All-in (a call, and it shuts out the players behind)" : code === "CALL" ? "Call" : "Fold";
-      return `${verb}: ${code === "FOLD" ? "calling loses" : "calling gains"} ${Math.abs(d).toFixed(2)}bb of prize money.${eq}${need}${closeTail}`;
+      const need = f.need != null ? `, and a call needs ${pct(f.need)}` + (f.chips != null && f.need - f.chips > 0.015 ? `: ${pct(f.chips)} by the chips, the rest because going out costs more than doubling up wins` : "") + "." : eq ? "." : "";
+      const verb = code === "ALLIN" ? "All-in (a call that shuts out the players behind)" : code === "CALL" ? "Call" : "Fold";
+      return `${verb}: ${code === "FOLD" ? "calling loses" : "calling gains"} ${amount} of prize money.${eq}${need}${closeTail}`;
     }
     if (st.line === "raise") {
-      const price = ` The price of a call is ${pct(out.price)}.`;
-      if (code === "ALLIN") return `All-in over the raise: worth ${Math.abs(d).toFixed(2)}bb more than folding.${through}${closeTail}`;
-      if (code === "CALL") return `Call:${price.replace(" The", " the").replace(".", "")}, and ${hand} keeps enough of its equity after the flop against the hands a ${nm[out.raiser]} raises (${pct(out.raiseWidth)} of hands).${d > 0 ? " The all-in earns too, but less." : ""}${closeTail}`;
-      return `Fold: an all-in over the raise loses ${Math.abs(d).toFixed(2)}bb${st.seat === st.n - 1 ? ", and the hand is too weak for the call's price" : ""}.${st.seat === st.n - 1 ? price : ""}${closeTail}`;
+      const price = `the price of a call is ${pct(out.price)}`, big = st.seat === st.n - 1;
+      if (code === "ALLIN") return `All-in over the raise: worth ${amount} more than folding.${through}${closeTail}`;
+      if (code === "CALL") return `Call: ${price}, and ${hand} keeps enough of its equity after the flop against the hands a ${nm[out.raiser]} raises (${pct(out.raiseWidth)} of hands).${d > 0 ? " The all-in earns too, but less." : ""}${closeTail}`;
+      return `Fold: an all-in over the raise loses ${amount}` + (big ? `, and ${hand} is too weak for the call (${price}).` : ". Here it is all-in or fold: a call is for the big blind.") + closeTail;
     }
-    if (code === "ALLIN") return `All-in over the call${st.who.length > 1 ? "s" : ""}: worth ${Math.abs(d).toFixed(2)}bb more than ${st.seat === st.n - 1 ? "the free flop" : "folding"}.${through}${closeTail}`;
-    if (code === "CHECK") return `Check: the flop is free, and moving in would give up ${Math.abs(d).toFixed(2)}bb.${closeTail}`;
+    if (code === "ALLIN") return `All-in over the call${st.who.length > 1 ? "s" : ""}: worth ${amount} more than ${st.seat === st.n - 1 ? "the free flop" : "folding"}.${through}${closeTail}`;
+    if (code === "CHECK") return `Check: the flop is free, and moving in would give up ${amount}.${closeTail}`;
     if (code === "LIMP") return `Call the half blind: the price is good enough for ${hand}, and an all-in does not earn. Fold to a raise.`;
-    return `Fold: moving in loses ${Math.abs(d).toFixed(2)}bb.${closeTail}`;
+    return `Fold: moving in loses ${amount}.${closeTail}`;
   }
 
   /* ---------- drawing ---------- */
@@ -215,13 +256,13 @@
     const n = st.n, nm = names(st), ok = seatsFor(st.line, st);
     let sub = "";
     if (st.line === "raise") {
-      sub = `<div class="sub"><span class="eyebrow">Raise from</span><div class="chips">${ok.map((k) => `<button class="chip small${st.who[0] === k ? " on" : ""}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
+      sub = `<div class="sub"><span class="eyebrow">Raise from</span><div class="chips">${ok.map((k) => `<button class="chip small${st.who[0] === k ? " on" : ""}" aria-pressed="${st.who[0] === k}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
       const between = ok.filter((k) => k > st.who[0]);
-      if (between.length) sub += `<div class="sub"><span class="eyebrow">Callers</span><div class="chips">${between.map((k) => `<button class="chip small${st.who.includes(k) ? " on" : ""}" data-caller="${k}">${nm[k]}</button>`).join("")}</div></div>`;
+      if (between.length) sub += `<div class="sub"><span class="eyebrow">Callers</span><div class="chips">${between.map((k) => `<button class="chip small${st.who.includes(k) ? " on" : ""}" aria-pressed="${st.who.includes(k)}" data-caller="${k}">${nm[k]}</button>`).join("")}</div></div>`;
       sub += `<div class="sub"><span class="eyebrow">Raised to</span><div class="chips">${chipRow(SIZES.map((z) => [z, z + "bb"]), st.size, "size", true)}</div></div>`;
     } else if (st.line !== "open" && ok.length > 1) {
       const label = st.line === "limp" ? "Who called" : "All-in from";
-      sub = `<div class="sub"><span class="eyebrow">${label}</span><div class="chips">${ok.map((k) => `<button class="chip small${st.who.includes(k) ? " on" : ""}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
+      sub = `<div class="sub"><span class="eyebrow">${label}</span><div class="chips">${ok.map((k) => `<button class="chip small${st.who.includes(k) ? " on" : ""}" aria-pressed="${st.who.includes(k)}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
     }
     if (st.line === "re_allin") sub += `<div class="sub"><span class="eyebrow">You raised to</span><div class="chips">${chipRow(SIZES.map((z) => [z, z + "bb"]), st.size, "size", true)}</div></div>`;
     const mine = LINES.find((l) => l.id === st.line).group;
@@ -243,12 +284,14 @@
         <input id="stack-${k}" data-stack="${k}" type="number" inputmode="decimal" min="0.5" max="300" step="0.5" value="${st.stacks[k]}" aria-label="${name}'s stack in big blinds">
         <button data-more="${k}" aria-label="${name}: one big blind more">+</button></span>
         ${k === st.seat || n <= 2 ? '<span class="out none"></span>' : `<button class="out" data-out="${k}" aria-label="${name} is out of the game" title="Out of the game">&times;</button>`}</div>`).join("");
-    const all = st.prof.every((p, k) => k === st.seat || p === st.prof[st.seat === 0 ? 1 : 0]) ? st.prof[st.seat === 0 ? 1 : 0] : null;
-    const g = GAMES[st.game], prizes = g.prizes.map((p) => "x" + p).join(", ");
+    const other = st.seat === 0 ? 1 : 0;
+    const all = st.prof.every((p, k) => k === st.seat || p === st.prof[other]) ? st.prof[other] : null;
+    const g = GAMES[st.game];
     return `<div class="card">
       <div class="field game">
-        <div class="head"><span class="eyebrow">The wheel</span><span class="hint">prizes in buy-ins: ${prizes} &middot; blinds up every ${g.level}</span></div>
+        <div class="head"><span class="eyebrow">The wheel</span><span class="hint">what the game pays</span></div>
         <div class="chips">${chipRow(Object.keys(GAMES).map((k) => [k, GAMES[k].label]), st.game, "game")}</div>
+        <p class="hint subhint">${g.label} pays ${g.prizes.join(", ").replace(/, ([^,]*)$/, " and $1")} buy-ins &middot; blinds up every ${g.level}</p>
       </div>
       <div class="field">
         <div class="head"><span class="eyebrow">Your cards</span><span class="hint">tap two ranks, or a hand in the chart</span></div>
@@ -260,18 +303,18 @@
       <div class="field">${groups}</div>
       <div class="field">
         <div class="head"><span class="eyebrow">Your seat</span>
-          <span class="stepper small" role="group" aria-label="Players at the table"><button data-act="fewer" aria-label="One player fewer">&minus;</button><span class="val">${n}</span><button data-act="more" aria-label="One player more">+</button><span class="hint">players</span></span></div>
-        <div class="seats">${chipRow(nm.map((name, k) => [k, name]), st.seat, "seat")}</div>
+          <span class="stepper small" role="group" aria-label="Players at the table"><button data-act="fewer" aria-label="One player fewer"${n <= 2 ? " disabled" : ""}>&minus;</button><span class="val">${n}</span><button data-act="more" aria-label="One player more"${n >= 6 ? " disabled" : ""}>+</button><span class="hint">players</span></span></div>
+        <div class="seats" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${chipRow(nm.map((name, k) => [k, name]), st.seat, "seat")}</div>
         ${mapHtml(st)}
       </div>
       <div class="field">
-        <div class="head"><span class="eyebrow">Stacks and players</span><span class="hint">big blinds, as the table shows them</span></div>
+        <div class="head"><span class="eyebrow">Stacks and players</span><span class="hint">in big blinds</span></div>
         <div class="sstacks six">${rows}</div>
         <div class="presets">${PRESETS.map((p) => `<button class="chip small${st.stacks[edit] === p ? " on" : ""}" data-preset="${p}">${p}</button>`).join("")}</div>
         <p class="hint subhint">The number buttons set ${edit === st.seat ? "your stack" : nm[edit] + "'s stack"}: tap a seat's name to choose another. The word beside a player is the kind of player he is: tap it to change it. &times; takes a player who is out off the table.</p>
       </div>
       <div class="field">
-        <div class="sub" style="margin-top:0"><span class="eyebrow">Everybody</span><div class="chips">${PROFILE_ORDER.map((p) => `<button class="chip small${all === p ? " on" : ""}" data-all="${p}">${PROFILES[p].label}</button>`).join("")}</div></div>
+        <div class="sub" style="margin-top:0"><span class="eyebrow">Everybody</span><div class="chips">${PROFILE_ORDER.map((p) => `<button class="chip small${all === p ? " on" : ""}" aria-pressed="${all === p}" data-all="${p}">${PROFILES[p].label}</button>`).join("")}</div></div>
         <button class="resetall${undo ? " undo" : ""}" data-act="${undo ? "undo" : "reset"}">${undo ? "Undo the reset" : "Reset everything"}</button>
       </div>
     </div>`;
@@ -290,44 +333,57 @@
     return list.length ? `<div class="facts">${list.join("")}</div>` : "";
   }
 
+  const whereOf = (st) => `${names(st)[st.seat]} &middot; ${st.stacks.map((v) => Math.round(v * 10) / 10).join("/")}bb &middot; ${GAMES[st.game].label}`;
   function answerHtml(st) {
-    const n = st.n, nm = names(st), h = handIndex(st);
-    const where = `${nm[st.seat]} &middot; ${st.stacks.map((v) => Math.round(v * 10) / 10).join("/")}bb &middot; ${GAMES[st.game].label}`;
+    const h = handIndex(st), where = whereOf(st);
     if (!ask || !ask.ready) {
       return `<div class="slab idle"><div class="spot"><span>${h != null ? `<b>${esc(handName(h))}</b> &middot; ` : ""}${esc(spotTitle(st))}</span><span>${where}</span></div>
         <div class="row"><span class="verb">Working it out&hellip;</span></div>
-        <div class="why">Solving this table for these stacks and prizes.</div><div class="bar"><span id="progress" style="width:${Math.round(100 * (ask ? ask.progress() : 0))}%"></span></div></div>`;
+        <div class="why">Solving this table: these stacks, these prizes.</div><div class="bar"><span id="progress" style="width:${Math.round(100 * (ask ? ask.progress() : 0))}%"></span></div></div>`;
     }
     const out = ask.answer();
     if (out.none) return `<div class="slab idle"><div class="spot"><span>${esc(spotTitle(st))}</span><span>${where}</span></div><div class="row"><span class="verb">Nothing to decide</span></div><div class="why">${esc(out.none)}</div></div>`;
     if (h == null) {
-      const sh = shares(out), parts = Object.keys(sh).filter((k) => k !== "Fold").map((k) => `${k.toLowerCase()} ${pct(sh[k])}`);
+      const sh = {};
+      for (let x = 0; x < 169; x++) sh[VERB[out.code[x]]] = (sh[VERB[out.code[x]]] || 0) + weight(x) / 1326;
+      const parts = ["Raise", "All-in", "Call", "Check"].filter((k) => sh[k]).map((k) => `${k.toLowerCase()} ${pct(sh[k])}`);
       return `<div class="slab idle"><div class="spot"><span>${esc(spotTitle(st))}</span><span>${where}</span></div>
         <div class="row"><span class="verb">${st.r1 != null ? RANKS[st.r1] + " and&hellip;" : "Your cards?"}</span></div>
-        <div class="why">${parts.length ? "Here: " + esc(parts.join(", ")) + "." : "Every hand folds here."} Tap two ranks.</div></div>`;
+        <div class="why">${parts.length ? "Here: " + esc(parts.join(", ")) + "." : "Every hand folds here."} Tap two ranks.${against(st)}</div></div>`;
     }
-    const code = out.code[h], f = ask.facts(h);
+    const code = out.code[h], f = ask.facts(h), calls = planCalls();
     const cls = ATTACK.includes(code) ? "attack" : code === "FOLD" ? "fold" : "passive";
     const size = (code === "RAISE" || code === "RAISE_CALL") && out.size ? `to ${out.size}bb` : "";
     const tags = [];
-    if (code === "RAISE_CALL") tags.push("call any all-in");
+    if (size && calls) tags.push(calls[h] === 2 ? "call any all-in" : calls[h] === 1 ? "call some all-ins" : "fold to an all-in");
     if (out.close[h]) tags.push("close");
     return `<div class="slab ${cls}"><div class="spot"><span><b>${esc(handName(h))}</b> &middot; ${esc(spotTitle(st))}</span><span>${where}</span></div>
       <div class="row"><span class="verb">${VERB[code]}</span>${size ? `<span class="size">${size}</span>` : ""}${tags.map((t) => `<span class="tag">${t}</span>`).join("")}</div>
-      <div class="why">${reason(st, out, h, f)}</div>${factsHtml(st, out, h, f)}</div>`;
+      <div class="why">${reason(st, out, h, f)}${against(st)}</div>${factsHtml(st, out, h, f)}</div>`;
   }
-  function shares(out) {
+  /* The answer in one line, for the bar at the top while the answer itself is out of sight. */
+  function miniHtml(st) {
+    const h = handIndex(st);
+    if (!ask || !ask.ready || h == null || st.drill) return "";            // the drill's own card says how it went
+    const out = ask.answer();
+    if (out.none) return "";
+    const code = out.code[h], cls = ATTACK.includes(code) ? "attack" : code === "FOLD" ? "fold" : "passive";
+    const size = (code === "RAISE" || code === "RAISE_CALL") && out.size ? out.size + "bb" : "";
+    return `<button class="minibar ${cls}" data-act="top" tabindex="-1"><b>${esc(handName(h))}</b><span class="verb">${VERB[code]}</span>` +
+           `${size ? `<span class="size">${size}</span>` : ""}<span class="where">${names(st)[st.seat]} &middot; ${bbText(st.stacks[st.seat])}</span></button>`;
+  }
+  function shares(out, calls) {
     const sh = {};
-    for (let h = 0; h < 169; h++) { const k = LEGEND[out.code[h]]; sh[k] = (sh[k] || 0) + (h % 14 === 0 ? 6 : Math.floor(h / 13) < h % 13 ? 4 : 12) / 1326; }
+    for (let h = 0; h < 169; h++) { const k = LEGEND[shown(out, h, calls)]; sh[k] = (sh[k] || 0) + weight(h) / 1326; }
     return sh;
   }
 
   function chartHtml(st) {
     if (!ask || !ask.ready || ask.answer().none) return "";
-    const out = ask.answer(), me = handIndex(st), sh = shares(out);
+    const out = ask.answer(), me = handIndex(st), calls = planCalls(), sh = shares(out, calls);
     let cells = "";
     for (let h = 0; h < 169; h++) {
-      const code = out.code[h];
+      const code = shown(out, h, calls);
       const band = me == null && st.r1 != null && (Math.floor(h / 13) === st.r1 || h % 13 === st.r1);
       cells += `<button class="cell ${KIND[code]}${out.close[h] ? " close" : ""}${h === me ? " me" : ""}${band ? " band" : ""}" data-hand="${h}" aria-label="${handName(h)}: ${LEGEND[code]}${out.close[h] ? ", close" : ""}">${handName(h).slice(0, 2)}</button>`;
     }
@@ -342,11 +398,10 @@
   }
 
   function planHtml(st) {
-    if (!ask || !ask.ready) return "";
+    if (!wantsPlan()) return "";
     const out = ask.answer(), h = handIndex(st);
-    if (h == null || st.line !== "open" || !(out.code[h] === "RAISE" || out.code[h] === "RAISE_CALL")) return "";
-    if (!plan) plan = tableOf(st).plan(st.seat, out.size);
-    const list = plan.read(h);
+    if (h == null || !(out.code[h] === "RAISE" || out.code[h] === "RAISE_CALL")) return "";
+    const list = plan ? plan.read(h) : null;
     if (!list) return `<div class="card plan"><span class="eyebrow">If the hand goes on</span><p class="rule">Working out what to do against an all-in&hellip;</p></div>`;
     const rows = list.map((r) => `<button class="planrow"${set({line: "re_allin", who: [r.player], size: out.size})}><span class="if">${esc(r.name)} moves all-in</span><span class="then ${r.code === "FOLD" ? "fold" : "attack"}">${r.code === "FOLD" ? "Fold" : "Call"}<span class="go"></span></span></button>`).join("");
     return `<div class="card plan"><span class="eyebrow">If the hand goes on</span><div class="rows">${rows}</div>
@@ -370,22 +425,29 @@
     return `<details class="card notes" id="notes-box"${notesOpen ? " open" : ""}><summary><span class="title">How to read it</span><span class="hint">and what it is made of</span></summary>
       <div class="body">
         <p><b>The game</b> is GGPoker's Spin &amp; Gold with six players. Unlike the three-player game, it pays second place in almost every game: x4 pays 2.5 and 1.5 buy-ins, x6 pays 4 and 2, x8 pays 5 and 3; x10 and x20 pay three places. So chips are not money: going out costs more than doubling up wins, and every answer here counts the prizes (the ICM model, with GGPoker's rule that of two players out in the same hand the one who had more chips finishes higher).</p>
-        <p><b>What that does to the play</b>: calls of an all-in get much tighter as the money gets near, most of all with three players left, and the all-ins of the big stacks get wider because the others cannot call. With six players and 15 big blinds it is close to ordinary short-stack play.</p>
-        <p><b>Stacks</b>: every player's, in big blinds, as the table shows them. Tap a seat's name and the number buttons set that seat. Next hand moves the button and every stack on with its player. When a player is out, tap the &times; on his row.</p>
-        <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds, for these stacks and prizes, ranges for every player that are best replies to one another (every player moving all-in or folding), and reads your hand off them. It takes a moment with six players. The numbers are in big blinds' worth of prize money: what the play adds to your share of the prizes, counted as chips.</p>
+        <p><b>What that does to the play</b>: calls of an all-in get much tighter as the money gets near, most of all with three players left; the player who moves in first gets through more often, so the small blind against one big blind moves in with most hands. With six players and 15 big blinds it is close to ordinary short-stack play.</p>
+        <p><b>Stacks</b>: every player's, in big blinds, as the table shows them. Tap a seat's name and the number buttons set that seat. Next hand moves the button on, and every stack and kind of player with its player. When a player is out, tap the &times; on his row.</p>
+        <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds, for these stacks and prizes, ranges for every player that are best replies to one another (every player moving all-in or folding), and reads your hand off them. It takes a moment with six players. The numbers are in big blinds' worth of prize money: what the play adds to your share of the prizes, counted as chips. Heads-up they are small: most of the prize money is already won.</p>
         <p><b>The kind of player</b> (the word beside each stack) makes that player's ranges wider or narrower than the solved ones, and the answer is then the best play against him. Calls wide: calls an all-in with 1.6 times the hands. Tight: moves in and calls with 0.7 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Against players who call too much the weak all-ins go and the strong hands stay.</p>
-        <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
-        <p><b>Checked</b> against an exact solver that deals real cards: on tables of three to six players with these prizes the answers differ by less than a thousandth of a big blind a decision on average. What it does not know: play after the flop, and anything that happens after this hand beyond the prize model.</p>
-        <p>A study aid. Most sites do not allow charts or outside help while you play for real money: check the rules of yours.</p>
+        <p><b>Which kind a player is</b>, once you have seen it twice. Calls wide: showed a weak hand after calling an all-in. Tight: folds round after round and shows only strong hands. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Standard.</p>
+        <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand for a game without an ante; they are not solved. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
+        <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score.</p>
+        <p><b>Checked</b> against an exact solver that deals real cards: on tables of three to six players with these prizes the answers differ by less than a thousandth of a big blind a decision on average. What it does not know: play after the flop, and that the blinds go up (the blinds clock shows what waiting costs).</p>
+        <p>A study aid. GGPoker and most other sites do not allow charts or outside help while you play for real money.</p>
       </div></details>`;
   }
 
-  function topHtml(st) {
-    const nm = names(st), next = nm[(st.seat - 1 + st.n) % st.n];
-    return `<div class="top" id="top"><span class="brand">${MARK}<span class="word">MENLO<b>.BET</b></span><span class="sub">Spin &amp; Gold 6-max</span></span>
-      <span class="tools"><button class="reset${st.drill ? " undo" : ""}" data-act="drill" aria-pressed="${!!st.drill}">${st.drill ? "Leave the drill" : "Drill"}</button>
-      <button class="reset${undo ? " undo" : ""}" data-act="${undo ? "undo" : "reset"}" aria-label="${undo ? "Undo the reset" : "Reset everything"}">${undo ? "Undo" : RESET_ICON + "<span>Reset</span>"}</button>
-      <button class="next" id="btn-next" data-act="next">Next hand <b>&rarr; ${next}</b></button></span></div>`;
+  function drawTop(st) {
+    const nm = names(st), next = nm[(st.seat - 1 + st.n) % st.n], drill = $("btn-drill"), reset = $("btn-reset"), go = $("btn-next");
+    drill.textContent = st.drill ? "Leave" : "Drill";
+    drill.classList.toggle("undo", !!st.drill);
+    drill.setAttribute("aria-label", st.drill ? "Leave the drill" : "Drill: random spots, your play first");
+    reset.innerHTML = undo ? "Undo" : RESET_ICON + "<span>Reset</span>";
+    reset.classList.toggle("undo", !!undo);
+    reset.dataset.act = undo ? "undo" : "reset";
+    reset.setAttribute("aria-label", undo ? "Undo the reset" : "Reset everything");
+    go.innerHTML = st.drill ? "Next spot" : `<span class="long">Next hand</span><span class="short">Next</span> <b>&rarr; ${next}</b>`;
+    $("guide").classList.toggle("drilling", !!st.drill);
   }
 
   /* ---------- the drill: a spot dealt at random, your answer, what it cost ---------- */
@@ -394,13 +456,13 @@
   const pick = (weights) => { let t = 0; for (const w of weights) t += w[1]; let x = Math.random() * t; for (const w of weights) { x -= w[1]; if (x <= 0) return w[0]; } return weights[0][0]; };
   function dealSpot() {
     const n = pick([[6, 3], [5, 2], [4, 2], [3, 3], [2, 1]]), game = pick([["x4", 5], ["x6", 4], ["x10", 1]]);
-    /* 1,800 chips among the players left, at a level that fits how many are left */
-    const lo = {6: 0, 5: 1, 4: 2, 3: 3, 2: 4}[n], bb = G.BLINDS[lo + rnd(4)], chips = 1800;
+    /* all the chips of the game among the players left, at a blind level that fits how many are left */
+    const lo = {6: 0, 5: 1, 4: 2, 3: 3, 2: 4}[n], bb = G.BLINDS[lo + rnd(4)], chips = 6 * GAMES[game].chips;
     const parts = []; let sum = 0;
     for (let k = 0; k < n; k++) { const x = -Math.log(1 - Math.random()) - Math.log(1 - Math.random()) + 0.25; parts.push(x); sum += x; }
-    const stacks = parts.map((x) => Math.max(1, Math.round(2 * chips * x / sum / bb) / 2));
+    const stacks = parts.map((x) => Math.min(60, Math.max(1, Math.round(2 * chips * x / sum / bb) / 2)));
     const seat = rnd(n);
-    let line = seat === n - 1 ? "allin" : seat === 0 ? "open" : pick([["open", 6], ["allin", 4]]);
+    const line = seat === n - 1 ? "allin" : seat === 0 ? "open" : pick([["open", 6], ["allin", 4]]);
     const who = line === "allin" ? [pick(seatsFor("allin", {seat, n}).map((k) => [k, 1 + k]))] : [];
     return {game, n, seat, stacks, prof: stacks.map(() => "std"), line, who, size: 2};
   }
@@ -411,11 +473,11 @@
   }
   /* once the spot is solved: a hand worth asking about (not a coin flip, not always an easy one) */
   function drillHand(out) {
-    const band = Math.max(0.05, 0.008 * out.eff), pool = [];
+    const band = out.band, unit = out.worth, pool = [];
     for (let h = 0; h < 169; h++) {
-      const d = Math.abs(out.delta[h]), w = (h % 14 === 0 ? 6 : Math.floor(h / 13) < h % 13 ? 4 : 12);
+      const d = Math.abs(out.delta[h]);
       if (out.close[h] || d < band) continue;
-      pool.push([h, w * (d < 0.6 ? 4 : d < 1.5 ? 1.5 : 0.4)]);
+      pool.push([h, weight(h) * (d < 0.6 * unit ? 4 : d < 1.5 * unit ? 1.5 : 0.4)]);
     }
     return pool.length ? pick(pool) : rnd(169);
   }
@@ -426,30 +488,41 @@
     if (!ready) body = `<p class="rule">Dealing a spot&hellip;</p><div class="bar"><span id="progress" style="width:${Math.round(100 * (ask ? ask.progress() : 0))}%"></span></div>`;
     else {
       const out = ask.answer();
+      if (out.none) { drillDeal(); think(); return drillHtml(state); }
       if (d.hand == null) { d.hand = drillHand(out); const row = Math.floor(d.hand / 13), col = d.hand % 13; st.r1 = Math.min(row, col); st.r2 = Math.max(row, col); st.suited = row < col; save(); }
       const options = st.line === "open" ? (out.raises ? ["ALLIN", "RAISE", "FOLD"] : ["ALLIN", "FOLD"]) : ["CALL", "FOLD"];
-      const label = {ALLIN: "All-in", RAISE: "Raise", FOLD: "Fold", CALL: out.over ? "All-in" : "Call"};
-      if (d.said == null) body = `<p class="ask">You hold <b>${esc(handName(d.hand))}</b>. ${esc(spotTitle(st))}.</p>
+      const label = {ALLIN: "All-in", RAISE: "Raise", RAISE_CALL: "Raise", FOLD: "Fold", CALL: out.over ? "All-in" : "Call"};
+      if (d.said == null) body = `<p class="ask">You hold <b>${esc(handName(d.hand))}</b></p><p class="rule">${esc(spotTitle(st))}. Your play?</p>
         <div class="choices">${options.map((o) => `<button class="choice ${o === "FOLD" ? "fold" : "go"}" data-say="${o}">${label[o]}</button>`).join("")}</div>`;
       else {
-        const code = out.code[d.hand], right = d.right;
-        body = `<p class="ask ${right ? "good" : "bad"}">${right ? "Right." : `Not this time: you said ${label[d.said].toLowerCase()}.`}${!right && d.cost ? ` It gives up ${d.cost.toFixed(2)}bb.` : ""}</p>
+        const code = out.code[d.hand], play = label[code].toLowerCase();
+        const verdict = d.right ? (d.same ? `Right: ${play}.` : `Good enough: the page has ${play}, and your play is nearly as good.`)
+          : `The play is ${play}: you said ${label[d.said].toLowerCase()}.${d.cost ? ` That gives up ${d.cost.toFixed(2)}bb.` : ""}`;
+        body = `<p class="ask ${d.right ? "good" : "bad"}"><b>${esc(handName(d.hand))}</b> ${verdict}</p>
+          <p class="rule">${reason(st, out, d.hand, ask.facts(d.hand))}</p>
           <button class="choice go wide" data-act="deal">Next spot</button>`;
-        void code;
       }
     }
     return `<div class="card drill"><div class="head"><span class="eyebrow">Drill</span><span class="hint">${score}</span></div>
       ${mapHtml(st, true)}
-      <p class="hint center">${GAMES[st.game].label}: prizes ${GAMES[st.game].prizes.map((p) => "x" + p).join(", ")} &middot; you are ${nm[st.seat]} with ${bbText(st.stacks[st.seat])}</p>
+      <p class="hint center">${GAMES[st.game].label} pays ${GAMES[st.game].prizes.join(", ").replace(/, ([^,]*)$/, " and $1")} buy-ins &middot; you are ${nm[st.seat]} with ${bbText(st.stacks[st.seat])}</p>
       ${body}</div>`;
   }
   function drillSay(said) {
-    const d = state.drill, out = ask.answer(), code = out.code[d.hand];
-    const same = (a, b) => a === b || (a === "RAISE" && b === "RAISE_CALL") || (a === "CALL" && b === "ALLIN" && out.over);
-    const delta = out.delta[d.hand];
+    const d = state.drill;
+    if (!d || d.said != null || d.hand == null || !ask || !ask.ready) return;
+    const out = ask.answer(), code = out.code[d.hand], delta = out.delta[d.hand];
+    const same = said === code || (said === "RAISE" && code === "RAISE_CALL") || (said === "CALL" && code === "ALLIN" && !!out.over);
+    /* what the miss gives up, where the page can price it: an all-in or a call against a fold */
     let cost = 0;
-    if (!same(said, code) && !out.close[d.hand]) cost = said === "FOLD" || code === "FOLD" ? Math.abs(delta) : Math.max(0, out.gain[d.hand]);
-    d.said = said; d.right = same(said, code) || out.close[d.hand]; d.cost = cost;
+    if (!same && !out.close[d.hand]) {
+      if (state.line !== "open") cost = Math.abs(delta);
+      else if (said === "ALLIN") cost = Math.max(0, -delta);
+      else if (said === "FOLD") cost = Math.max(0, delta);
+    }
+    /* an all-in that earns, where the page raises small: the page cannot price the one against the other */
+    const fine = state.line === "open" && said === "ALLIN" && (code === "RAISE" || code === "RAISE_CALL") && delta > 0;
+    d.said = said; d.same = same; d.right = same || fine || !!out.close[d.hand]; d.cost = cost;
     d.score.n++; if (d.right) d.score.right++; d.score.lost += cost;
   }
 
@@ -458,23 +531,37 @@
   function save() { try { localStorage.setItem("menlo.six.v1", JSON.stringify(state)); } catch (e) { /* a private window: nothing is kept */ } }
   function load() {
     try { const s = JSON.parse(localStorage.getItem("menlo.six.v1") || "null"); if (s && typeof s === "object") state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s); } catch (e) { /* start afresh */ }
+    if (state.drill && !(state.drill.score && state.drill.hand != null)) state.drill = null;
     normalize(state);
   }
-  /* the parts that follow the answer: called again whenever the solver has something new to say */
+  /* the bar carries the answer only while the answer is out of sight, and only when there is one to carry */
+  function drawBar() { $("top").classList.toggle("away", away && !!$("mini").firstChild); }
+  /* the parts that follow the answer: drawn again whenever the solver has something new to say */
   function drawAnswer() {
-    const st = state, drill = st.drill, shown = !drill || drill.said != null;
+    const st = state, drill = st.drill, open = !drill || drill.said != null;
     if (drill) $("inputs").innerHTML = drillHtml(st);
-    $("answer").innerHTML = shown ? answerHtml(st) : "";
+    $("answer").innerHTML = open ? answerHtml(st) : "";
+    $("mini").innerHTML = miniHtml(st);
+    drawBar();
     $("clock").innerHTML = drill ? "" : clockHtml(st);
     $("plan").innerHTML = drill ? "" : planHtml(st);
-    $("chart").innerHTML = shown ? chartHtml(st) : "";
+    $("chart").innerHTML = open ? chartHtml(st) : "";
     think();
   }
-  function render(keepInputs) {
+  function render() {
     normalize(state);
     think();
-    $("topbar").innerHTML = topHtml(state);
-    if (!state.drill && !keepInputs) $("inputs").innerHTML = inputsHtml(state);
+    drawTop(state);
+    if (!state.drill) {
+      /* the choices are drawn again: the one that had the keyboard keeps it */
+      const el = document.activeElement, box = $("inputs");
+      let sel = null;
+      if (el && el !== document.body && box.contains(el)) {
+        for (const a of el.attributes) if (a.name.startsWith("data-")) { sel = `${el.tagName.toLowerCase()}[${a.name}="${a.value.replace(/["\\]/g, "\\$&")}"]`; break; }
+      }
+      box.innerHTML = inputsHtml(state);
+      if (sel) { const again = box.querySelector(sel); if (again) again.focus({preventScroll: true}); }
+    }
     if (!$("notes").innerHTML) $("notes").innerHTML = notesHtml();
     drawAnswer();
     save();
@@ -492,18 +579,20 @@
     state.seat = (state.seat - 1 + n) % n;
     Object.assign(state, {r1: null, r2: null, suited: false, line: "open", who: [], edit: null});
   }
+  /* a player is out: the players before him are one seat nearer the button */
   function removePlayer(k) {
+    if (state.n <= 2 || k === state.seat || !(k >= 0 && k < state.n)) return;
     state.stacks.splice(k, 1); state.prof.splice(k, 1);
     if (k < state.seat) state.seat--;
     state.n--; state.who = []; state.edit = null;
-    /* the arrays are kept by the end (the blinds): put the gap at the front */
   }
   function onClick(event) {
     const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say]");
-    if (!el) return;
+    if (!el || el.disabled) return;
     const d = el.dataset;
     if (d.set) return apply(JSON.parse(d.set));
-    forget();
+    if (d.act === "top") { window.scrollTo({top: 0, behavior: "smooth"}); return; }
+    if (d.act !== "undo") forget();
     if (d.rank != null) {
       const i = +d.rank;
       if (state.r1 == null || state.r2 != null) Object.assign(state, {r1: i, r2: null, suited: false}); else state.r2 = i;
@@ -529,9 +618,9 @@
       if (d.act === "clear") Object.assign(state, {r1: null, r2: null, suited: false});
       else if (d.act === "next") { if (state.drill) drillDeal(); else nextHand(); }
       else if (d.act === "deal") drillDeal();
-      else if (d.act === "drill") { if (state.drill) { state.drill = null; Object.assign(state, {r1: null, r2: null}); } else drillDeal(); }
-      else if (d.act === "fewer" && state.n > 2) { let k = 0; for (let j = 0; j < state.n; j++) if (j !== state.seat && (k === state.seat || state.stacks[j] < state.stacks[k])) k = j; removePlayer(k); }
-      else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift("std"); state.seat++; state.n++; state.who = []; }
+      else if (d.act === "drill") { if (state.drill) { state.drill = null; Object.assign(state, {r1: null, r2: null, suited: false}); } else drillDeal(); }
+      else if (d.act === "fewer") { let k = -1; for (let j = 0; j < state.n; j++) if (j !== state.seat && (k < 0 || state.stacks[j] < state.stacks[k])) k = j; removePlayer(k); }
+      else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift("std"); state.seat++; state.n++; state.who = []; state.edit = null; }
       else if (d.act === "reset") { undo = JSON.stringify(state); state = JSON.parse(JSON.stringify(DEFAULTS)); undoTimer = setTimeout(() => { undo = null; render(); }, 8000); }
       else if (d.act === "undo" && undo) { state = JSON.parse(undo); undo = null; clearTimeout(undoTimer); }
     }
@@ -562,20 +651,32 @@
     E = window.Spin6.create(window.SPIN6_EQ, window.SPIN6_THREE);
     C = G.create(E);
     load();
-    document.addEventListener("click", onClick);
-    document.addEventListener("change", onChange);
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("toggle", (e) => { if (e.target.id === "notes-box") notesOpen = e.target.open; }, true);
-    window.addEventListener("scroll", () => { const top = $("top"); if (top) top.classList.toggle("scrolled", window.scrollY > 4); }, {passive: true});
-    $("guide").innerHTML = `<div id="topbar"></div>
+    const root = $("guide");
+    /* The bar at the top stays in the window while the page scrolls: Reset and Next hand are always one tap
+       away.  While the answer is out of sight the bar shows it in one line where the name was. */
+    root.innerHTML = `<header class="top" id="top"><div class="brand">${MARK}<span class="word">Menlo<b>.bet</b></span><span class="sub">Spin &amp; Gold 6-max</span></div>
+        <div id="mini" aria-hidden="true"></div>
+        <div class="tools"><button class="reset drillbtn" id="btn-drill" data-act="drill"></button><button class="reset" id="btn-reset" data-act="reset"></button><button class="next" id="btn-next" data-act="next"></button></div></header>
       <div class="cols">
         <div class="col left"><section id="inputs" aria-label="The spot"></section><section id="notes"></section></div>
         <div class="col right"><section id="answer" aria-live="polite" aria-label="The answer"></section><section id="clock"></section><section id="plan"></section><section id="chart"></section></div>
       </div>
       <p class="foot">Menlo.bet quick guide &middot; Spin &amp; Gold 6-max &middot; a study aid &middot; page ${PAGE}${CLASSIC ? `<br><a href="${CLASSIC}">Tournaments and three-player spins: the earlier guide</a>` : ""}</p>`;
+    root.addEventListener("click", onClick);
+    root.addEventListener("change", onChange);
+    root.addEventListener("toggle", (e) => { if (e.target.id === "notes-box") notesOpen = e.target.open; }, true);
+    document.addEventListener("keydown", onKey);
+    const bar = $("top"), tall = Math.round(bar.getBoundingClientRect().height) || 52;
+    if ("IntersectionObserver" in window) {       // the answer in one line shows while the answer itself is out of sight
+      new IntersectionObserver((entries) => { away = !entries[0].isIntersecting && entries[0].boundingClientRect.top < tall; drawBar(); },
+                               {threshold: 0, rootMargin: `-${tall}px 0px 0px 0px`}).observe($("answer"));
+    }
+    const scrolled = () => bar.classList.toggle("scrolled", (window.scrollY || document.documentElement.scrollTop || 0) > 2);
+    window.addEventListener("scroll", scrolled, {passive: true});
+    scrolled();
     render();
   }
-  window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), engine: () => E, coach: () => C,
+  window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C,
                      set(patch) { Object.assign(state, patch); render(); }, handIndex};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

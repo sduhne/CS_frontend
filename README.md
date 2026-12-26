@@ -34,6 +34,7 @@ players that takes about a second. It needs no Python, no server and no network.
 ```bash
 node tools/spin6_test.js                     # the solver's and the coach's tests
 python3 -m unittest tests.test_six           # the same through unittest, and the page's files
+NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons (needs Playwright with Chromium)
 python3 tools/spin6_check.py --work DIR      # the page's solver against the exact one (about an hour, needs gcc)
 python3 tools/build_six_page.py out/         # the page as one file, for an Artifact
 ```

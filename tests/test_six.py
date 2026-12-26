@@ -1,8 +1,9 @@
 """The Spin & Gold 6-max page (guide/index.html, guide/six/): its files, and its solver's tests.
 
 The solver and the coach are JavaScript, as the page runs them: ``tools/spin6_test.js`` holds their tests and
-this file runs it with Node (skipped where Node is not installed).  ``tools/spin6_check.py`` sets the solver
-against the exact one; that takes an hour and is not run here.
+this file runs it with Node (skipped where Node is not installed).  ``tools/spin6_page_check.js`` works the page
+through its own buttons in a headless browser (skipped where Playwright is not installed; a minute and a half).
+``tools/spin6_check.py`` sets the solver against the exact one; that takes an hour and is not run here.
 """
 import os
 import re
@@ -12,6 +13,20 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUIDE = os.path.join(ROOT, "guide")
+
+
+def playwright():
+    """The environment in which Node finds Playwright, or None where there is none."""
+    if not shutil.which("node"):
+        return None
+    env = dict(os.environ)
+    try:
+        if "NODE_PATH" not in env and shutil.which("npm"):
+            env["NODE_PATH"] = subprocess.run(["npm", "root", "-g"], capture_output=True, text=True, timeout=60).stdout.strip()
+        found = subprocess.run(["node", "-e", "require('playwright')"], env=env, capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        found = False
+    return env if found else None
 
 
 class Page(unittest.TestCase):
@@ -66,6 +81,17 @@ class Solver(unittest.TestCase):
         run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_test.js")], capture_output=True, text=True, timeout=600)
         self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
         self.assertRegex(run.stdout, r"\d+ tests passed")
+
+
+class Browser(unittest.TestCase):
+    def test_the_page_through_its_own_buttons(self):
+        """Every line, the kinds of player, stacks, next hand, the drill; the page's answers against the coach's."""
+        env = playwright()
+        if env is None:
+            self.skipTest("Playwright is not installed")
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_page_check.js")], env=env, capture_output=True, text=True, timeout=1200)
+        self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
+        self.assertRegex(run.stdout, r"\d+ checks, 0 failed")
 
 
 if __name__ == "__main__":
