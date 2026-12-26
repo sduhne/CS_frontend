@@ -498,9 +498,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   bubble); against tight players the unknown answer gives up 0.23. In whole games (the simulator: x4, real
   cards, everybody all-in or fold; % of a buy-in a game): against five players who play for chips the
   answer for unknown players won 6.0 ± 1.0 more than the answer for solid players, and as much as the
-  answer made for that table; against five solid players it gave up 1.2 ± 0.7 from four players left. So
-  the default pays once more than about one table in five plays for chips. Model figures: they say which
-  answer is better against which players, never what the user will win.
+  answer made for that table; against five solid players it gave up 2.7 ± 0.7. So the default pays once
+  about three tables in ten play for chips. Model figures: they say which answer is better against which
+  players, never what the user will win.
 - **The numbers** are big blinds' worth of prize money. "A call needs 52%, by chips alone 38%" is the cost
   of going out: quote both when the user doubts a fold. Heads-up the numbers are small (in a x4 game a big
   blind of chips is worth a quarter of one: three of the four buy-ins are paid whatever happens), and the

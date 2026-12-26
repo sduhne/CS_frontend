@@ -1705,10 +1705,11 @@ in % of a buy-in, give or take one standard error, for x4 games (15bb to start).
 | Played | The five others | Answer for solid players | For unknown players | For players who play for chips |
 |---|---|---|---|---|
 | Whole games (200) | play for chips | +8.1 ± 0.9 | +14.1 ± 1.2 | +14.6 ± 1.2 |
+| Whole games (400) | are solid | 0: their own play | -2.7 ± 0.7 | not played |
 | From four players left (200 tables) | play for chips | +6.2 ± 0.8 | +10.3 ± 0.9 | +11.1 ± 0.9 |
 | From four players left (200 tables) | are solid | 0: their own play | -1.2 ± 0.7 | -2.9 ± 0.8 |
 
-Each number is set against playing as the others do: in the first two rows against playing for chips
+Each number is set against playing as the others do: where they play for chips, against playing for chips
 oneself. "From four players left" counts a game from that hand on, and as nothing for a seat that is out
 by then. The luck of the boards is taken out (for every all-in pot, what the board that fell was worth in
 prize money, less the average over 200 boards drawn afresh); as they fell, the numbers are the same within
@@ -1717,10 +1718,12 @@ their larger noise.
 - **At a table that plays for chips the answer for unknown players wins 6.0 ± 1.0 more a game than the
   answer for solid players**, and as much as the answer made for exactly that table, within the noise
   (0.5 ± 0.6 less).
-- **At a solid table it gives up 1.2 ± 0.7** from four players left: a third of what it gains at the other
-  table over the same hands (4.1 ± 0.7). So starting every player as Unknown pays once more than about one
-  table in five plays for chips, and taking every unknown player to play for chips only once two in three
-  do.
+- **At a solid table it gives up 2.7 ± 0.7 a game.** So starting every player as Unknown pays once about
+  three tables in ten play for chips, and costs less than the other answer does when the guess is wrong.
+  Taking every unknown player to play for chips would pay only once two tables in three do (from four
+  players left it gains 0.8 ± 0.4 on the unknown answer at the one table and loses 1.7 ± 0.5 at the other).
+- **The start of a game is all-in or fold here too.** The page raises small with part of its hands from
+  13bb; the simulator moves in or folds from the first hand, for every player and every answer.
 - **These are not win rates.** Five players of one kind are the model's table, they hold exactly the ranges
   of their kind, and nobody raises small or sees a flop. The numbers say which answer is better against
   which players, and by about how much in this model. They do not say the fee is beaten at a real table: an
