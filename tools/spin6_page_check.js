@@ -266,6 +266,38 @@ function direct(st) {
   await settle();
   x = await st();
   ok(x.game === "x10" && x.line === "re_allin" && x.stacks[0] === 26 && x.r1 === 1, "the spot is kept over a reload");
+  /* what page 8 kept, under its own name, is taken over once: its players were all what is now Solid,
+     because nothing was known of them */
+  const names = await page.evaluate(() => [localStorage.getItem("menlo.six.v2"), localStorage.getItem("menlo.six.v1")]);
+  ok(!!names[0] && !names[1], "the page keeps its choices under a name of its own");
+  const page8 = {game: "x6", n: 4, seat: 1, stacks: [9, 8, 7, 6], prof: ["std", "std", "tight", "std"], r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, drill: null};
+  await page.evaluate((old) => { localStorage.removeItem("menlo.six.v2"); localStorage.setItem("menlo.six.v1", JSON.stringify(old)); }, page8);
+  await page.reload();
+  await settle();
+  x = await st();
+  ok(x.game === "x6" && x.n === 4 && x.stacks.join() === "9,8,7,6" && x.prof.join() === "unknown,unknown,tight,unknown",
+     "what page 8 kept is taken over, its standard players as unknown: " + JSON.stringify([x.game, x.stacks, x.prof]));
+  /* a copy of page 8 that runs afterwards (the site gone back a page) writes under its own name: the kinds stay */
+  await page.click('button[data-prof="3"]');                                             // unknown -> solid
+  await page.click('button[data-prof="3"]');                                             // -> for chips
+  await settle();
+  await page.evaluate((old) => localStorage.setItem("menlo.six.v1", JSON.stringify(Object.assign({}, old, {prof: ["std", "std", "std", "std"], kinds: 2}))), page8);
+  await page.reload();
+  await settle();
+  x = await st();
+  ok(x.prof.join() === "unknown,unknown,tight,chips", "what page 8 writes afterwards changes nothing here: " + JSON.stringify(x.prof));
+  /* and garbage under either name is a fresh start, not an error */
+  const sound = (y) => y.n >= 2 && y.n <= 6 && y.stacks.length === y.n && y.prof.length === y.n && y.seat >= 0 && y.seat < y.n && !!Coach.GAMES[y.game] && y.prof.every((q) => q in PROF) && y.stacks.every((v) => v > 0);
+  for (const [what, v2, v1] of [["what is no JSON", "{not json", null], ["a state of the wrong shape", null, JSON.stringify({prof: 7, stacks: "x", n: 99, seat: -3, game: "x9", who: 4, line: "?"})],
+                                ["a state of the wrong shape under the page's own name", JSON.stringify({prof: ["nobody", "std"], stacks: [0, -4, "a"], n: 3, seat: 9, drill: {score: 1}}), null]]) {
+    await page.evaluate(([a, b]) => { for (const [name, text] of [["menlo.six.v2", a], ["menlo.six.v1", b]]) { if (text == null) localStorage.removeItem(name); else localStorage.setItem(name, text); } }, [v2, v1]);
+    await page.reload();
+    await settle();
+    x = await st();
+    ok(sound(x), `${what} in the browser's store is a sound table: ` + JSON.stringify([x.game, x.n, x.seat, x.stacks, x.prof]));
+    ok((await slab()).length > 0, `... and the page answers (${what})`);
+  }
+  await page.click("#btn-reset");
 
   /* the drill */
   await page.click("#btn-drill");

@@ -418,8 +418,12 @@ python3 tools/build_spin6_data.py                # hand-against-hand equities ->
 gcc -O3 -march=native -fopenmp -o gen_threeway tools/gen_threeway.c && ./gen_threeway 1500 three.bin   # three hands all-in, dealt (3 minutes)
 node tools/build_spin6_three.js three.bin        # ... -> guide/six/three.js
 python3 tools/build_six_page.py <folder>         # one HTML file, to publish as an Artifact
-# one answer, as the page works it out (stacks in the order of play: ... BTN, SB, BB)
-node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.js'),E=S.create(require('./guide/six/eq.js'),require('./guide/six/three.js')),C=K.create(E),a=C.table({stacks:[9,6,5],prizes:[2.5,1.5]}).ask({hero:0,line:'open'});while(!a.step(1000));const o=a.answer(),h=E.HAND_INDEX['K7o'];console.log(o.code[h],o.delta[h].toFixed(2))"
+node tools/spin6_sim.js check                    # the simulator of whole games, tested (half a minute; tests/test_six.py runs it)
+node tools/spin6_sim.js bank --wheel x4 --field chips --at 4 --games 400 --out DIR/bank   # games against a table that plays for chips, to four players left; the tables saved (20 minutes on four processors with --shard k/4)
+node tools/spin6_sim.js run --bank DIR/bank --hero icm,unknown,vs:chips --out DIR/from4   # ... played on from there with each answer in each seat
+node tools/spin6_sim.js sum DIR/from4            # what each answer won, in % of a buy-in a game
+# one answer, as the page works it out (stacks in the order of play: ... BTN, SB, BB; profiles: the other players' kinds, null for solid)
+node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.js'),E=S.create(require('./guide/six/eq.js'),require('./guide/six/three.js')),C=K.create(E),U=K.PROFILES.unknown,a=C.table({stacks:[9,6,5],prizes:[2.5,1.5],profiles:[null,U,U]}).ask({hero:0,line:'open'});while(!a.step(1000));const o=a.answer(),h=E.HAND_INDEX['K7o'];console.log(o.code[h],o.delta[h].toFixed(2))"
 ```
 
 - **The game pays places, so chips are not money.** GGPoker's own table (December 2026), prizes in buy-ins:
@@ -427,21 +431,31 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   7% fee. Every game has a bubble. The three-player tables (`spin`, `spin_exact`, the earlier guide's Spin &
   Go mode) are for one prize and are the wrong answer here: say so if the user reads a six-player spot off
   them. An earlier note in this file said x4 to x8 pay the winner only: it was wrong.
-- **What that does**: calls of an all-in get tight and tighter toward the money (three left with 10bb each,
-  x4: the big blind calls a button all-in with 5% of hands, 24% on chips); the first player in gets through,
-  so the small blind against one big blind moves in with four hands in five; the button with three left is
-  tight, because the blinds may knock each other out. Heads-up it is chips again.
+- **What that does**, among players who all count the prizes: calls of an all-in get tight and tighter
+  toward the money (three left with 10bb each, x4: the big blind calls a button all-in with 5% of hands, 24%
+  on chips); the first player in gets through, so the small blind against one big blind moves in with four
+  hands in five; the button with three left is tight, because the blinds may knock each other out. Heads-up
+  it is chips again.
+- **Players who do not fold for the prizes** change that, and the page does not assume the table is solid
+  (the playbook, "Players who do not fold for the prizes", has the tables). The wide all-ins near the money
+  only work against players who fold for the prizes: three left with 10bb each, x4, the small blind moves in
+  first with 83% of hands against a solid big blind, 27% against an unknown one and 20% against one who
+  plays for chips; the button with 13%, 3% and 3%. The answer is tighter than a chart for chips, not wider:
+  the user still plays for the prizes and is called more often. Their own calls move little. At the start
+  of a game the kinds differ less: the same hands, more of them as a small raise.
 - **What the user sets**, one tap each: the wheel (x4 to x100+: the prizes and how fast the blinds go up),
   two ranks and suited or offsuit (or a hand in the chart), what happened (nobody in, limpers, a raise with
   its size and callers, one or more all-ins; after their own raise, an all-in), their seat, and for every
-  player a stack in big blinds and a kind of player. The seats are tapped in the row or on the map. Next
+  player a stack in big blinds and a kind of player (Unknown until it is tapped). The seats are tapped in
+  the row or on the map. Next
   hand moves the button on and every stack and kind of player with its player. The x on a row takes a player
   who is out off the table (the minus beside "players" takes the shortest stack).
 - **How an answer is made** (`guide/six/engine.js`): for the stacks and prizes in front of it the solver
   finds ranges for every decision that are best replies to one another, every player moving all-in or
   folding for his share of the prizes (ICM, with GGPoker's rule that of two players out together the one
   who had more chips finishes higher). It runs a few passes between frames, so the answer comes after a
-  moment (about a second for six players on a desktop) and a bar shows how far it is.
+  moment (about a second for six players on a desktop, half as long again while a player is unknown or
+  plays for chips: the table is then solved a second time, for chips) and a bar shows how far it is.
   `guide/six/coach.js` asks it the question of the spot: nobody in (with 13bb or more the hands of the seat's
   opening row that do not earn as an all-in raise small, and "If the hand goes on" says what to do against an
   all-in behind); players all-in (the solved call; with chips behind and players to act it is made as an
@@ -458,10 +472,35 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   answer's tag says "call any all-in", "call some all-ins" or "fold to an all-in", and the chart gives the
   raises that call every all-in their own colour. A hand that raises small while its all-in also earns is a
   judgment of the rows, not a priced choice: say so if the user asks why not all-in.
-- **Kinds of player.** Standard, Tight (moves in and calls with 0.7 times the solved hands), Calls wide
-  (calls with 1.6 times), Wild (moves in 1.6, calls 1.5), Passive (moves in 0.6, calls 1.3): the answer is
-  then the best reply to those ranges. "Everybody" sets all of them. Against callers who call too much the
-  weak all-ins go; against a wild all-in the calls widen.
+- **Kinds of player**, the word beside each stack; a tap moves it on (Unknown, Solid, For chips, Tight,
+  Calls wide, Wild, Passive) and "Everybody" sets all of them. The answer is the best reply to the ranges
+  the kinds stand for.
+  - Unknown, what every player starts as: the solved ranges one time in two, the ranges of the same table
+    solved for chips alone the other. The one in two is an assumption, not a measurement.
+  - Solid: the solved ranges, so folds for the prizes. Page 8 called it Standard and started every player
+    there; the page's answers against a table of solid players are page 8's.
+  - For chips: takes no account of the prizes. Calls an all-in with about one and a half times the solved
+    hands at the start of a game and up to five times as many with three left.
+  - Tight (moves in and calls with 0.7 times the solved hands), Calls wide (calls with 1.6 times), Wild
+    (moves in 1.6, calls 1.5), Passive (moves in 0.6, calls 1.3).
+  - Under the answer the page names the kinds that were set ("Counted: SB calls wide, BB is solid.") and,
+    where the kinds change the play of the hand, what it would be against solid players; in the chart a dot
+    marks every hand that is played another way against them.
+- **Which kind to set**: tell the user to leave a player Unknown until they have seen the same thing twice.
+  For chips: near the money, called an all-in with a hand that is a call for the chips in the pot and not
+  for the prizes (under a call the page gives both numbers). Solid: near the money, folded such hands round
+  after round. Tight: folds round after round whoever moves in. Tight is the one worth the taps most:
+  against players who fold more than the solved ranges nearly any two cards move in first, and the answer
+  for unknown players gives that up.
+- **What a wrong kind costs** (the playbook has both tables). By the decision, x4, in % of a buy-in: the
+  answer for unknown players gives up 0.03 when the table is solid and 0.02 when it plays for chips; the
+  answer for solid players gives up 0.17 when the table plays for chips (1.7 in single spots on the
+  bubble); against tight players the unknown answer gives up 0.23. In whole games (the simulator: x4, real
+  cards, everybody all-in or fold; % of a buy-in a game): against five players who play for chips the
+  answer for unknown players won 6.0 ± 1.0 more than the answer for solid players, and as much as the
+  answer made for that table; against five solid players it gave up 1.2 ± 0.7 from four players left. So
+  the default pays once more than about one table in five plays for chips. Model figures: they say which
+  answer is better against which players, never what the user will win.
 - **The numbers** are big blinds' worth of prize money. "A call needs 52%, by chips alone 38%" is the cost
   of going out: quote both when the user doubts a fold. Heads-up the numbers are small (in a x4 game a big
   blind of chips is worth a quarter of one: three of the four buy-ins are paid whatever happens), and the
@@ -470,34 +509,50 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **The drill** (the Drill button): a spot dealt at random (players left, stacks, seat, a hand that is not a
   coin flip; first in, or against one all-in), the answer hidden until the user says theirs, then the answer
   and what the miss gave up, with a running score. A close hand counts as right either way, and so does an
-  all-in that earns where the page raises small. This is what to point the user to for training.
+  all-in that earns where the page raises small. "Against" sets the players of its spots, each choice with
+  a score of its own: Unknown (as at a table one sits down at), Solid, For chips, or Mixed (each player one
+  of the two, and the question says who). Hands the kinds change are dealt more often. This is what to
+  point the user to for training: Unknown first, then Solid against For chips to learn what a tag changes.
 - **When an answer looks wrong**, ask for the line over the chart and the stacks in the slab's corner, and
-  run the same table with the `node -e` line above (`line`: open, allin with `from`, raise with `from` and
-  `size`, limp with `limpers`, re_allin). If Node says the same, the cause is in the solver or the coach; if
-  not, in `guide/six/six.js`. For the solver itself, `tools/spin6_check.py` is the judge.
+  the kinds of the players (the words beside the stacks; "Counted: ..." under the answer names the ones
+  that were set, and with none set every other player is Unknown), and run the same table with the
+  `node -e` line above (`line`: open, allin with
+  `from`, raise with `from` and `size`, limp with `limpers`, re_allin; `profiles`: `K.PROFILES.unknown`,
+  `.std`, `.chips`, `.tight`, `.station`, `.wild`, `.passive`, the user's own seat null). If Node says the
+  same, the cause is in the solver or the coach; if not, in `guide/six/six.js`. A fold that looks far too
+  tight near the money is most often the kinds: against unknown players the wide all-ins are gone. For the
+  solver itself, `tools/spin6_check.py` is the judge.
 - **Checked**: against the exact solver with prizes (`tools/aof_solver.c`, `AOF_PRIZES`) on 31 tables of
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 95 checks, ten of them all 169 answers against the
-  coach asked directly). Numbers in the playbook.
+  buttons in a browser (`tools/spin6_page_check.js`, 138 checks, fifteen of them all 169 answers against the
+  coach asked directly); the simulator by its own check (its hand evaluator against a slow one, dealt
+  matchups against the equity table, whole games that pay every prize, and the answers it plays against
+  chips players and unknown ones against the page's on all 169 hands). Numbers in the playbook.
 - **Limits.** The prize model knows this hand only: not that the blinds go up, nor who posts the big blind
   next (the page's blinds clock shows what folding costs). It is too tight for a stack of a few big blinds
   just before its big blind (button of three with 2.5bb: 15% of hands): say so when the user finds such a
   fold tight. Small raises and calls are rules on top of the solved game, not solved, and nothing after the
-  flop. The kinds of player are fixed multiples of the solved ranges. No whole games were
-  simulated and nothing was measured against results: do not quote a win rate. An even player loses the 7%
-  fee. Checked in headless Chromium on Linux only: never on the user's phone or on Windows. Say so.
+  flop. The kinds of player are assumptions (fixed multiples of the solved ranges, the ranges of the game
+  for chips, or half of each), and so is the one in two of Unknown: nobody counted how many players ignore
+  the prizes. Whole games were simulated only in a model in which every player moves all-in or folds and
+  holds exactly the ranges of a kind; nothing was measured against results: do not quote a win rate, and
+  do not give the simulator's figures as a forecast. An even player loses the 7% fee. Checked in headless
+  Chromium on Linux only: never on the user's phone or on Windows. Say so.
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 8, this
-  page, is live there since 26 December 2026, 18:51 UTC (commit 0b21d89), on the owner's word in the Menlo
-  Gaming session; the earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that
-  session, which asks the owner. Since that day the only login is the owner's own: from outside only the
-  redirect and the refusal without a login can be checked, and the Menlo Gaming session compares the files'
-  hashes on the server (page 8: 22 of 22). Nobody but the owner has opened it signed in on the live address
-  or on a phone: say so, and treat what they report from the phone as the evidence.
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 8 (commit
+  0b21d89) is live there since 26 December 2026, 18:51 UTC, on the owner's word in the Menlo Gaming session;
+  the earlier guide is at menlo.bet/poker/classic.html. Page 9, the page in this repository (the kinds
+  Unknown, Solid and For chips, the drill's "Against"; the foot of the page gives the number), goes up the
+  same way: through that session, which asks the owner. Until that session reports page 9 live, the site
+  has page 8, where every player starts as Standard (page 9's Solid): say so if the user's page shows no
+  Unknown. Since 26 December the only login is the owner's own: from outside only the redirect and the
+  refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
+  server (page 8: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
+  phone: say so, and treat what they report from the phone as the evidence.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

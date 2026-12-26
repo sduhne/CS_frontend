@@ -1564,7 +1564,8 @@ what a small raise or a limp would have won.
 The quick guide's front page (`guide/index.html`, `guide/six/`) is for GGPoker's Spin & Gold with six players.
 It has the same controls as the earlier guide, but nothing in it is read from tables: the answer is worked
 out in the page for the table as it stands. This section says what the game is, what that does to the play,
-how the answers are made and what they were checked against.
+what changes against players who do not fold for the prizes, how the answers are made and what they were
+checked against.
 
 ### The game
 
@@ -1598,16 +1599,23 @@ Second place takes 37.5% of the pool in a x4 game and a third in a x6 game. So a
 chip won is worth, most of all when one more player out means a prize. The three-player game is the other
 way round (one prize, chips are money), which is why its tables are wrong for this one.
 
+The play among players who all count the prizes (on the page: every player Solid), and the same table solved
+for chips alone:
+
 | Spot (x4 prizes) | With the prizes | On chips alone |
 |---|---|---|
-| Six players, 15bb each: the big blind calls a button all-in | 10% of hands | 15% |
+| Six players, 15bb each: the big blind calls a button all-in | 10% of hands | 16% |
 | ... and a call needs | 50% equity | 46% |
-| Three left, 10bb each: the button moves in first | 18% | 33% |
-| ... the small blind moves in first | 80% | 58% |
+| Three left, 10bb each: the button moves in first | 13% | 33% |
+| ... the small blind moves in first | 83% | 58% |
 | ... the big blind calls the button | 5% | 24% |
-| ... the big blind calls the small blind | 18% | 37% |
-| Three left, 9/6/5bb: the big blind (5bb) calls the button | 14% | 42% |
+| ... the big blind calls the small blind | 18% | 36% |
+| Three left, 9/6/5bb: the big blind (5bb) calls the button | 14% | 43% |
 | ... and a call needs | 52% equity | 38% |
+
+(The shares are the hands that gain, as the page's chart colours them. The button's border is flat: another
+13% of hands are folds within the band where either play is right, and the solved range itself moves in with
+18%.)
 
 - **Calls of an all-in get tight, and tighter as the money nears.** With three left almost nothing calls.
 - **So the player who moves in first gets through**, and the small blind against one big blind moves in with
@@ -1617,6 +1625,106 @@ way round (one prize, chips are money), which is why its tables are wrong for th
 - **Heads-up it is chips again**: both players have the second prize.
 - **Against players who call too much** the weak all-ins go: on the button with 9/6/5bb, 35% of hands against
   solid blinds and 5% against blinds who call with 1.6 times the hands.
+
+### Players who do not fold for the prizes
+
+Everything above is the play among players who all count the prizes. Many players do not: they come from the
+three-player game, or from a chart made for chips, and call an all-in whenever the chips in the pot say so.
+How many is not known (nothing here was measured at real tables), so the page assumes neither. Every player
+on the page has a kind, one tap to change:
+
+- **Solid** plays the solved ranges, and so folds for the prizes.
+- **For chips** takes no account of the prizes. The ranges are those of the same table solved for chips alone
+  (the right-hand column above): an all-in is called with about one and a half times the solved hands at the
+  start of a game, and with up to five times as many when three players are left.
+- **Unknown**, the kind every player starts as, is one or the other, evenly: half the time the solved range,
+  half the time the range for chips. A player decides once in a hand, so that mix is all there is to believe
+  about that player, and the answer is the best play against it. The one in two is an assumption, not a
+  measurement.
+- Tight, Calls wide, Wild and Passive are the solved ranges made narrower or wider ("How the answers are
+  made").
+
+What the page then answers: the share of hands that move all-in first in (x4), against solid, unknown and
+chips players.
+
+| Table | Button | Small blind |
+|---|---|---|
+| Three left, 5bb each | 26% / 3% / 1% | 85% / 38% / 31% |
+| Three left, 9/6/5bb | 35% / 9% / 8% | 80% / 52% / 45% |
+| Three left, 10bb each | 13% / 3% / 3% | 83% / 27% / 20% |
+| Four left, 6bb each | 38% / 15% / 11% | 73% / 46% / 39% |
+| Five left, 8bb each | 35% / 19% / 15% | 66% / 43% / 37% |
+| Six players, 12bb each | 28% / 15% / 10% | 52% / 33% / 28% |
+
+- **The wide all-ins near the money only work against players who fold for the prizes.** The small blind's
+  four hands in five against one big blind become one in three when the big blind may call for chips.
+- **Tighter than a chart for chips, not wider.** You still play for the prizes: going out costs you more than
+  doubling up wins, and now you are called more often. On the button of three with 10bb each the game for
+  chips moves in with 33% of hands; the answer against players who play for chips is 3%.
+- **Your own calls move little**, and by the hands the other player moves in with, not by the price: the big
+  blind of three with 10bb each calls a button all-in with 5% of hands if the button is solid and 7% if the
+  button plays for chips; it calls the small blind with 18% (a solid small blind moves in with 83%) and 11%
+  (one who plays for chips moves in with 58%).
+- **At the start of a game the kinds differ less.** With six players and 15bb the same hands are played, more
+  of them as a small raise: the button moves in with 24% and raises 16% against solid players, and moves in
+  with 13% and raises 27% against unknown ones.
+- **Where the kinds change a play the page says so**: under the answer, what it would be against solid
+  players; in the chart, a dot on every hand that is played another way against them.
+
+What a wrong guess costs. Fifty-two decisions (first in from every seat, and the big blind against one
+all-in from every seat, at nine tables of three to six players with 5 to 12bb; each decision counted once),
+the answer made for one kind of table, every other player in fact of another: the prize money given up, in %
+of a buy-in a decision, x4.
+
+| The answer is made for | They are solid | They play for chips | They call wide | They are tight |
+|---|---|---|---|---|
+| Solid players | 0 | 0.17 | 0.10 | 0.13 |
+| Players who play for chips | 0.06 | 0 | 0.03 | 0.27 |
+| Unknown players | 0.03 | 0.02 | 0.01 | 0.23 |
+
+With x6 prizes every number is about twice as large (the answer for solid players: 0.30, 0.20 and 0.30; the
+answer for unknown players: 0.05, 0.03, 0.02 and 0.50).
+
+- **The answer for unknown players gives up little against three of the four.** The answer for solid players
+  gives up 0.17 when the table plays for chips, and in single spots far more: three left with 5bb each, the
+  button or the small blind first in, 1.7% of a buy-in in one decision.
+- **Tight players are the exception.** Against players who fold more than the solved ranges nearly any two
+  cards move in first, and every other answer gives that up: the answer for unknown players more than the
+  answer for solid ones. A player seen folding round after round is worth the taps (Tight).
+- **Which kind a player is**, once it has been seen twice. For chips: near the money, called an all-in with
+  a hand that is a call for the chips in the pot and not for the prizes (under a call the page gives both
+  numbers). Solid: near the money, folded such hands round after round. Calls wide: showed a weak hand after
+  calling an all-in early in the game too. Until then, Unknown.
+
+Whole games. `tools/spin6_sim.js` plays the game out with real cards, every player moving all-in or folding,
+with the blinds going up and the prizes paid as GGPoker pays them. One seat plays an answer and the five
+others a kind of player; the same shuffles are then played again with that seat playing as the others do,
+and so for each of the six seats. The difference is what the answer is worth to a player in one game: here
+in % of a buy-in, give or take one standard error, for x4 games (15bb to start).
+
+| Played | The five others | Answer for solid players | For unknown players | For players who play for chips |
+|---|---|---|---|---|
+| Whole games (200) | play for chips | +8.1 ± 0.9 | +14.1 ± 1.2 | +14.6 ± 1.2 |
+| From four players left (200 tables) | play for chips | +6.2 ± 0.8 | +10.3 ± 0.9 | +11.1 ± 0.9 |
+| From four players left (200 tables) | are solid | 0: their own play | -1.2 ± 0.7 | -2.9 ± 0.8 |
+
+Each number is set against playing as the others do: in the first two rows against playing for chips
+oneself. "From four players left" counts a game from that hand on, and as nothing for a seat that is out
+by then. The luck of the boards is taken out (for every all-in pot, what the board that fell was worth in
+prize money, less the average over 200 boards drawn afresh); as they fell, the numbers are the same within
+their larger noise.
+
+- **At a table that plays for chips the answer for unknown players wins 6.0 ± 1.0 more a game than the
+  answer for solid players**, and as much as the answer made for exactly that table, within the noise
+  (0.5 ± 0.6 less).
+- **At a solid table it gives up 1.2 ± 0.7** from four players left: a third of what it gains at the other
+  table over the same hands (4.1 ± 0.7). So starting every player as Unknown pays once more than about one
+  table in five plays for chips, and taking every unknown player to play for chips only once two in three
+  do.
+- **These are not win rates.** Five players of one kind are the model's table, they hold exactly the ranges
+  of their kind, and nobody raises small or sees a flop. The numbers say which answer is better against
+  which players, and by about how much in this model. They do not say the fee is beaten at a real table: an
+  even player loses 7% a game.
 
 ### How the answers are made
 
@@ -1637,9 +1745,13 @@ way round (one prize, chips are money), which is why its tables are wrong for th
   you have your raise in, hold the hands the page raises there, and are asked last. The chart shows it: a
   raise that calls every all-in behind it has its own colour, and the answer says "call any all-in", "call
   some all-ins" or "fold to an all-in".
-- **The kind of player** makes his ranges wider or narrower than solved (Tight 0.7 times, Calls wide: calls
-  1.6 times, Wild: moves in 1.6 and calls 1.5 times, Passive: moves in 0.6 and calls 1.3 times), and the
-  answer is the best reply to that.
+- **The kind of player** says what a player's ranges are taken to be, and the answer is the best reply to
+  them. Solid: the solved ranges. Tight 0.7 times the solved hands, Calls wide: calls 1.6 times, Wild: moves
+  in 1.6 and calls 1.5 times, Passive: moves in 0.6 and calls 1.3 times. For chips: every game the answer
+  needs is solved a second time for chips alone (one prize), and the player holds that game's ranges;
+  Unknown holds them half the time and the solved ones the other half. The second solve gets 30 passes with
+  five or six players (against 150 passes the answers differ on two hands in a thousand) and as many as the
+  game itself with three or four. Heads-up the two games are one.
 - **The numbers** are in big blinds' worth of prize money: what a play adds to the share of the prizes,
   times the chips in play over the prizes. At the start of a game a big blind of chips is worth about one
   such big blind; near the money less; heads-up in a x4 game a quarter, because three of the four buy-ins
@@ -1700,11 +1812,20 @@ tournament rows, which count a big blind ante):
   page's solver gives up 0.0004 to 0.0005bb a decision first in and against one all-in, and 0.002bb calling
   two all-ins.
 - **Heads-up with 10bb**: 57.8% of hands move in and 37.4% call; the published equilibrium is 58% and 37%.
-- **The page**: every line, the kinds of player, stacks, players out, next hand, the plan after a raise, the
-  bar at the top, the drill and windows from 320 to 1280 wide, through the page's own buttons in a browser
-  (`tools/spin6_page_check.js`, 95 checks); at ten of them all 169 answers on the page are compared with the
-  coach asked directly. `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver and the coach
-  to fifteen properties.
+- **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
+  plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
+  browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 138 checks); at fifteen of them all 169
+  answers on the page are compared with the coach asked directly.
+  `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver and the coach to seventeen properties,
+  among them that a player who plays for chips holds the ranges of the game solved for chips, and that the
+  answer against an unknown player is the best reply to the two solutions mixed evenly.
+- **The simulator of whole games** (`tools/spin6_sim.js`) shares the solver with the page and nothing else:
+  it has its own deck, hand evaluator, pots and side pots, order of finish and blinds clock. `node
+  tools/spin6_sim.js check` (run by the tests) holds it to hands ranked by rule, 8,000 pairs of hands against
+  a slow evaluator that tries all 21 fives, six matchups dealt 20,000 times against the page's equity table,
+  whole games in which every chip ends with the winner and every prize is paid, and the answers it plays
+  against chips players and unknown ones against the page's own, on all 169 hands.
 - **Heads-up against a small raise with 20bb**: the big blind moves in with 25% of hands and calls with 43%,
   69% in all; a published solver figure for that spot is about 70% (the engine of the earlier guide: 24%
   and 45%).
@@ -1716,16 +1837,25 @@ tournament rows, which count a big blind ante):
   the blinds clock on the page shows by how much, and a close fold with the blinds coming is better played.
   It matters most for a stack of a few big blinds just before its big blind: on the button of three with
   2.5bb the page moves in with 15% of hands, and a model that plays the next hands out would move in with
-  more. How many more was not measured.
+  more. Two ways of counting the hands to come were tried in whole games (x4, from four players left, a
+  table of solid players). An answer that also counts what each seat is worth in the next hand won 0.3%
+  of a buy-in a game more than the page's, give or take 0.2; a charge on the player who posts the big blind
+  next won 0.3 give or take 0.4 when small and lost 1.7 give or take 0.7 when larger. Neither is in the
+  page: over a whole game the gap is at most a few tenths of a percent of a buy-in.
 - **Everybody moves all-in or folds in the solved game.** Small raises and calls are rules on top of it (the
   opening rows are written by hand from standard ranges, the big blind's call goes by a formula), not solved,
   and play after the flop is not covered. Where the page raises small and the all-in earns as well, it
   cannot price the one against the other.
-- **The kinds of player are assumptions**: fixed multiples of the solved ranges. A player's real ranges can
-  be any shape.
-- **It takes a moment.** About a second for six players on a desktop; fewer players are much faster. On a
-  phone it was not timed.
-- **Nothing here has been measured against results at the table**, and no whole games were simulated: what
-  the answers are worth against real players is not known. An even player loses the 7% fee.
+- **The kinds of player are assumptions**: fixed multiples of the solved ranges, the ranges of the game for
+  chips, or half of each. That one unknown player in two plays for chips is a guess: nobody counted. A
+  player's real ranges can be any shape.
+- **It takes a moment.** About a second for six players on a desktop, and about half as long again while
+  any player is unknown or plays for chips (the table is solved a second time, for chips); fewer players are
+  much faster. On a phone it was not timed.
+- **The whole games are a model's.** In the simulator every player moves all-in or folds and holds exactly
+  the ranges of a kind, and the blind levels after 150/300, which GGPoker's list does not give, are assumed.
+  What an answer wins there says which answer is better against which players. It is not a forecast.
+- **Nothing here has been measured against results at the table**: what the answers are worth against real
+  players is not known. An even player loses the 7% fee.
 - Checked in headless Chromium on Linux only.
 - A study aid. GGPoker forbids charts and outside help during play.

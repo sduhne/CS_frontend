@@ -652,13 +652,12 @@
         const other = p.from && p.from.R[id] ? p.from : null, share = !other ? 0 : p.share == null ? 1 : Math.min(1, Math.max(0, p.share));
         const factor = A === T.start ? p.bet : p.call, asIs = factor == null || Math.abs(factor - 1) < 1e-9;
         if (asIs && share === 0) continue;
-        let R = this.R[id], D = this.D[id];
-        if (share > 0) {
-          const R2 = other.R[id], D2 = other.D[id], mixR = new Float64Array(NH), mixD = new Float64Array(NH);
-          for (let h = 0; h < NH; h++) { mixR[h] = (1 - share) * R[h] + share * R2[h]; mixD[h] = (1 - share) * D[h] + share * D2[h]; }
-          R = mixR; D = mixD;
-        }
-        copy.R[id] = asIs ? R : resize(R, D, factor, new Float64Array(NH), T.hold[j].w);
+        /* each solution's range is made wider or narrower by its own numbers (the two are in different
+           money), and then the two are mixed */
+        const w = T.hold[j].w, shaped = (sol) => (asIs ? sol.R[id] : resize(sol.R[id], sol.D[id], factor, new Float64Array(NH), w));
+        const mine = share < 1 ? shaped(this) : null, theirs = share > 0 ? shaped(other) : null, R = new Float64Array(NH);
+        for (let h = 0; h < NH; h++) R[h] = !theirs ? mine[h] : !mine ? theirs[h] : (1 - share) * mine[h] + share * theirs[h];
+        copy.R[id] = R;
         copy.cp[id] = new Float64Array(NH); copy.eqv[id] = new Float64Array(NH); copy.hist[id] = new Float64Array(NH * K);
         copy.PW[id] = new Float64Array(NH);
         copy.touch(id);

@@ -39,7 +39,7 @@
 
   const DEFAULTS = {
     game: "x4", n: 6, seat: 3, stacks: [15, 15, 15, 15, 15, 15], prof: [NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY],
-    r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, drill: null, kinds: 2,
+    r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, drill: null,
   };
   let state = JSON.parse(JSON.stringify(DEFAULTS));
   let undo = null, undoTimer = null, notesOpen = false, away = false;
@@ -460,10 +460,10 @@
         <p><b>What that does to the play</b>: among players who all count the prizes, calls of an all-in get much tighter as the money gets near, most of all with three players left, and the player who moves in first gets through: the small blind against one big blind then moves in with most hands. Many players do not fold that way: they call as they would for chips. Against them those all-ins lose, and what is left is tighter than a chart for chips, not wider. With six players and 15 big blinds it is close to ordinary short-stack play.</p>
         <p><b>Stacks</b>: every player's, in big blinds, as the table shows them. Tap a seat's name and the number buttons set that seat. Next hand moves the button on, and every stack and kind of player with its player. When a player is out, tap the &times; on his row.</p>
         <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds, for these stacks and prizes, ranges for every player that are best replies to one another (every player moving all-in or folding), and reads your hand off them. It takes a moment with six players. The numbers are in big blinds' worth of prize money: what the play adds to your share of the prizes, counted as chips. Heads-up they are small: most of the prize money is already won.</p>
-        <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as: one time in two he is taken to play the solved ranges, the other to play for chips; the answer against him gives up little whichever he turns out to be. Solid: plays the solved ranges, so he folds for the prizes. For chips: takes no account of the prizes; his ranges are those of this table solved for chips alone, about the solved ones at the start of a game and two to five times the calls with three or four players left. Tight: moves in and calls with 0.7 times the solved hands. Calls wide: calls an all-in with 1.6 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Where the kinds change a play, the answer says what it would be against solid players, and the chart marks those hands with a dot.</p>
+        <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as: taken to play the solved ranges one time in two and to play for chips the other; the answer gives up little whichever it turns out to be. Solid: plays the solved ranges, and so folds for the prizes. For chips: takes no account of the prizes; the ranges are those of this table solved for chips alone, which call an all-in with about one and a half times the solved hands at the start of a game and with up to five times as many when three players are left. Tight: moves in and calls with 0.7 times the solved hands. Calls wide: calls an all-in with 1.6 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Where the kinds change a play, the answer says what it would be against solid players, and the chart marks those hands with a dot.</p>
         <p><b>Which kind a player is</b>, once you have seen it twice. For chips: near the money, called an all-in with a hand that is a call for the chips in the pot and not for the prizes (under a call the page gives both: what it needs, and what it would need by chips alone). Solid: near the money, folded hands like that, round after round. Tight: folds round after round from the first hand and shows only strong hands. Calls wide: showed a weak hand after calling an all-in early in the game too. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Unknown.</p>
         <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand for a game without an ante; they are not solved. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
-        <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score. Against: the players of its spots are unknown (as at a table you sit down at), solid, play for chips, or are each one of the two (the question says who); each choice keeps its own score.</p>
+        <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score. Against: the players of its spots are unknown (as at a table you sit down at), solid, play for chips, or are each one of the two (the question says who); each choice keeps its own score. Leaving the drill (the same button) leaves its last spot on the page, the kinds of its players with it, so that you can look at the whole chart; Reset puts every choice back.</p>
         <p><b>Checked</b> against an exact solver that deals real cards: on tables of three to six players with these prizes the answers differ by less than a thousandth of a big blind a decision on average. What it does not know: play after the flop, and that the blinds go up (the blinds clock shows what waiting costs).</p>
         <p>A study aid. GGPoker and most other sites do not allow charts or outside help while you play for real money.</p>
       </div></details>`;
@@ -584,15 +584,20 @@
 
   /* ---------- state, events ---------- */
 
-  function save() { try { localStorage.setItem("menlo.six.v1", JSON.stringify(state)); } catch (e) { /* a private window: nothing is kept */ } }
+  /* Kept under a name of its own.  Page 8 keeps its choices under KEPT_8 and knows nothing of the kinds
+     added since: a copy of it that runs later (the site gone back a page) must not write over these. */
+  const KEPT = "menlo.six.v2", KEPT_8 = "menlo.six.v1";
+  function save() { try { localStorage.setItem(KEPT, JSON.stringify(state)); } catch (e) { /* a private window: nothing is kept */ } }
   function load() {
     try {
-      const s = JSON.parse(localStorage.getItem("menlo.six.v1") || "null");
-      if (s && typeof s === "object") {
-        /* kept by an earlier page, where every player started as what is now Solid: nothing was known of them */
-        if (s.kinds !== 2) { if (Array.isArray(s.prof)) s.prof = s.prof.map((p) => (p === "std" ? NOBODY : p)); s.drill = null; s.kinds = 2; }
-        state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s);
+      let s = JSON.parse(localStorage.getItem(KEPT) || "null");
+      if (!s || typeof s !== "object") {
+        /* nothing of this page's yet: what page 8 kept, where every player started as what is now Solid
+           because nothing was known of them */
+        s = JSON.parse(localStorage.getItem(KEPT_8) || "null");
+        if (s && typeof s === "object" && s.kinds !== 2) { if (Array.isArray(s.prof)) s.prof = s.prof.map((p) => (p === "std" ? NOBODY : p)); s.drill = null; }
       }
+      if (s && typeof s === "object") { delete s.kinds; state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s); }
     } catch (e) { /* start afresh */ }
     if (state.drill && !(state.drill.score && state.drill.hand != null)) state.drill = null;
     normalize(state);

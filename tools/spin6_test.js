@@ -230,9 +230,18 @@ test("the coach: a player of whom nothing is known is one or the other, evenly",
   /* the mix is of ranges: half of each hand's share in the one and in the other */
   const id = icm.id(2, 1), mixed = icm.against([null, null, {from: plain, share: 0.5}]);
   for (const h of [H["AA"], H["K7o"], H["72o"]]) assert.ok(Math.abs(mixed.R[id][h] - 0.5 * (icm.R[id][h] + plain.R[id][h])) < 1e-12);
+  /* a width as well: each solution's range is made wider by its own numbers, and then the two are mixed */
+  const wide = {bet: 1.6, call: 1.5}, own = icm.against([null, null, wide]), theirs = icm.against([null, null, Object.assign({from: plain}, wide)]);
+  const both = icm.against([null, null, Object.assign({from: plain, share: 0.5}, wide)]);
+  assert.ok(theirs.width(id) > plain.width(id) + 0.05 && own.width(id) > icm.width(id) + 0.02, `the calls made wider: ${plain.width(id)} to ${theirs.width(id)}, ${icm.width(id)} to ${own.width(id)}`);
+  for (let h = 0; h < 169; h++) assert.ok(Math.abs(both.R[id][h] - 0.5 * (own.R[id][h] + theirs.R[id][h])) < 1e-12, E.HANDS[h]);
   /* heads-up there is nothing to be unknown about */
   assert.deepStrictEqual(answer(C.table({stacks: [8, 12], prizes: X4, profiles: [null, un]}), {hero: 0, line: "open"}).answer().code,
     answer(C.table({stacks: [8, 12], prizes: X4}), {hero: 0, line: "open"}).answer().code);
+  /* ... but a width set beside it still counts there */
+  const loose = answer(C.table({stacks: [8, 12], prizes: X4, profiles: [null, {bet: 1, call: 1.6, chips: 1}]}), {hero: 0, line: "open"}).answer();
+  assert.deepStrictEqual(loose.code, answer(C.table({stacks: [8, 12], prizes: X4, profiles: [null, {bet: 1, call: 1.6}]}), {hero: 0, line: "open"}).answer().code);
+  assert.ok(share(loose, ["ALLIN"]) < share(answer(C.table({stacks: [8, 12], prizes: X4}), {hero: 0, line: "open"}).answer(), ["ALLIN"]) - 0.03, "fewer all-ins against a wide caller, heads-up too");
 });
 
 test("ranges are read as written", () => {

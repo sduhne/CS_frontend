@@ -43,11 +43,11 @@
 
   /* What kind of player: the width of his all-ins and raises, and of his calls, against the solved ones.
      chips: the share of the time he takes no account of the prizes.  His ranges are then those of the same
-     table solved for chips alone: about the solved ones early in a game, two to five times the calls near
-     the money.  Unknown, the kind every player starts as, is one or the other, evenly: the answer against
-     him gives up little whichever he is (tools/spin6_sim.js, and the playbook, have the numbers). */
+     table solved for chips alone: about one and a half times the calls early in a game, up to five times
+     with three left.  Unknown, the kind every player starts as, is one or the other, evenly: the answer
+     against him gives up little whichever he is (tools/spin6_sim.js, and the playbook, have the numbers). */
   const PROFILES = {
-    unknown: {label: "Unknown", bet: 1, call: 1, chips: 0.5, does: "is unknown", say: "nothing is known of him: he may fold for the prizes, or call as if chips were money"},
+    unknown: {label: "Unknown", bet: 1, call: 1, chips: 0.5, does: "is unknown", say: "nothing is known yet: may fold for the prizes, or call as if chips were money"},
     std: {label: "Solid", bet: 1, call: 1, does: "is solid", say: "plays the solved ranges: folds for the prizes"},
     tight: {label: "Tight", bet: 0.7, call: 0.7, does: "is tight", say: "moves in and calls with fewer hands"},
     station: {label: "Calls wide", bet: 1, call: 1.6, does: "calls wide", say: "calls an all-in with far too many hands"},
@@ -209,7 +209,9 @@
     /* the solved ranges, with the profiles of everybody but hero worked in */
     Table.prototype.shaped = function (run, hero) {
       const twin = this.chips && run.twin && run.twin.done ? run.twin.sol : null;
-      const profiles = this.profiles.map((p, k) => (k === hero || std(p) ? null : !p.chips ? p : twin ? {bet: p.bet, call: p.call, from: twin, share: p.chips === true ? 1 : +p.chips} : null));
+      /* without a second game (heads-up, where the two games are one) a chips profile leaves its widths, if any */
+      const profiles = this.profiles.map((p, k) => (k === hero || std(p) ? null : !p.chips ? p : twin ? {bet: p.bet, call: p.call, from: twin, share: p.chips === true ? 1 : +p.chips}
+        : std({bet: p.bet, call: p.call}) ? null : {bet: p.bet, call: p.call}));
       if (!profiles.some(Boolean)) return run.sol;
       /* kept by the table, not by the run: tables with other kinds of player may share a solved game */
       const key = "shape:" + run.key + ":" + hero;
