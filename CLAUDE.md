@@ -491,11 +491,13 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`); the guide was
-  taken down there on 7 December 2026 and put back on 26 December, both on the owner's word in the Menlo
-  Gaming session. A new page goes up through that session, which asks the owner. The owner set one login
-  of their own for the page that day: from outside only the redirect and the refusal without a login can
-  be checked, and the Menlo Gaming session compares the files' hashes on the server.
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 8, this
+  page, is live there since 26 December 2026, 18:51 UTC (commit 0b21d89), on the owner's word in the Menlo
+  Gaming session; the earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that
+  session, which asks the owner. Since that day the only login is the owner's own: from outside only the
+  redirect and the refusal without a login can be checked, and the Menlo Gaming session compares the files'
+  hashes on the server (page 8: 22 of 22). Nobody but the owner has opened it signed in on the live address
+  or on a phone: say so, and treat what they report from the phone as the evidence.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

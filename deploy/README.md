@@ -95,11 +95,13 @@ choices in their own browser. Nothing is stored on the server.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-f1500e3 (page 7: the Spin & Go game beside the tournament, tables v3 and
-spin tables v1; since 25 November 2026, 13:03 UTC); the one before it
-(page 6, commit 6676241) is kept beside it as
-`/opt/menlo-guide.old_20261125_130314` for a swap back. Earlier copies were
-kept the same way: page 5 (commit 6faa24e) as
+0b21d89 (page 8: the page for Spin & Gold with six players as `index.html`,
+the earlier guide as `classic.html`; since 26 December 2026, 18:51 UTC);
+the one before it (page 7, commit f1500e3: the Spin & Go game beside the
+tournament, tables v3 and spin tables v1; live from 25 November 2026) is
+kept beside it as `/opt/menlo-guide.old_20261226_185104` for a swap back.
+Earlier copies were kept the same way: page 6 (commit 6676241) as
+`/opt/menlo-guide.old_20261125_130314`, page 5 (commit 6faa24e) as
 `/opt/menlo-guide.old_20261123_214854` and page 3 (commit 158b83c) as
 `/opt/menlo-guide.old_20261123_161351`. The foot of the page names the
 page's number and the tables' versions, which tells the copies apart. The guide was taken down on
@@ -155,3 +157,16 @@ foot says "page 7 · tables v3 · spin tables v1", choosing Spin & Go loads
 `spin.js`, a tournament answer and a spin answer are the engine's, and the
 console shows no errors. It was not opened on a phone or on Windows: that
 check is the owner's.
+
+Page 8 was not fetched from outside with a login: since 26 December the
+only login is the owner's own, which no session uses. Instead the Menlo
+Gaming session compared the sha256 of all 22 files on the server with the
+commit's, on the staged folder before the swap and on the live folder after
+it (22 of 22; `classic.html` is byte for byte page 7's `index.html`), and
+opened the new files in a local preview at phone width before the swap (no
+error in the console, the page asks only for its own files, answers a hand,
+the foot says "page 8" and its link opens `classic.html`). From outside,
+after the swap: `/poker` redirects, and without a login or with a wrong one
+the page, the six files of `six/`, `classic.html`, `guide.js`, `data.js`
+and `spin.js` all answer 401. Not checked by anybody but the owner: the
+page signed in on the live address, and on a phone.
