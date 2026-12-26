@@ -107,9 +107,12 @@ is one more line in the `basic_auth` block.
 
 To set it up again, or somewhere else:
 
-1. Copy `guide/` (`index.html`, `guide.css`, `guide.js`, `fonts.css`,
-   `fonts/`, `data.js`, and `spin.js`, the Spin & Go tables: 15 files)
-   to a folder the web server can read.
+1. Copy `guide/` to a folder the web server can read, all of it. Up to
+   page 7 that was 15 files (`index.html`, `guide.css`, `guide.js`,
+   `fonts.css`, `fonts/`, `data.js`, `spin.js`). From page 8 it is 22:
+   `index.html` is the page for Spin & Gold with six players, with its
+   six files in `six/` (`six.js`, `six.css`, `engine.js`, `coach.js`,
+   `eq.js`, `three.js`), and the earlier guide is `classic.html`.
 2. Put the second block of `deploy/Caddyfile.snippet` inside the site's
    block, with the hash from `caddy hash-password`, then
    `caddy validate --config /etc/caddy/Caddyfile` and `systemctl reload caddy`.

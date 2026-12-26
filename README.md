@@ -17,6 +17,31 @@ It has three parts:
 - **The quick guide** (`guide/`): a page that looks the play up from tables
   made by the engine. No program runs behind it. It comes first below.
 
+## Spin & Gold with six players
+
+`guide/index.html` ("Open Quick Guide.bat" on Windows) is the page for GGPoker's Spin & Gold with six players:
+tap your cards, your seat, every player's stack and what happened in front of you, and it gives the play,
+one sentence of why, the numbers behind it and the whole chart. Each player can be given a kind (tight, calls
+wide, wild, passive) and the answer is then the best play against him. The Drill button deals random spots
+and scores your answers.
+
+The six-player game pays second place in almost every game (x4: 2.5 and 1.5 buy-ins), so a chip lost costs
+more than a chip won is worth, and no table made for one prize fits it. The page therefore works every answer
+out for the table as it stands: a solver in the page (`guide/six/engine.js`) finds, for these stacks and
+prizes, ranges for all players that are best replies to one another, a few passes between frames. With six
+players that takes about a second. It needs no Python, no server and no network.
+
+```bash
+node tools/spin6_test.js                     # the solver's and the coach's tests
+python3 -m unittest tests.test_six           # the same through unittest, and the page's files
+python3 tools/spin6_check.py --work DIR      # the page's solver against the exact one (about an hour, needs gcc)
+python3 tools/build_six_page.py out/         # the page as one file, for an Artifact
+```
+
+`PLAYBOOK.md`, "Spin & Gold with six players", has the prizes, what they do to the play, how the answers are
+made and what they were checked against. The page for tournaments and three-player spins is still there:
+`guide/classic.html`, described next.
+
 ## The quick guide
 
 Cards, seat, stack in big blinds, what happened before you: the play, one
@@ -27,9 +52,10 @@ of every spot before the flop (109,188 spots, 42,881 different tables: every sea
 sizes, five sizes of a raise and four of a re-raise, three kinds of opponent, two styles), and
 for spins its own tables (47,868 spots, below).
 
-**To open it:** double-click `guide/index.html` ("Open Quick Guide.bat" on
-Windows). It is a page on your own computer: no Python, no internet. On a
-web server it is a folder of files (`deploy/README.md`).
+**To open it:** double-click `guide/classic.html`, or follow the link at
+the foot of the six-player page. It is a page on your own computer: no
+Python, no internet. On a web server it is a folder of files
+(`deploy/README.md`).
 
 **To use it:**
 

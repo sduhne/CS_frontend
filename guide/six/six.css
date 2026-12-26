@@ -1,0 +1,48 @@
+/* Spin & Gold 6-max: what this page adds to the quick guide's look (guide.css). */
+
+/* six pods round the table need more room than three */
+.map.tall{aspect-ratio:9/6;max-width:460px}
+.map.tall .pod{min-width:54px}
+
+/* a stack row: the seat, the kind of player, the stack, out of the game */
+.sstacks.six .srow{gap:6px}
+.sstacks.six .sname{flex:1 1 auto;min-width:0;padding:0 6px 0 10px}
+.sstacks.six .srow input{width:58px}
+.sstacks.six .stepper{gap:4px}
+.sstacks.six .stepper button{width:34px}
+.prof{flex:none;min-height:30px;max-width:92px;padding:0 9px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);
+  font:600 11.5px/1 var(--body);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof.p-tight{border-color:#5B8DEF;color:#9DBBFF}
+.prof.p-station{border-color:var(--win);color:var(--win)}
+.prof.p-wild{border-color:var(--hot);color:var(--hot)}
+.prof.p-passive{border-color:var(--white);color:var(--white)}
+.out{flex:none;width:28px;height:34px;border-radius:8px;font:400 20px/1 var(--body);color:var(--grey)}
+.out.none{visibility:hidden}
+.pod i{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* the solver at work */
+.bar{height:4px;margin-top:10px;border-radius:2px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--yellow);transition:width .12s linear}
+
+/* the drill */
+.drill .ask{margin-top:12px;font-size:15px;line-height:1.4;color:var(--white);text-align:center}
+.drill .ask b{font:800 22px/1 var(--display);padding:3px 7px;border-radius:6px;background:var(--white);color:var(--ink)}
+.drill .ask.good{color:var(--win)}
+.drill .ask.bad{color:var(--hot)}
+.drill .choices{display:flex;gap:8px;margin-top:12px}
+.choice{flex:1 1 0;min-height:56px;border-radius:var(--r-ctl);border:1px solid var(--line-strong);background:var(--raised);
+  font:italic 800 24px/1 var(--display);text-transform:uppercase;text-align:center;color:var(--white)}
+.choice.go{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.choice.wide{display:block;width:100%;margin-top:12px}
+.drill .rule{margin-top:12px;font-size:13px;color:var(--soft);text-align:center}
+.hint.center{text-align:center;margin-top:6px}
+.foot a{color:var(--soft)}
+
+@media (hover:hover){
+  .prof:hover,.out:hover{border-color:var(--white);color:var(--white)}
+}
+@media (max-width:399px){
+  .sstacks.six .stepper button{width:30px}
+  .sstacks.six .srow input{width:50px}
+  .prof{max-width:76px;padding:0 7px}
+}

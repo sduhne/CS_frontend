@@ -838,35 +838,14 @@ bet.
 
 ### Six players (6-Max)
 
-GGPoker also runs Spin & Gold with six players. Six buy-ins pay back 5.58 on
-average (the same 7% fee), so an even player wins 16.7% of games and
-break-even is 17.9%.
+GGPoker also runs Spin & Gold with six players, and it is a different game: **every game pays at least two
+places** (x4 pays 2.5 and 1.5 buy-ins, x6 pays 4 and 2), so chips are not money there and nothing in this
+section applies to it. An earlier version of this playbook said x4, x6 and x8 pay the winner only; that came
+from a 2021 guide and is wrong for the game as GGPoker runs it now. The six-player game has its own section,
+"Spin & Gold with six players", and its own page (the quick guide's front page).
 
-| Multiplier | Share of games | Paid | Starting stack | Blinds go up |
-|---|---|---|---|---|
-| x4 | 47.9% | winner only | 300 chips (15bb) | every minute |
-| x6 | 44.6% | winner only | 300 chips (15bb) | every 2 minutes |
-| x8 | 2.65% | winner only | 500 chips (25bb) | every 2 minutes |
-| x10 | 2.5% | two places | 500 chips (25bb) | every 3 minutes |
-| x20 | 2.35% | two places | 500 chips (25bb) | every 10 hands |
-| x100, x200 | 0.012% | four places | 800 chips (40bb) | every 15 hands |
-
-- **One prize in 95% of the games**, so chips are money there as well, and
-  the game starts like a six-handed push/fold tournament without antes:
-  tight from the first seats, wide from the button and the small blind. The
-  table app answers with the engine on chips (the push/fold solver on the
-  real stacks, the opening chart of the seat above 16bb) while four to six
-  players are in, and with the tables above once three are left.
-- **Two prizes (x10, x20):** type them in the table app and it counts them
-  by ICM. Three players left is then a real bubble: call all-ins tighter,
-  and keep moving in on the players who can still go out before the money.
-  Heads-up both have the second prize, and it is chips again.
-- **Not measured.** No simulation of whole six-player games was run, so
-  there is no win rate to quote for these answers. The prize split of the
-  x10 and x20 games was not found in print (one guide says two places, an
-  older article says three): read the prizes in the lobby. Stacks, level
-  lengths and the shares above come from one 2026 guide; the big blinds
-  assume the 10/20 first level of the three-player game.
+In the table app, Spin & Gold with 6 seats still answers on chips until the prizes are typed in the strip
+("Prizes", `2.5 1.5` for a x4 game): type them, or use the page.
 
 ### Limits
 
@@ -1579,3 +1558,129 @@ what a small raise or a limp would have won.
   from one.
 - Checked in headless Chromium on Linux only. Nothing here has been
   measured against results at the table.
+
+## Spin & Gold with six players
+
+The quick guide's front page (`guide/index.html`, `guide/six/`) is for GGPoker's Spin & Gold with six players.
+It has the same controls as the earlier guide, but nothing in it is read from tables: the answer is worked
+out in the page for the table as it stands. This section says what the game is, what that does to the play,
+how the answers are made and what they were checked against.
+
+### The game
+
+From GGPoker's own page (ggpoker.com/poker-games/spin-gold, December 2026). Six players, buy-ins of $0.25, $1,
+$3, $5, $10 and $20, a fee of 7% of every buy-in. A wheel sets the prizes:
+
+| Wheel | 1st | 2nd | 3rd | 4th | Games in 100 million ($1) |
+|---|---|---|---|---|---|
+| x4 | 2.5 | 1.5 | | | 47,863,880 |
+| x6 | 4 | 2 | | | 44,624,080 |
+| x8 | 5 | 3 | | | 2,650,000 |
+| x10 | 5 | 3 | 2 | | 2,500,000 |
+| x20 | 10 | 6 | 4 | | 2,350,000 |
+| x100 | 40 | 30 | 20 | 10 | 8,000 |
+| x200 | 80 | 60 | 40 | 20 | 4,000 |
+| x100,000 | 30,000 | 22,000 | 17,000 | 13,000 (and two more) | 40 |
+
+Prizes are in buy-ins. The biggest prize and the last digits of the x4 and x6 counts differ a little by
+buy-in. Six buy-ins pay back 5.58 on average, so a player no better than the table loses 7% a game.
+
+- **Stacks and levels** (two 2026 guides, not GGPoker): 300 chips at 10/20, so 15 big blinds, in the x4 and
+  x6 games, with levels of 1 and 2 minutes; 500 chips (25bb) in x8, x10 and x20, with levels of 2 minutes,
+  3 minutes and 10 hands; 800 chips from x100. Blinds: 10/20, 15/30, 20/40, 30/60, 40/80, 50/100, 60/120,
+  75/150, 90/180, 100/200, 125/250, 150/300 ... No ante is listed. Ten seconds to act in x4 and x6.
+- **Players out in the same hand** (GGPoker's rule): the one who started the hand with more chips finishes
+  higher; with the same chips, the one closer to the left of the button.
+
+### What the prizes do to the play
+
+Second place takes 37.5% of the pool in a x4 game and a third in a x6 game. So a chip lost costs more than a
+chip won is worth, most of all when one more player out means a prize. The three-player game is the other
+way round (one prize, chips are money), which is why its tables are wrong for this one.
+
+| Spot (x4 prizes) | With the prizes | On chips alone |
+|---|---|---|
+| Six players, 15bb each: the big blind calls a button all-in | 10% of hands | 15% |
+| ... and a call needs | 50% equity | 46% |
+| Three left, 10bb each: the button moves in first | 18% | 33% |
+| ... the small blind moves in first | 80% | 58% |
+| ... the big blind calls the button | 5% | 24% |
+| ... the big blind calls the small blind | 18% | 37% |
+| Three left, 9/6/5bb: the big blind (5bb) calls the button | 14% | 42% |
+| ... and a call needs | 52% equity | 38% |
+
+- **Calls of an all-in get tight, and tighter as the money nears.** With three left almost nothing calls.
+- **So the player who moves in first gets through**, and the small blind against one big blind moves in with
+  four hands in five.
+- **But the button with three left is tight**: when he folds, the two blinds may knock each other out, and
+  he moves up for nothing.
+- **Heads-up it is chips again**: both players have the second prize.
+- **Against players who call too much** the weak all-ins go: on the button with 9/6/5bb, 35% of hands against
+  solid blinds and 5% against blinds who call with 1.6 times the hands.
+
+### How the answers are made
+
+- **The solver** (`guide/six/engine.js`). Every player moves all-in or folds; what a player plays for is his
+  share of the prizes after the hand (the Malmuth-Harville model, ICM, with GGPoker's rule for players out
+  together). For the stacks in front of it, it finds ranges for every decision that are best replies to
+  one another: each pass takes every decision in turn and moves its range a step toward the hands that gain
+  against the others as they stand. It counts every player's own stack (side pots, who can bust whom, a blind
+  that is all-in by posting), the cards a hand takes out of the other ranges, the cards the players who
+  folded took with them (by expected count of each rank), and pots of three from dealt cards
+  (`guide/six/three.js`, made by `tools/gen_threeway.c` and `tools/build_spin6_three.js`).
+- **The coach** (`guide/six/coach.js`) asks it the right question. Nobody in: the all-in's worth; with 13bb
+  or more the hands of the seat's opening row that do not earn as an all-in raise small ("Play to win" rows).
+  Players all-in: the solved call. A small raise in front: a game of its own, in which the raiser has his
+  raise in the pot, holds his raising range and is asked last whether he calls; in the big blind also the
+  call, by its price and the share of its equity the hand keeps. Players who only called: the same with
+  their calls in the pot; the big blind checks what does not move in. After your own raise: a game in which
+  you have your raise in and are asked last.
+- **The kind of player** makes his ranges wider or narrower than solved (Tight 0.7 times, Calls wide: calls
+  1.6 times, Wild: moves in 1.6 and calls 1.5 times, Passive: moves in 0.6 and calls 1.3 times), and the
+  answer is the best reply to that.
+- **The numbers** are in big blinds' worth of prize money: what a play adds to the share of the prizes,
+  times the chips in play over the prizes.
+
+### What it was checked against
+
+- **An exact solver** (`tools/aof_solver.c`, with prizes: the environment variable `AOF_PRIZES`). It plays the
+  same game with dealt cards, every showdown and side pot, where the page's solver works from
+  hand-against-hand equities. `tools/spin6_check.py` solves sample tables exactly and prices the page's
+  choices by the exact numbers:
+
+  | Tables solved exactly | Decisions | Given up a decision | Hands on the other side |
+  |---|---|---|---|
+  | Three players on the bubble, x4 and x6 prizes (8 tables) | 48 | 0.0001 to 0.0008bb | up to 0.3% |
+  | Four players: chips, x4, x6 and x10 prizes (7) | 91 | 0.0003 to 0.0006bb | up to 0.5% |
+  | Five players: chips, x4 and x10 prizes (5) | 120 | 0.0003 to 0.0008bb | up to 0.4% |
+  | Six players on chips: 6bb, 12bb, unequal stacks (3) | 120 | 0.0006 to 0.0012bb | up to 1.0% |
+
+  "Given up" is what the page's choice loses by the exact numbers, averaged over the hands of a decision;
+  "on the other side" leaves out hands within the band where either play is right. By kind of decision:
+  first in 0.0009bb, against one all-in 0.0005bb, against two 0.0006bb. The worst single decision gives up
+  0.006bb.
+
+- **The three-player and heads-up solutions made earlier** (chips only, 491 tables with unequal stacks): the
+  page's solver gives up 0.0004 to 0.0005bb a decision first in and against one all-in, and 0.002bb calling
+  two all-ins.
+- **Heads-up with 10bb**: 57.8% of hands move in and 37.4% call; the published equilibrium is 58% and 37%.
+- **The page**: every line, the kinds of player, players out, next hand and the drill, through the page's
+  own buttons in a browser (25 checks); `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver
+  and the coach to twelve properties.
+
+### Limits
+
+- **The prize model knows this hand only.** It does not know that the blinds go up, or who is the big blind
+  next. In a x4 game, where a level is a hand or two, a stack that folds is worth less than the model says:
+  the blinds clock on the page shows by how much, and a close fold with the blinds coming is better played.
+- **Everybody moves all-in or folds in the solved game.** Small raises and calls are rules on top of it (the
+  opening rows are written by hand from standard ranges, the big blind's call goes by a formula), not solved,
+  and play after the flop is not covered.
+- **The kinds of player are assumptions**: fixed multiples of the solved ranges. A player's real ranges can
+  be any shape.
+- **It takes a moment.** About a second for six players on a desktop; fewer players are much faster. On a
+  phone it was not timed.
+- **Nothing here has been measured against results at the table**, and no whole games were simulated: what
+  the answers are worth against real players is not known. An even player loses the 7% fee.
+- Checked in headless Chromium on Linux only.
+- A study aid. GGPoker forbids charts and outside help during play.

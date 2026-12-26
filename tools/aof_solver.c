@@ -22,6 +22,15 @@
  * After training, a precision pass samples every decision point directly and
  * measures, for each hand, how much shoving earns over folding.
  *
+ * Prizes: with the environment variable AOF_PRIZES set to the prizes of the
+ * places still to be won ("2.5,1.5"), a player's result is not his chips but
+ * what his stack is worth after the hand by the Malmuth-Harville model (ICM),
+ * times the chips in play over the prizes, so that the numbers stay big
+ * blinds' worth.  Players who go out in the same hand are ranked as GGPoker
+ * ranks them: the one who started the hand with more chips finishes higher;
+ * with the same chips, the one closer to the left of the button.  Use no fee
+ * with it.
+ *
  * A decision point is (player, mask) where mask has bit k set if player k
  * shoved earlier in the hand.  Output: for each decision point, the shove
  * frequency (percent) and the EV of shoving minus folding (1/100 bb) per
@@ -169,6 +178,45 @@ static void build_masks(void) {
     }
 }
 
+/* ---------------------------------------------------------------- prizes */
+static int icm_on = 0, n_prizes = 0, seat_order[MAXN];
+static double prizes[MAXN], icm_scale = 1.0, start_stack[MAXN];
+
+static void harville(const double *f, const int *alive, int m, int place, double prob, double rest,
+                     int used, int paid, double *out) {
+    for (int k = 0; k < m; k++) {
+        if (used & (1 << k)) continue;
+        double s = f[alive[k]], p = prob * s / rest;
+        if (p <= 0.0) continue;
+        out[alive[k]] += p * prizes[place];
+        if (place + 1 < paid) harville(f, alive, m, place + 1, p, rest - s, used | (1 << k), paid, out);
+    }
+}
+
+/* pay: every player's chips won or lost in the hand -> what his stack is then worth, in big blinds' worth */
+static void to_prizes(double *pay) {
+    double f[MAXN], out[MAXN], sum = 0.0;
+    int alive[MAXN], dead[MAXN], m = 0, nd = 0;
+    for (int k = 0; k < N; k++) {
+        f[k] = start_stack[k] + pay[k];
+        out[k] = 0.0;
+        if (f[k] > 1e-9) { alive[m++] = k; sum += f[k]; } else { f[k] = 0.0; dead[nd++] = k; }
+    }
+    for (int a = 1; a < nd; a++)                       /* the players out, best finish first */
+        for (int b = a; b > 0; b--) {
+            int x = dead[b - 1], y = dead[b];
+            int swap = start_stack[y] > start_stack[x] + 1e-9 ||
+                       (fabs(start_stack[y] - start_stack[x]) <= 1e-9 && seat_order[y] < seat_order[x]);
+            if (!swap) break;
+            dead[b - 1] = y; dead[b] = x;
+        }
+    for (int r = 0; r < nd; r++) out[dead[r]] = (m + r < n_prizes) ? prizes[m + r] : 0.0;
+    int paid = 0;
+    for (int k = 0; k < m && k < n_prizes; k++) if (prizes[k] > 0.0) paid = k + 1;
+    if (paid > 0 && sum > 0.0) harville(f, alive, m, 0, 1.0, sum, 0, paid, out);
+    for (int k = 0; k < N; k++) pay[k] = icm_scale * out[k];
+}
+
 static double regret[MAXN][MAXMASK][169][2];
 static double ssum[MAXN][MAXMASK][169], wsum[MAXN][MAXMASK][169];
 static double avg[MAXN][MAXMASK][169];
@@ -264,6 +312,7 @@ static void run(long iters, int mode) {
                     for (int k = 0; k < N; k++)
                         if (((mi->elig[j] >> k) & 1) && rank[k] == best) pay[k] += share;
                 }
+                if (icm_on) to_prizes(pay);
             }
             d.weight = (double)(it + 1);
             double out[MAXN];
@@ -400,6 +449,7 @@ static void refine(long samples) {
                                 for (int k = 0; k < N; k++)
                                     if (((mi->elig[j] >> k) & 1) && rank[k] == best) pay[k] += share;
                             }
+                            if (icm_on) to_prizes(pay);
                         }
                         double us[MAXN], uf[MAXN];
                         walk(&d, i + 1, m | (1 << i), 1.0, us);
@@ -500,6 +550,21 @@ int main(int argc, char **argv) {
         stacks[k] = live[k];
         live[k] -= ante_v;
         blind[k] = 0.0;
+    }
+    const char *pz = getenv("AOF_PRIZES");
+    if (pz && *pz) {
+        char pbuf[256];
+        double chips = 0.0, pool = 0.0;
+        strncpy(pbuf, pz, 255); pbuf[255] = 0;
+        for (char *tok = strtok(pbuf, ","); tok && n_prizes < MAXN; tok = strtok(NULL, ",")) prizes[n_prizes++] = atof(tok);
+        for (int k = 0; k < N; k++) {
+            start_stack[k] = stacks[k];
+            chips += stacks[k];
+            seat_order[k] = N == 2 ? (k == 1 ? 0 : 1) : (k - (N - 2) + N) % N;
+        }
+        for (int k = 0; k < n_prizes; k++) pool += prizes[k];
+        icm_scale = pool > 0.0 ? chips / pool : 1.0;
+        icm_on = 1;
     }
     if (bb_ante_v > live[N - 1]) bb_ante_v = live[N - 1];
     live[N - 1] -= bb_ante_v;

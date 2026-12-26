@@ -1,0 +1,72 @@
+"""The Spin & Gold 6-max page (guide/index.html, guide/six/): its files, and its solver's tests.
+
+The solver and the coach are JavaScript, as the page runs them: ``tools/spin6_test.js`` holds their tests and
+this file runs it with Node (skipped where Node is not installed).  ``tools/spin6_check.py`` sets the solver
+against the exact one; that takes an hour and is not run here.
+"""
+import os
+import re
+import shutil
+import subprocess
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GUIDE = os.path.join(ROOT, "guide")
+
+
+class Page(unittest.TestCase):
+    def read(self, name):
+        with open(os.path.join(GUIDE, name), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_the_page_asks_nobody_for_anything(self):
+        """Styles, scripts, fonts and tables are files beside the page."""
+        html = self.read("index.html")
+        refs = [r for r in re.findall(r'(?:src|href)="([^"]+)"', html) if not r.startswith("data:")]
+        self.assertGreaterEqual(len(refs), 8)
+        for ref in refs:
+            self.assertNotRegex(ref, r"^(https?:)?//", ref)
+            self.assertTrue(os.path.exists(os.path.join(GUIDE, ref.split("?")[0])), ref)
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/six.css"):
+            self.assertNotRegex(self.read(name), r"https?://", name)
+
+    def test_a_new_page_is_asked_for_by_number(self):
+        """A browser keeps files it has seen: the page names its own scripts and styles with its number."""
+        html, js = self.read("index.html"), self.read("six/six.js")
+        page = re.search(r"const PAGE = (\d+);", js).group(1)
+        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/six.js"):
+            self.assertIn(f'"{name}?v={page}"', html, name)
+
+    def test_the_earlier_guide_is_still_there(self):
+        html = self.read("classic.html")
+        self.assertIn('src="guide.js?v=', html)
+        self.assertIn('"classic.html"', self.read("six/six.js"))          # the new page's foot links to it
+
+    def test_the_prizes_are_ggpokers(self):
+        """ggpoker.com/poker-games/spin-gold, December 2026: six players, prizes in buy-ins, games in 100 million."""
+        js = self.read("six/coach.js")
+        for row in ('x4: {label: "x4", prizes: [2.5, 1.5], games: 47863880',
+                    'x6: {label: "x6", prizes: [4, 2], games: 44624080',
+                    'x8: {label: "x8", prizes: [5, 3], games: 2650000',
+                    'x10: {label: "x10", prizes: [5, 3, 2], games: 2500000',
+                    'x20: {label: "x20", prizes: [10, 6, 4], games: 2350000'):
+            self.assertIn(row, js)
+
+    def test_it_reads_nothing_but_what_is_tapped(self):
+        """A study aid: no screen reading, no clicking for the player, nothing sent anywhere."""
+        for name in ("six/six.js", "six/engine.js", "six/coach.js"):
+            js = self.read(name)
+            for word in ("getDisplayMedia", "captureStream", "XMLHttpRequest", "fetch(", "WebSocket", "sendBeacon"):
+                self.assertNotIn(word, js, f"{name}: {word}")
+
+
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class Solver(unittest.TestCase):
+    def test_the_solver_and_the_coach(self):
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_test.js")], capture_output=True, text=True, timeout=600)
+        self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
+        self.assertRegex(run.stdout, r"\d+ tests passed")
+
+
+if __name__ == "__main__":
+    unittest.main()

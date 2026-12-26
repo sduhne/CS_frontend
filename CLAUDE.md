@@ -400,7 +400,82 @@ python3 -m poker_coach tag-sheet --players 8      # every situation as text (6, 
   too): where they differ, `tag-sheet` is right.
 - The sheet is a study aid, like everything else here.
 
-## Quick guide (what the user starts now)
+## Spin & Gold 6-max guide (what the user starts now)
+
+The user's game now is GGPoker's Spin & Gold with six players, and they use the page to train, not at the
+table. `guide/index.html` with `guide/six/` is that page: the same controls as the earlier guide (cards, seat,
+stacks, what happened; then the play, the reason and the chart), but nothing is read from tables: the answer
+is worked out in the page for the table as it stands. The earlier guide (tournaments, three-player spins) is
+`guide/classic.html`, linked from the foot. @PLAYBOOK.md, "Spin & Gold with six players", has the game, the
+numbers and what they were checked against.
+
+```bash
+node tools/spin6_test.js                         # the solver's and the coach's tests (tests/test_six.py runs it)
+python3 tools/spin6_check.py --work DIR          # the page's solver against the exact one: 31 tables, about an hour, needs gcc
+python3 tools/spin6_check.py --work DIR --compare   # compare again without solving
+python3 tools/build_spin6_data.py                # hand-against-hand equities -> guide/six/eq.js
+gcc -O3 -march=native -fopenmp -o gen_threeway tools/gen_threeway.c && ./gen_threeway 1500 three.bin   # three hands all-in, dealt (3 minutes)
+node tools/build_spin6_three.js three.bin        # ... -> guide/six/three.js
+python3 tools/build_six_page.py <folder>         # one HTML file, to publish as an Artifact
+# one answer, as the page works it out (stacks in the order of play: ... BTN, SB, BB)
+node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.js'),E=S.create(require('./guide/six/eq.js'),require('./guide/six/three.js')),C=K.create(E),a=C.table({stacks:[9,6,5],prizes:[2.5,1.5]}).ask({hero:0,line:'open'});while(!a.step(1000));const o=a.answer(),h=E.HAND_INDEX['K7o'];console.log(o.code[h],o.delta[h].toFixed(2))"
+```
+
+- **The game pays places, so chips are not money.** GGPoker's own table (December 2026), prizes in buy-ins:
+  x4 pays 2.5 and 1.5 (48% of games), x6 pays 4 and 2 (45%), x8 pays 5 and 3; x10 and x20 pay three places;
+  7% fee. Every game has a bubble. The three-player tables (`spin`, `spin_exact`, the earlier guide's Spin &
+  Go mode) are for one prize and are the wrong answer here: say so if the user reads a six-player spot off
+  them. An earlier note in this file said x4 to x8 pay the winner only: it was wrong.
+- **What that does**: calls of an all-in get tight and tighter toward the money (three left with 10bb each,
+  x4: the big blind calls a button all-in with 5% of hands, 24% on chips); the first player in gets through,
+  so the small blind against one big blind moves in with four hands in five; the button with three left is
+  tight, because the blinds may knock each other out. Heads-up it is chips again.
+- **What the user sets**, one tap each: the wheel (x4 to x100+: the prizes and how fast the blinds go up),
+  two ranks and suited or offsuit (or a hand in the chart), what happened (nobody in, limpers, a raise with
+  its size and callers, one or more all-ins; after their own raise, an all-in), their seat, and for every
+  player a stack in big blinds and a kind of player. The seats are tapped in the row or on the map. Next
+  hand moves the button on and every stack and kind of player with its player. The x on a row takes a player
+  who is out off the table (the minus beside "players" takes the shortest stack).
+- **How an answer is made** (`guide/six/engine.js`): for the stacks and prizes in front of it the solver
+  finds ranges for every decision that are best replies to one another, every player moving all-in or
+  folding for his share of the prizes (ICM, with GGPoker's rule that of two players out together the one
+  who had more chips finishes higher). It runs a few passes between frames, so the answer comes after a
+  moment (about a second for six players on a desktop) and a bar shows how far it is.
+  `guide/six/coach.js` asks it the question of the spot: nobody in (with 13bb or more the hands of the seat's
+  opening row that do not earn as an all-in raise small, and "If the hand goes on" says what to do against an
+  all-in behind); players all-in (the solved call; with chips behind and players to act it is made as an
+  all-in); a small raise (a game in which the raiser holds his raising range, has the raise in the pot and
+  is asked last; in the big blind also the call by its price); players who only called (the big blind
+  checks what does not move in).
+- **Kinds of player.** Standard, Tight (moves in and calls with 0.7 times the solved hands), Calls wide
+  (calls with 1.6 times), Wild (moves in 1.6, calls 1.5), Passive (moves in 0.6, calls 1.3): the answer is
+  then the best reply to those ranges. "Everybody" sets all of them. Against callers who call too much the
+  weak all-ins go; against a wild all-in the calls widen.
+- **The numbers** are big blinds' worth of prize money. "A call needs 52%, by chips alone 38%" is the cost
+  of going out: quote both when the user doubts a fold.
+- **The drill** (the Drill button): a spot dealt at random (players left, stacks, seat, a hand that is not a
+  coin flip), the answer hidden until the user says theirs, then the answer and what the miss gave up, with
+  a running score. This is what to point the user to for training.
+- **When an answer looks wrong**, ask for the line over the chart and the stacks in the slab's corner, and
+  run the same table with the `node -e` line above (`line`: open, allin with `from`, raise with `from` and
+  `size`, limp with `limpers`, re_allin). If Node says the same, the cause is in the solver or the coach; if
+  not, in `guide/six/six.js`. For the solver itself, `tools/spin6_check.py` is the judge.
+- **Checked**: against the exact solver with prizes (`tools/aof_solver.c`, `AOF_PRIZES`) on tables of three
+  to six players, less than a thousandth of a big blind a decision on average; the page through its own
+  buttons in a browser. Numbers in the playbook.
+- **Limits.** The prize model knows this hand only: not that the blinds go up (the page's blinds clock shows
+  what folding costs). Small raises and calls are rules on top of the solved game, not solved, and nothing
+  after the flop. The kinds of player are fixed multiples of the solved ranges. No whole games were
+  simulated and nothing was measured against results: do not quote a win rate. An even player loses the 7%
+  fee. Checked in headless Chromium on Linux only: never on the user's phone or on Windows. Say so.
+- **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
+  third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
+  the poker client.
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`); the guide was
+  taken down there on 7 December 2026 and put back on 26 December, both on the owner's word in the Menlo
+  Gaming session. A new page goes up through that session, which asks the owner.
+
+## Quick guide for tournaments and three-player spins (the earlier page)
 
 The user found the table app too slow to feed and its answers too tight, and
 asked for a page that looks the play up: cards, stack in big blinds, what
@@ -423,10 +498,11 @@ python3 -m poker_coach quick --hand K7o --pos BTN --spin --stacks "BTN=10,SB=10,
 python3 -m unittest tests.test_guide tests.test_short tests.test_spin_exact    # the style, the builder, the tables against the engine, the exact stacks
 ```
 
-- **To open it:** `guide/index.html` in a browser ("Open Quick Guide.bat"),
-  or the folder behind a web server (`deploy/README.md`; the user's copy is
-  at `https://menlo.bet/poker/`, behind a login). It needs no Python and no
-  network.
+- **To open it:** `guide/classic.html` in a browser (the folder's front
+  page, `index.html`, is the six-player page since page 8; its foot links
+  here), or the folder behind a web server (`deploy/README.md`; the user's
+  copy is at `https://menlo.bet/poker/`, behind a login). It needs no Python
+  and no network.
 - **What the user sets**, one tap each: the game (Tournament, Spin & Go),
   two ranks and suited or offsuit (or a
   hand in the chart), what happened before them, their seat and the table
@@ -968,16 +1044,13 @@ python3 -m poker_coach quick --hand A5o --pos BB --spin --stacks "BTN=9,SB=4,BB=
 - **Which games.** The x2 and x3 games (92.5%) start at 15 big blinds with 1
   and 2 minute levels and last about 10 to 12 hands. The x4, x5 and x10
   games start at 25 big blinds: all-in or fold gives the most away there.
-- **Six players (6-Max).** The table app's Spin & Gold has 3 seats or 6
-  (the first-run form, or Table tools, "New game: 6 players"). x4, x6 and x8
-  pay the winner only (95% of games); x10 and x20 pay two places, and the
-  user types those prizes in the strip ("Prizes", `8 2`): the app then
-  answers by ICM until two players are left. With four to six players the
-  engine answers on chips with all moves; the solved tables take over at
-  three players with one prize. Break-even is 17.9% of games. There is no
-  six-player spin chart on the command line: use `quick --players 6 --goal
-  chips`. The splits and stacks come from one 2026 guide, not from GGPoker:
-  have the user read the prizes in the lobby.
+- **Six players (6-Max) is another game.** Every six-player game pays at
+  least two places (x4: 2.5 and 1.5 buy-ins), so chips are not money and
+  nothing in this section applies: use the six-player page ("Spin & Gold
+  6-max guide" above). The table app's Spin & Gold with 6 seats answers on
+  chips until the prizes are typed in the strip ("Prizes", `2.5 1.5` for a
+  x4 game); have the user type them, every game. Break-even is still the
+  fee: an even player gets back 93%.
 - **Teach it, do not play it.** Drill with `spin` and the sheet, review a
   session's hands afterwards and report the mistakes by size. No
   picture-by-picture loop at a real-money table: the act timer is 10
@@ -993,8 +1066,9 @@ python3 -m poker_coach quick --hand A5o --pos BB --spin --stacks "BTN=9,SB=4,BB=
   previous tournament. The table app keeps its own sessions beside it, in
   `tournament/app/`; the two do not read each other.
 - After the tournament, if asked for a review, use `log` and `show --log 30`.
-- Tests: `python3 -m unittest discover -s tests` (about 790 tests, eight
-  minutes; the live reader's tests need
+- Tests: `python3 -m unittest discover -s tests` (about 800 tests, eight
+  minutes; `tests/test_six.py` needs Node for the six-player solver's tests
+  and skips them without it; the live reader's tests need
   `pip install -r requirements-live.txt`; without it they are skipped). Rebuild data only if ranges
   or the solver change: `tools/gen_preflop_equity.c` (equity table),
   `python3 -c "from poker_coach.pushfold import build_charts; build_charts()"`,

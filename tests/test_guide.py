@@ -1012,7 +1012,7 @@ class PageFiles(unittest.TestCase):
 
     def test_the_page_asks_nobody_for_anything(self):
         """Styles, script, fonts and tables are files beside the page."""
-        html = self.read("index.html")
+        html = self.read("classic.html")
         for ref in re.findall(r'(?:src|href)="([^"]+)"', html):
             if ref.startswith("data:"):
                 continue
@@ -1028,7 +1028,7 @@ class PageFiles(unittest.TestCase):
     def test_a_new_page_or_new_tables_are_asked_for_by_number(self):
         """A browser keeps files it has seen: the page names its script, styles and tables with their numbers,
         and the script refuses tables from before the sizes were in the keys."""
-        html, js = self.read("index.html"), self.read("guide.js")
+        html, js = self.read("classic.html"), self.read("guide.js")
         page = int(re.search(r"const PAGE = (\d+);", js).group(1))
         oldest = int(re.search(r"const TABLES = (\d+);", js).group(1))
         self.assertEqual(re.findall(r'"(guide\.js|guide\.css|data\.js)\?v=(\d+)"', html),
