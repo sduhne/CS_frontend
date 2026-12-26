@@ -102,8 +102,9 @@ spin tables v1; since 25 November 2026, 13:03 UTC); the one before it
 kept the same way: page 5 (commit 6faa24e) as
 `/opt/menlo-guide.old_20261123_214854` and page 3 (commit 158b83c) as
 `/opt/menlo-guide.old_20261123_161351`. The foot of the page names the
-page's number and the tables' versions, which tells the copies apart. Two logins open it; a login
-is one more line in the `basic_auth` block.
+page's number and the tables' versions, which tells the copies apart. The guide was taken down on
+7 December 2026 and put back on 26 December, both on the owner's word. Since that day one login opens
+it, the owner's own; a login is one more line in the `basic_auth` block.
 
 To set it up again, or somewhere else:
 

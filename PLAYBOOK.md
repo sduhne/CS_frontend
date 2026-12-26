@@ -1677,14 +1677,24 @@ tournament rows, which count a big blind ante):
   | Tables solved exactly | Decisions | Given up a decision | Hands on the other side |
   |---|---|---|---|
   | Three players on the bubble, x4 and x6 prizes (8 tables) | 48 | 0.0001 to 0.0008bb | up to 0.3% |
-  | Four players: chips, x4, x6 and x10 prizes (7) | 91 | 0.0003 to 0.0006bb | up to 0.5% |
-  | Five players: chips, x4 and x10 prizes (5) | 120 | 0.0003 to 0.0008bb | up to 0.4% |
-  | Six players on chips: 6bb, 12bb, unequal stacks (3) | 120 | 0.0006 to 0.0012bb | up to 1.0% |
+  | Four players: chips, x4, x6 and x10 prizes (7) | 91 | 0.0002 to 0.0007bb | up to 0.5% |
+  | Five players: chips, x4 and x10 prizes (5) | 120 | 0.0004 to 0.0008bb | up to 0.5% |
+  | Six players on chips: 6bb, 12bb, unequal stacks (3) | 120 | 0.0007 to 0.0011bb | up to 1.0% |
+  | Six players with x4, x6 and x10 prizes: 6 to 15bb, unequal stacks (8) | 320 | 0.0004 to 0.0009bb | up to 0.4% |
 
   "Given up" is what the page's choice loses by the exact numbers, averaged over the hands of a decision;
   "on the other side" leaves out hands within the band where either play is right. By kind of decision:
-  first in 0.0009bb, against one all-in 0.0005bb, against two 0.0006bb. The worst single decision gives up
-  0.006bb.
+  first in 0.0011bb (112 decisions), against one all-in 0.0005bb (281), against two 0.0004bb (306). The
+  worst single decision gives up 0.007bb.
+
+  Where the two differ most in hands is the small blind first in: there the page moves in with 5 to 8
+  points more hands than the exact solver (six players with 12bb, x10: 64% of hands for 56%). The border
+  of that range is flat, so the hands in between are worth a few hundredths of a big blind either way
+  (the worst about a tenth), and the page's number for them is 0.01 to 0.04bb too high, most with six
+  players. The cause is in the cards: the players who folded held mostly low cards, which the page counts
+  in the hands the big blind can hold but not in the cards that come on the board, where real cards make
+  an ace a little better and low cards a little worse than their plain odds. The chart marks those hands
+  close.
 
 - **The three-player and heads-up solutions made earlier** (chips only, 491 tables with unequal stacks): the
   page's solver gives up 0.0004 to 0.0005bb a decision first in and against one all-in, and 0.002bb calling

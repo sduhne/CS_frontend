@@ -476,7 +476,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   `size`, limp with `limpers`, re_allin). If Node says the same, the cause is in the solver or the coach; if
   not, in `guide/six/six.js`. For the solver itself, `tools/spin6_check.py` is the judge.
 - **Checked**: against the exact solver with prizes (`tools/aof_solver.c`, `AOF_PRIZES`) on 31 tables of
-  three to six players, about a thousandth of a big blind a decision at most; the page through its own
+  three to six players, about a thousandth of a big blind a decision at most (the small blind first in
+  moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
+  blind either way, which the chart marks close); the page through its own
   buttons in a browser (`tools/spin6_page_check.js`, 95 checks, ten of them all 169 answers against the
   coach asked directly). Numbers in the playbook.
 - **Limits.** The prize model knows this hand only: not that the blinds go up, nor who posts the big blind
