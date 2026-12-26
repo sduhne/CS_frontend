@@ -1700,14 +1700,16 @@ Whole games. `tools/spin6_sim.js` plays the game out with real cards, every play
 with the blinds going up and the prizes paid as GGPoker pays them. One seat plays an answer and the five
 others a kind of player; the same shuffles are then played again with that seat playing as the others do,
 and so for each of the six seats. The difference is what the answer is worth to a player in one game: here
-in % of a buy-in, give or take one standard error, for x4 games (15bb to start).
+in % of a buy-in, give or take one standard error (x4 and x6 games, 15bb to start).
 
-| Played | The five others | Answer for solid players | For unknown players | For players who play for chips |
-|---|---|---|---|---|
-| Whole games (200) | play for chips | +8.1 ± 0.9 | +14.1 ± 1.2 | +14.6 ± 1.2 |
-| Whole games (400) | are solid | 0: their own play | -2.7 ± 0.7 | not played |
-| From four players left (200 tables) | play for chips | +6.2 ± 0.8 | +10.3 ± 0.9 | +11.1 ± 0.9 |
-| From four players left (200 tables) | are solid | 0: their own play | -1.2 ± 0.7 | -2.9 ± 0.8 |
+| Wheel | Played | The five others | Answer for solid players | For unknown players | For players who play for chips |
+|---|---|---|---|---|---|
+| x4 | Whole games (200) | play for chips | +8.1 ± 0.9 | +14.1 ± 1.2 | +14.6 ± 1.2 |
+| x4 | Whole games (400) | are solid | 0: their own play | -2.7 ± 0.7 | not played |
+| x6 | Whole games (200) | play for chips | +8.4 ± 1.4 | +12.2 ± 1.5 | +13.9 ± 1.6 |
+| x6 | Whole games (237) | are solid | 0: their own play | -4.9 ± 1.2 | not played |
+| x4 | From four players left (200 tables) | play for chips | +6.2 ± 0.8 | +10.3 ± 0.9 | +11.1 ± 0.9 |
+| x4 | From four players left (200 tables) | are solid | 0: their own play | -1.2 ± 0.7 | -2.9 ± 0.8 |
 
 Each number is set against playing as the others do: where they play for chips, against playing for chips
 oneself. "From four players left" counts a game from that hand on, and as nothing for a seat that is out
@@ -1715,13 +1717,20 @@ by then. The luck of the boards is taken out (for every all-in pot, what the boa
 prize money, less the average over 200 boards drawn afresh); as they fell, the numbers are the same within
 their larger noise.
 
-- **At a table that plays for chips the answer for unknown players wins 6.0 ± 1.0 more a game than the
+- **x4: at a table that plays for chips the answer for unknown players wins 6.0 ± 1.0 more a game than the
   answer for solid players**, and as much as the answer made for exactly that table, within the noise
-  (0.5 ± 0.6 less).
-- **At a solid table it gives up 2.7 ± 0.7 a game.** So starting every player as Unknown pays once about
-  three tables in ten play for chips, and costs less than the other answer does when the guess is wrong.
-  Taking every unknown player to play for chips would pay only once two tables in three do (from four
-  players left it gains 0.8 ± 0.4 on the unknown answer at the one table and loses 1.7 ± 0.5 at the other).
+  (0.5 ± 0.6 less). At a solid table it gives up 2.7 ± 0.7. So on this wheel starting every player as
+  Unknown pays once about three tables in ten play for chips.
+- **x6: the gain is smaller and the cost larger.** 3.8 ± 1.6 more than the answer for solid players at a
+  table that plays for chips (1.7 ± 1.1 less than the answer made for that table), and 4.9 ± 1.2 given up
+  at a solid table. On this wheel the default pays only once about half the tables play for chips.
+- **Over the two wheels**, which are 48% and 45% of all games: about 4.9 gained at the one kind of table
+  and 3.8 given up at the other. Unknown is a guess that about half the players ignore the prizes, and
+  it is the better start only if four tables in ten or more do. Nobody has counted them.
+- **So a table that shows what it is is worth the tap.** Left on Unknown, a solid table costs 3 to 5% of a
+  buy-in a game; set to Solid, a table that plays for chips costs 4 to 6%. "Everybody" sets all five.
+- Taking every unknown player to play for chips would pay only once two tables in three do (x4, from four
+  players left: it gains 0.8 ± 0.4 on the unknown answer at the one table and loses 1.7 ± 0.5 at the other).
 - **The start of a game is all-in or fold here too.** The page raises small with part of its hands from
   13bb; the simulator moves in or folds from the first hand, for every player and every answer.
 - **These are not win rates.** Five players of one kind are the model's table, they hold exactly the ranges

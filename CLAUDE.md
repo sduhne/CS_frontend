@@ -495,12 +495,14 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **What a wrong kind costs** (the playbook has both tables). By the decision, x4, in % of a buy-in: the
   answer for unknown players gives up 0.03 when the table is solid and 0.02 when it plays for chips; the
   answer for solid players gives up 0.17 when the table plays for chips (1.7 in single spots on the
-  bubble); against tight players the unknown answer gives up 0.23. In whole games (the simulator: x4, real
-  cards, everybody all-in or fold; % of a buy-in a game): against five players who play for chips the
-  answer for unknown players won 6.0 ± 1.0 more than the answer for solid players, and as much as the
-  answer made for that table; against five solid players it gave up 2.7 ± 0.7. So the default pays once
-  about three tables in ten play for chips. Model figures: they say which answer is better against which
-  players, never what the user will win.
+  bubble); against tight players the unknown answer gives up 0.23. In whole games (the simulator: real
+  cards, everybody all-in or fold; % of a buy-in a game): on x4, against five players who play for chips
+  the answer for unknown players won 6.0 ± 1.0 more than the answer for solid players, and against five
+  solid players it gave up 2.7 ± 0.7; on x6 it won 3.8 ± 1.6 more and gave up 4.9 ± 1.2. So Unknown is the
+  better start only if about four tables in ten or more ignore the prizes (three in ten on x4, half on
+  x6), and nobody has counted them: tell the user that a table which shows what it is is worth the tap
+  ("Everybody": Solid, or For chips), 3 to 6% of a buy-in a game either way. Model figures: they say which
+  answer is better against which players, never what the user will win.
 - **The numbers** are big blinds' worth of prize money. "A call needs 52%, by chips alone 38%" is the cost
   of going out: quote both when the user doubts a fold. Heads-up the numbers are small (in a x4 game a big
   blind of chips is worth a quarter of one: three of the four buy-ins are paid whatever happens), and the
