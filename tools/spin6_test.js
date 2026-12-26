@@ -175,6 +175,66 @@ test("the coach: a player's profile reaches the answer", () => {
   assert.ok(share(b, ["ALLIN"]) < share(a, ["ALLIN"]) - 0.1);
 });
 
+test("the coach: a player who plays for chips holds the ranges of the game solved for chips", () => {
+  const ch = {bet: 1, call: 1, chips: true};
+  const std = C.table({stacks: [9, 6, 5], prizes: X4}), chips = C.table({stacks: [9, 6, 5], prizes: X4, profiles: [null, ch, ch]});
+  const a = answer(std, {hero: 0, line: "open"}), b = answer(chips, {hero: 0, line: "open"});
+  /* the blinds call as on chips, three times the hands: the button's weak all-ins go */
+  assert.ok(share(b.answer(), ["ALLIN"]) < share(a.answer(), ["ALLIN"]) - 0.15, "fewer all-ins: " + share(b.answer(), ["ALLIN"]));
+  const sol = b.answer().sol, plain = E.solve({stacks: [9, 6, 5], prizes: [1]}, {iters: 90}), id = sol.id(2, 1);       // the big blind against the button
+  assert.ok(Math.abs(sol.width(id) - plain.width(id)) < 0.03, `the big blind's calls are the chips game's: ${sol.width(id)} for ${plain.width(id)}`);
+  assert.ok(sol.width(id) > 2 * a.answer().sol.width(id), "and far wider than the calls for the prizes");
+  assert.ok(b.progress() === 1 && chips.finished(b.run), "both games are solved before the answer is read");
+  /* his own answer does not move: a profile is what the others are taken to do */
+  const mine = C.table({stacks: [9, 6, 5], prizes: X4, profiles: [ch, null, null]});
+  assert.deepStrictEqual(answer(mine, {hero: 0, line: "open"}).answer().code, a.answer().code);
+  /* one such player among standard ones: only his calls are the chips game's */
+  const one = answer(C.table({stacks: [9, 6, 5], prizes: X4, profiles: [null, null, ch]}), {hero: 0, line: "open"}).answer().sol;
+  assert.ok(Math.abs(one.width(one.id(1, 1)) - a.answer().sol.width(a.answer().sol.id(1, 1))) < 1e-9, "the small blind is as solved");
+  assert.ok(Math.abs(one.width(id) - plain.width(id)) < 0.03);
+  /* heads-up both players have the second prize: the two games are one */
+  const hu = C.table({stacks: [8, 12], prizes: X4}), hu2 = C.table({stacks: [8, 12], prizes: X4, profiles: [null, ch]});
+  assert.deepStrictEqual(answer(hu2, {hero: 0, line: "open"}).answer().code, answer(hu, {hero: 0, line: "open"}).answer().code);
+  /* every line answers with such players at the table */
+  const t = C.table({stacks: [20, 14, 9, 16], prizes: X4, profiles: [ch, ch, ch, ch]});
+  for (const q of [{hero: 1, line: "open"}, {hero: 3, line: "allin", from: [1]}, {hero: 3, line: "raise", from: [0], size: 2}, {hero: 3, line: "limp", limpers: [1]}, {hero: 0, line: "re_allin", from: [2], size: 2}]) {
+    const out = answer(t, q).answer();
+    assert.ok(out.code.every((c) => typeof c === "string") && out.gain.every(Number.isFinite), q.line);
+  }
+  const plan = t.plan(0, 2);
+  while (!t.advance(plan.run, 1000)) { /* until both games are solved */ }
+  assert.ok(plan.done() && plan.read(H["AKs"]).length > 0);
+});
+
+test("the coach: a player of whom nothing is known is one or the other, evenly", () => {
+  const st = [9, 6, 5], un = {bet: 1, call: 1, chips: 0.5}, ch = {bet: 1, call: 1, chips: 1};
+  const of = (p, hero) => answer(C.table({stacks: st, prizes: X4, profiles: st.map((_, k) => (k === hero ? null : p))}), {hero, line: "open"}).answer();
+  /* the weak all-ins go: half the time they are called as on chips */
+  const solid = of(null, 0), unknown = of(un, 0), chips = of(ch, 0);
+  assert.ok(share(unknown, ["ALLIN"]) < share(solid, ["ALLIN"]) - 0.15, "far fewer all-ins than against solid players: " + share(unknown, ["ALLIN"]));
+  assert.ok(share(unknown, ["ALLIN"]) >= share(chips, ["ALLIN"]) - 0.01, "and no fewer than against players who play for chips");
+  /* it is the best reply to the two solutions' ranges mixed evenly, worked out here from the solver alone */
+  const icm = E.solve({stacks: st, prizes: X4}, {iters: 90}), plain = E.solve({stacks: st, prizes: [1]}, {iters: 90});
+  for (const hero of [0, 1]) {
+    const mixed = icm.against(st.map((_, k) => (k === hero ? null : {from: plain, share: 0.5}))), D = mixed.delta(hero, 0, new Float64Array(169));
+    const out = of(un, hero);
+    let differ = 0;
+    for (let h = 0; h < 169; h++) if ((D[h] > 0) !== (out.code[h] === "ALLIN")) { differ++; assert.ok(Math.abs(D[h]) < 0.02, `${E.HANDS[h]}: ${D[h]}`); }
+    assert.ok(differ <= 3, `player ${hero}: ${differ} hands on the other side`);
+    /* a share of nothing is the solved game, a share of everything the chips game */
+    const none = icm.against(st.map((_, k) => (k === hero ? null : {from: plain, share: 0}))).delta(hero, 0, new Float64Array(169));
+    assert.deepStrictEqual(Array.from(none), Array.from(icm.delta(hero, 0, new Float64Array(169))));
+    const all = icm.against(st.map((_, k) => (k === hero ? null : {from: plain, share: 1}))).delta(hero, 0, new Float64Array(169));
+    assert.deepStrictEqual(Array.from(all), Array.from(icm.against(st.map((_, k) => (k === hero ? null : {from: plain}))).delta(hero, 0, new Float64Array(169))));
+  }
+  /* the mix is of ranges: half of each hand's share in the one and in the other */
+  const id = icm.id(2, 1), mixed = icm.against([null, null, {from: plain, share: 0.5}]);
+  for (const h of [H["AA"], H["K7o"], H["72o"]]) assert.ok(Math.abs(mixed.R[id][h] - 0.5 * (icm.R[id][h] + plain.R[id][h])) < 1e-12);
+  /* heads-up there is nothing to be unknown about */
+  assert.deepStrictEqual(answer(C.table({stacks: [8, 12], prizes: X4, profiles: [null, un]}), {hero: 0, line: "open"}).answer().code,
+    answer(C.table({stacks: [8, 12], prizes: X4}), {hero: 0, line: "open"}).answer().code);
+});
+
 test("ranges are read as written", () => {
   const w = (t) => Math.round(1000 * C.widthOf(Coach.parseRange(t))) / 10;
   assert.strictEqual(w("AA"), 0.5);

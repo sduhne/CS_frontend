@@ -17,10 +17,15 @@
 .sstacks.six .stepper button{width:34px}
 .prof{flex:none;min-height:30px;max-width:92px;padding:0 9px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);
   font:600 11.5px/1 var(--body);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof.p-std{border-color:#4FD1C5;color:#7FE3DA}
 .prof.p-tight{border-color:#5B8DEF;color:#9DBBFF}
 .prof.p-station{border-color:var(--win);color:var(--win)}
 .prof.p-wild{border-color:var(--hot);color:var(--hot)}
 .prof.p-passive{border-color:var(--white);color:var(--white)}
+.prof.p-chips{border-color:var(--yellow);color:var(--yellow)}
+/* a hand the kinds of player changed: a dot in the lower left corner (the upper right is the close mark's) */
+.cell.moved::before{content:"";position:absolute;left:2px;bottom:2px;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.85}
+.cell.f.moved::before{background:var(--yellow);opacity:1}
 .out{flex:none;width:28px;height:34px;border-radius:8px;font:400 20px/1 var(--body);color:var(--grey)}
 .out.none{visibility:hidden}
 .pod i{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -32,6 +37,8 @@
 /* the drill: on a phone its card comes before the answer, which is hidden until you have said yours */
 .guide.drilling #inputs{order:0}
 .drill > .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.drill .against{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.drill .against .chips{flex:1 1 auto}
 .drill .ask{margin-top:12px;font-size:15px;line-height:1.5;color:var(--white);text-align:center}
 .drill .ask b{font:800 22px/1 var(--display);padding:3px 7px;margin-right:4px;border-radius:6px;background:var(--white);color:var(--ink)}
 .drill .ask.good{color:var(--win)}

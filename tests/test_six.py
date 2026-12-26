@@ -4,6 +4,8 @@ The solver and the coach are JavaScript, as the page runs them: ``tools/spin6_te
 this file runs it with Node (skipped where Node is not installed).  ``tools/spin6_page_check.js`` works the page
 through its own buttons in a headless browser (skipped where Playwright is not installed; a minute and a half).
 ``tools/spin6_check.py`` sets the solver against the exact one; that takes an hour and is not run here.
+``tools/spin6_sim.js`` plays whole games with real cards; its own check (cards, pots, prizes, and its ways of
+playing against the page's answers) runs here in half a minute, its measurements take hours and do not.
 """
 import os
 import re
@@ -81,6 +83,12 @@ class Solver(unittest.TestCase):
         run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_test.js")], capture_output=True, text=True, timeout=600)
         self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
         self.assertRegex(run.stdout, r"\d+ tests passed")
+
+    def test_the_simulator_of_whole_games(self):
+        """Hands by rule and against a slow evaluator, pots and prizes, and its replies against the page's answers."""
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_sim.js"), "check"], capture_output=True, text=True, timeout=600)
+        self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
+        self.assertRegex(run.stdout, r"^ok: ")
 
 
 class Browser(unittest.TestCase):

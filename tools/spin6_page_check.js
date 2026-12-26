@@ -16,7 +16,7 @@ const page0 = "file://" + path.resolve(args[0] || path.join(__dirname, "..", "gu
 let checks = 0;
 const fails = [];
 const ok = (cond, what) => { checks++; if (!cond) { fails.push(what); console.log("  FAILED " + what); } };
-const PROF = {std: null, tight: {bet: 0.7, call: 0.7}, station: {bet: 1, call: 1.6}, wild: {bet: 1.6, call: 1.5}, passive: {bet: 0.6, call: 1.3}};
+const PROF = {unknown: {bet: 1, call: 1, chips: 0.5}, std: null, tight: {bet: 0.7, call: 0.7}, station: {bet: 1, call: 1.6}, wild: {bet: 1.6, call: 1.5}, passive: {bet: 0.6, call: 1.3}, chips: {bet: 1, call: 1, chips: 1}};
 
 /* the coach's answer for a page state, worked out here */
 function direct(st) {
@@ -117,23 +117,75 @@ function direct(st) {
   const count = async () => (await codes()).filter((c) => c === "ALLIN").length;
   const before = await count();
   t0 = Date.now();
-  await page.click('button[data-prof="5"]'); await page.click('button[data-prof="5"]');     // the big blind: tight, then calls wide
-  await page.click('button[data-prof="4"]'); await page.click('button[data-prof="4"]');
+  for (const seat of [5, 4]) for (let tap = 0; tap < 4; tap++) await page.click(`button[data-prof="${seat}"]`);     // solid, for chips, tight, calls wide
   await settle();
   const took = Date.now() - t0;
   x = await st();
-  ok(x.prof[5] === "station" && x.prof[4] === "station", "two taps: calls wide " + JSON.stringify(x.prof));
+  ok(x.prof[5] === "station" && x.prof[4] === "station" && x.prof[0] === "unknown", "four taps: calls wide " + JSON.stringify(x.prof));
   const after = await count();
   ok(after < before, `fewer all-ins against blinds that call wide: ${before} -> ${after}`);
   s = await slab();
   ok(/Counted: SB calls wide, BB calls wide/.test(s), "the answer says whom it counted: " + s.slice(-80));
   await same("against players who call wide");
-  console.log(`four changes of a kind of player: ${took} ms (the solved game is kept)`);
+  console.log(`eight changes of a kind of player: ${took} ms (the solved game is kept)`);
   await page.click('button[data-all="wild"]');
   x = await st();
   ok(x.prof.every((p) => p === "wild"), "everybody wild");
   await same("against a wild table");
+  /* players who play for chips: the game is solved a second time for chips, and they hold its ranges */
+  await page.click('button[data-all="chips"]');
+  x = await st();
+  ok(x.prof.every((p) => p === "chips"), "everybody plays for chips");
+  s = await slab();
+  ok(/Counted: every other player plays for chips\./.test(s), "the answer says whom it counted: " + s.slice(-120));
+  await same("against a table that plays for chips");
+  /* the bubble: unknown players (the kind every player starts as), solid ones, and a big blind who plays for chips */
+  await page.evaluate(() => window.MenloSix.set({n: 3, stacks: [9, 6, 5], prof: ["unknown", "unknown", "unknown"], seat: 0, line: "open", who: [], game: "x4", r1: 1, r2: 6, suited: false}));
+  await settle();
+  const unknown = await count();
+  s = await slab();
+  ok(!/Counted:/.test(s), "nothing is counted of players of whom nothing is known: " + s.slice(-100));
+  ok((await page.$$eval("#chart .cell.moved", (els) => els.length)) > 20, "the chart marks what would go in against solid players");
+  await same("the bubble against unknown players");
   await page.click('button[data-all="std"]');
+  await settle();
+  const solid = await count();
+  s = await slab();
+  ok(/Counted: every other player is solid\./.test(s) && !/Against solid players/.test(s), "solid players are counted, and there is nothing to set them against: " + s.slice(-100));
+  ok(unknown < solid - 20, `on the bubble far fewer all-ins against unknown players than against solid ones: ${solid} -> ${unknown} hands`);
+  ok((await page.$$eval("#chart .cell.moved", (els) => els.length)) === 0, "no dots against solid players");
+  await same("the bubble against solid players");
+  await page.click('button[data-prof="2"]');
+  x = await st();
+  ok(x.prof[2] === "chips" && x.prof[1] === "std", "one tap on from solid: for chips " + JSON.stringify(x.prof));
+  await settle();
+  const loose = await count();
+  ok(loose < solid - 20, `and against a big blind who plays for chips: ${solid} -> ${loose} hands`);
+  await same("the bubble against a big blind who plays for chips");
+  /* what the kind changed: said under the answer, and marked in the chart */
+  {
+    x = await st();
+    const mine = await codes(), plain = direct(Object.assign({}, x, {prof: x.prof.map(() => "std")})).code;
+    const verb = (c) => (c === "RAISE_CALL" ? "RAISE" : c === "LIMP" ? "CALL" : c);
+    const moved = []; for (let h = 0; h < 169; h++) if (verb(mine[h]) !== verb(plain[h])) moved.push(h);
+    const dots = await page.$$eval("#chart .cell.moved", (els) => els.map((e) => +e.dataset.hand));
+    ok(moved.length > 20 && JSON.stringify(dots) === JSON.stringify(moved), `the chart marks the ${moved.length} hands the kind of player changed (${dots.length} marked)`);
+    await page.click('button[data-act="clear"]');
+    s = await slab();
+    ok(/Against solid players: all-in \d+%/.test(s), "without a hand, the ranges against solid players: " + s.slice(-90));
+    const h = moved.find((k) => plain[k] === "ALLIN" && mine[k] === "FOLD");
+    await page.click(`#chart .cell[data-hand="${h}"]`);
+    s = await slab();
+    ok(/FOLD/i.test(s) && /Counted: SB is solid, BB plays for chips\. Against solid players: all-in\./.test(s), `${E.HANDS[h]}: the answer says what it would be against solid players: ` + s.slice(0, 40) + " ... " + s.slice(-110));
+    const kept = (await codes()).findIndex((c, k) => verb(c) === verb(plain[k]) && c === "ALLIN");
+    await page.click(`#chart .cell[data-hand="${kept}"]`);
+    s = await slab();
+    ok(!/Against solid players/.test(s), `${E.HANDS[kept]}: nothing is said where the play is the same`);
+    const foot = await page.$eval("#chart .foot", (e) => e.innerText);
+    ok(/A dot marks a hand that is played another way against solid players \(\d+% of hands\)/.test(foot), "the chart's foot explains the dots: " + foot.slice(60, 190));
+  }
+  await page.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["unknown", "unknown", "unknown", "unknown", "unknown", "unknown"], seat: 3, line: "open", who: [], game: "x4", r1: null, r2: null}));
+  await settle();
 
   /* stacks: a preset for a chosen seat, a typed stack, a player out, next hand */
   await page.click('button.sname[data-set=\'{"edit":5}\']'); await page.click('button[data-preset="6"]');
@@ -149,7 +201,7 @@ function direct(st) {
   await page.click('button[data-out="1"]');
   x = await st();
   ok(x.n === 5 && x.seat === 2 && JSON.stringify(x.stacks) === "[22.5,16,15,15,6]", "a player out: " + JSON.stringify([x.n, x.seat, x.stacks]));
-  await page.click('button[data-prof="4"]');
+  for (let tap = 0; tap < 3; tap++) await page.click('button[data-prof="4"]');          // solid, for chips, tight
   await page.click("#btn-next");
   x = await st();
   ok(x.seat === 1 && JSON.stringify(x.stacks) === "[16,15,15,6,22.5]" && x.prof[3] === "tight" && x.r1 === null,
@@ -240,13 +292,46 @@ function direct(st) {
     await page.click('button[data-act="deal"]');
   }
   await page.waitForSelector(".choice[data-say]", {timeout: 120000});
+  /* the drill against players who play for chips: the spot is dealt with that kind, named in the question,
+     and the answer is the coach's against them; the score starts again */
+  await page.click('.drill button[data-table="chips"]');
+  for (let round = 0; round < 3; round++) {
+    await page.waitForSelector(".choice[data-say]", {timeout: 120000});
+    x = await st();
+    ok(x.drill.table === "chips" && x.prof.every((p, k) => k === x.seat || p === "chips"), "the drill's players play for chips: " + JSON.stringify(x.prof));
+    ok(x.drill.score.n === round, "the choice of players has its own score: " + JSON.stringify(x.drill.score));
+    const asked = await page.$eval(".drill", (e) => e.innerText.replace(/\s+/g, " "));
+    ok(/plays for chips\. Your play\?/.test(asked), "the question names the players' kind: " + asked.slice(-120));
+    const truth = direct(x), code = truth.code[x.drill.hand];
+    const want = code === "RAISE_CALL" ? "RAISE" : code === "ALLIN" && x.line === "allin" ? "CALL" : code;
+    await page.click(`.choice[data-say="${want}"]`);
+    await page.waitForSelector("#answer .slab");
+    const y = await st();
+    ok(y.drill.right, `against players who play for chips the coach's play is right (${want} with ${E.HANDS[x.drill.hand]})`);
+    if (round === 0) await same("the drill against players who play for chips");
+    if (round === 0 && shots) await page.screenshot({path: path.join(shots, "six-phone-drill-chips.png"), fullPage: true});
+    await page.click('button[data-act="deal"]');
+  }
+  await page.waitForSelector(".choice[data-say]", {timeout: 120000});
+  await page.click('.drill button[data-table="mixed"]');
+  await page.waitForSelector(".choice[data-say]", {timeout: 120000});
+  x = await st();
+  ok(x.drill.table === "mixed" && x.prof.every((p) => p === "std" || p === "chips") && x.drill.score.n === 0, "a mixed table: " + JSON.stringify(x.prof));
+  await page.click('.drill button[data-table="std"]');
+  await page.waitForSelector(".choice[data-say]", {timeout: 120000});
+  x = await st();
+  ok(x.drill.table === "std" && x.prof.every((p) => p === "std") && x.drill.score.n === 0, "and solid players");
+  await page.click('.drill button[data-table="unknown"]');
+  await page.waitForSelector(".choice[data-say]", {timeout: 120000});
+  x = await st();
+  ok(x.drill.table === "unknown" && x.drill.score.n === 6 && x.drill.scores.chips.n === 3, "each choice of players keeps its score: " + JSON.stringify(x.drill.scores));
   await page.click("#btn-drill");
   x = await st();
   ok(!x.drill, "leaving the drill");
   await settle();
 
   /* nothing odd on the page, nothing overflowing */
-  await page.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["std", "tight", "station", "std", "wild", "passive"], seat: 3, line: "open", who: [], r1: 1, r2: 5, suited: false, game: "x4"}));
+  await page.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["chips", "tight", "station", "std", "wild", "passive"], seat: 3, line: "open", who: [], r1: 1, r2: 5, suited: false, game: "x4"}));
   await settle();
   const text = await page.$eval("#guide", (e) => e.innerText);
   ok(!/undefined|NaN|\[object|null/.test(text), "no undefined, NaN or null in the page's words");

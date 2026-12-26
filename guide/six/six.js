@@ -10,7 +10,7 @@
 (function () {
   "use strict";
 
-  const PAGE = 8;
+  const PAGE = 9;
   const CLASSIC = window.MENLO_CLASSIC == null ? "classic.html" : window.MENLO_CLASSIC;      // the earlier guide, where there is one beside this page
   const RANKS = "AKQJT98765432";
   const G = window.Spin6Coach, GAMES = G.GAMES, PROFILES = G.PROFILES;
@@ -33,12 +33,13 @@
   const ATTACK = ["RAISE", "RAISE_CALL", "ALLIN"];
   const PRESETS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
   const SIZES = [2, 2.2, 2.5, 3];
-  const PROFILE_ORDER = ["std", "tight", "station", "wild", "passive"];
+  const PROFILE_ORDER = ["unknown", "std", "chips", "tight", "station", "wild", "passive"];
+  const NOBODY = "unknown";                      // the kind every player starts as
   const SLICE = 14;                              // milliseconds of solving between two looks at the page
 
   const DEFAULTS = {
-    game: "x4", n: 6, seat: 3, stacks: [15, 15, 15, 15, 15, 15], prof: ["std", "std", "std", "std", "std", "std"],
-    r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, drill: null,
+    game: "x4", n: 6, seat: 3, stacks: [15, 15, 15, 15, 15, 15], prof: [NOBODY, NOBODY, NOBODY, NOBODY, NOBODY, NOBODY],
+    r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, drill: null, kinds: 2,
   };
   let state = JSON.parse(JSON.stringify(DEFAULTS));
   let undo = null, undoTimer = null, notesOpen = false, away = false;
@@ -80,9 +81,9 @@
     if (!Array.isArray(st.stacks)) st.stacks = [];
     if (!Array.isArray(st.prof)) st.prof = [];
     while (st.stacks.length < st.n) st.stacks.unshift(15);
-    while (st.prof.length < st.n) st.prof.unshift("std");
+    while (st.prof.length < st.n) st.prof.unshift(NOBODY);
     st.stacks = st.stacks.slice(st.stacks.length - st.n).map((v) => Math.min(300, Math.max(0.5, Math.round((Number(v) || 15) * 10) / 10)));
-    st.prof = st.prof.slice(st.prof.length - st.n).map((p) => (PROFILES[p] ? p : "std"));
+    st.prof = st.prof.slice(st.prof.length - st.n).map((p) => (PROFILES[p] ? p : NOBODY));
     st.seat = Math.min(st.n - 1, Math.max(0, st.seat | 0));
     if (!GAMES[st.game]) st.game = "x4";
     if (!LINES.some((l) => l.id === st.line) || !can(st.line, st)) st.line = st.seat < st.n - 1 ? "open" : "allin";
@@ -111,7 +112,7 @@
   const tables = new Map(), mains = new Map();
   function tableOf(st) {
     const prizes = GAMES[st.game].prizes;
-    const profiles = st.prof.map((p, k) => (k === st.seat || p === "std" ? null : {bet: PROFILES[p].bet, call: PROFILES[p].call}));
+    const profiles = st.prof.map((p, k) => (k === st.seat || p === "std" ? null : PROFILES[p].chips ? {bet: PROFILES[p].bet, call: PROFILES[p].call, chips: PROFILES[p].chips} : {bet: PROFILES[p].bet, call: PROFILES[p].call}));
     const base = JSON.stringify([st.stacks, prizes]), key = base + JSON.stringify(profiles);
     let t = tables.get(key);
     if (!t) {
@@ -132,6 +133,11 @@
     return q;
   }
   let ask = null, askKey = "", plan = null, timer = null;
+  /* the same question at a table of solid players (they play the solved ranges), asked whenever a player here
+     is of another kind: the page then says what the kinds changed.  It is worked out after the answer, and
+     costs little: the game without a raise is shared. */
+  let plain = null;
+  const kinds = (st) => st.prof.some((p, k) => k !== st.seat && p !== "std");
   /* the game after your own small raise is wanted whenever the answer raises small: for the chart (which
      hands call an all-in) and for "If the hand goes on" */
   function wantsPlan() {
@@ -139,10 +145,13 @@
     const out = ask.answer();
     return !out.none && !!out.raises;
   }
-  const settled = () => !!ask && ask.ready && (!wantsPlan() || (!!plan && plan.run.done));
+  const settled = () => !!ask && ask.ready && (!wantsPlan() || (!!plan && plan.done())) && (!plain || plain.ready);
   function think() {
     const key = JSON.stringify([state.game, state.stacks, state.prof, state.seat, state.line, state.who, state.size]);
-    if (key !== askKey) { askKey = key; ask = tableOf(state).ask(queryOf(state)); plan = null; }
+    if (key !== askKey) {
+      askKey = key; ask = tableOf(state).ask(queryOf(state)); plan = null;
+      plain = kinds(state) ? tableOf(Object.assign({}, state, {prof: state.prof.map(() => "std")})).ask(queryOf(state)) : null;
+    }
     if (!timer && !settled()) timer = setTimeout(work, 0);
   }
   function work() {
@@ -153,11 +162,19 @@
       else { const bar = $("progress"); if (bar) bar.style.width = Math.round(100 * ask.progress()) + "%"; timer = setTimeout(work, 0); }
       return;
     }
-    if (wantsPlan()) {
+    if (wantsPlan() && !(plan && plan.done())) {
       const t = tableOf(state);
       if (!plan) plan = t.plan(state.seat, ask.answer().size);
       if (t.advance(plan.run, SLICE)) drawAnswer(); else timer = setTimeout(work, 0);
+      return;
     }
+    if (plain && !plain.ready) { if (plain.step(SLICE)) drawAnswer(); else timer = setTimeout(work, 0); }
+  }
+  /* the answer at a table of solid players, once it is there (null: every player is solid, or not yet) */
+  function standard() {
+    if (!plain || !plain.ready || !ask || !ask.ready) return null;
+    const base = plain.answer();
+    return base.none || ask.answer().none ? null : base;
   }
   /* which hands call an all-in after the small raise, once that game is solved */
   const planCalls = () => (plan && state.line === "open" ? plan.calls() : null);
@@ -181,12 +198,26 @@
     }
     return me;
   }
-  /* the players the answer was made against, when they are not all standard */
-  function against(st) {
-    const nm = names(st), list = [];
-    for (let k = 0; k < st.n; k++) if (k !== st.seat && st.prof[k] !== "std") list.push(`${nm[k]} ${PROFILES[st.prof[k]].label.toLowerCase()}`);
-    return list.length ? ` Counted: ${list.join(", ")}.` : "";
+  /* the players the answer was made against, where something is known of them: "SB calls wide, BB is solid",
+     or "every other player plays for chips" */
+  function known(st) {
+    const nm = names(st), list = [], others = [];
+    for (let k = 0; k < st.n; k++) if (k !== st.seat) { others.push(st.prof[k]); if (st.prof[k] !== NOBODY) list.push(`${nm[k]} ${PROFILES[st.prof[k]].does}`); }
+    if (!list.length) return "";
+    return others.length > 1 && others.every((p) => p === others[0]) ? `every other player ${PROFILES[others[0]].does}` : list.join(", ");
   }
+  function against(st) { const text = known(st); return text ? ` Counted: ${text}.` : ""; }
+  /* what the kinds of player changed for a hand: the play against solid players, where it is another */
+  function versus(out, h) {
+    const base = standard();
+    if (!base || VERB[base.code[h]] === VERB[out.code[h]]) return "";
+    return ` Against solid players: ${VERB[base.code[h]].toLowerCase()}.`;
+  }
+  const playShares = (out) => {
+    const sh = {};
+    for (let x = 0; x < 169; x++) sh[VERB[out.code[x]]] = (sh[VERB[out.code[x]]] || 0) + weight(x) / 1326;
+    return ["Raise", "All-in", "Call", "Check"].filter((k) => sh[k]).map((k) => `${k.toLowerCase()} ${pct(sh[k])}`);
+  };
   function reason(st, out, h, f) {
     const hand = handName(h), code = out.code[h], d = out.delta ? out.delta[h] : 0, eff = bbText(out.eff), nm = names(st);
     const closeTail = out.close[h] ? " Close: the other play is nearly as good." : "";
@@ -241,7 +272,7 @@
     const TAG = {you: "You", raised: "You raised", allin: "All-in", raise: "Raise", call: "Call", limp: "Call"};
     let pods = "", chip = "";
     for (let j = 0; j < n; j++) {
-      const k = (h + j) % n, r = role(k), tag = TAG[r] || (st.prof[k] !== "std" && k !== h ? PROFILES[st.prof[k]].label : "");
+      const k = (h + j) % n, r = role(k), tag = TAG[r] || (st.prof[k] !== NOBODY && k !== h ? PROFILES[st.prof[k]].label : "");
       const inner = `<b>${nm[k]}</b><u>${bbText(st.stacks[k])}</u>${tag ? `<i>${tag}</i>` : ""}`;
       if (ok.includes(k)) pods += `<button class="pod ${r} can" data-who="${k}" style="${at(j, 1)}" aria-label="${nm[k]}: ${tag || "tap to choose"}">${inner}</button>`;
       else pods += `<span class="pod ${r}" style="${at(j, 1)}">${inner}</span>`;
@@ -344,12 +375,11 @@
     const out = ask.answer();
     if (out.none) return `<div class="slab idle"><div class="spot"><span>${esc(spotTitle(st))}</span><span>${where}</span></div><div class="row"><span class="verb">Nothing to decide</span></div><div class="why">${esc(out.none)}</div></div>`;
     if (h == null) {
-      const sh = {};
-      for (let x = 0; x < 169; x++) sh[VERB[out.code[x]]] = (sh[VERB[out.code[x]]] || 0) + weight(x) / 1326;
-      const parts = ["Raise", "All-in", "Call", "Check"].filter((k) => sh[k]).map((k) => `${k.toLowerCase()} ${pct(sh[k])}`);
+      const parts = playShares(out), base = standard(), was = base ? playShares(base) : null;
+      const changed = was && was.join() !== parts.join() ? ` Against solid players: ${was.length ? esc(was.join(", ")) : "every hand folds"}.` : "";
       return `<div class="slab idle"><div class="spot"><span>${esc(spotTitle(st))}</span><span>${where}</span></div>
         <div class="row"><span class="verb">${st.r1 != null ? RANKS[st.r1] + " and&hellip;" : "Your cards?"}</span></div>
-        <div class="why">${parts.length ? "Here: " + esc(parts.join(", ")) + "." : "Every hand folds here."} Tap two ranks.${against(st)}</div></div>`;
+        <div class="why">${parts.length ? "Here: " + esc(parts.join(", ")) + "." : "Every hand folds here."} Tap two ranks.${against(st)}${changed}</div></div>`;
     }
     const code = out.code[h], f = ask.facts(h), calls = planCalls();
     const cls = ATTACK.includes(code) ? "attack" : code === "FOLD" ? "fold" : "passive";
@@ -359,7 +389,7 @@
     if (out.close[h]) tags.push("close");
     return `<div class="slab ${cls}"><div class="spot"><span><b>${esc(handName(h))}</b> &middot; ${esc(spotTitle(st))}</span><span>${where}</span></div>
       <div class="row"><span class="verb">${VERB[code]}</span>${size ? `<span class="size">${size}</span>` : ""}${tags.map((t) => `<span class="tag">${t}</span>`).join("")}</div>
-      <div class="why">${reason(st, out, h, f)}${against(st)}</div>${factsHtml(st, out, h, f)}</div>`;
+      <div class="why">${reason(st, out, h, f)}${against(st)}${versus(out, h)}</div>${factsHtml(st, out, h, f)}</div>`;
   }
   /* The answer in one line, for the bar at the top while the answer itself is out of sight. */
   function miniHtml(st) {
@@ -380,20 +410,22 @@
 
   function chartHtml(st) {
     if (!ask || !ask.ready || ask.answer().none) return "";
-    const out = ask.answer(), me = handIndex(st), calls = planCalls(), sh = shares(out, calls);
-    let cells = "";
+    const out = ask.answer(), me = handIndex(st), calls = planCalls(), sh = shares(out, calls), base = standard();
+    let cells = "", moved = 0;
     for (let h = 0; h < 169; h++) {
-      const code = shown(out, h, calls);
+      const code = shown(out, h, calls), other = base && VERB[base.code[h]] !== VERB[out.code[h]] ? VERB[base.code[h]].toLowerCase() : "";
       const band = me == null && st.r1 != null && (Math.floor(h / 13) === st.r1 || h % 13 === st.r1);
-      cells += `<button class="cell ${KIND[code]}${out.close[h] ? " close" : ""}${h === me ? " me" : ""}${band ? " band" : ""}" data-hand="${h}" aria-label="${handName(h)}: ${LEGEND[code]}${out.close[h] ? ", close" : ""}">${handName(h).slice(0, 2)}</button>`;
+      if (other) moved += weight(h);
+      cells += `<button class="cell ${KIND[code]}${out.close[h] ? " close" : ""}${other ? " moved" : ""}${h === me ? " me" : ""}${band ? " band" : ""}" data-hand="${h}" aria-label="${handName(h)}: ${LEGEND[code]}${out.close[h] ? ", close" : ""}${other ? ", against solid players " + other : ""}">${handName(h).slice(0, 2)}</button>`;
     }
+    const dots = moved ? ` A dot marks a hand that is played another way against solid players (${pct(moved / 1326)} of hands).` : "";
     const order = ["Raise", "Raise, call an all-in", "All-in", "Call", "Check", "Fold"], kinds = {"Raise": "r", "Raise, call an all-in": "rc", "All-in": "j", "Call": "c", "Check": "k", "Fold": "f"};
     const legend = order.filter((k) => sh[k]).map((k) => `<span><i class="${kinds[k]}"></i>${k}${k === "Raise" && out.size ? " to " + out.size + "bb" : ""} ${pct(sh[k])}</span>`).join("");
     return `<div class="card chart">
       <div class="head"><span class="title">${esc(spotTitle(st))} &middot; ${bbText(out.eff)} in play</span></div>
       <div class="legend">${legend}</div>
       <div class="grid" role="group" aria-label="All 169 hands">${cells}</div>
-      <div class="foot"><p class="hint">Suited hands above the diagonal, offsuit below. A cut corner marks a close one. Worked out for this table: these stacks, these prizes, these players.</p></div>
+      <div class="foot"><p class="hint">Suited hands above the diagonal, offsuit below. A cut corner marks a close one.${dots} Worked out for this table: these stacks, these prizes, these players.</p></div>
     </div>`;
   }
 
@@ -425,13 +457,13 @@
     return `<details class="card notes" id="notes-box"${notesOpen ? " open" : ""}><summary><span class="title">How to read it</span><span class="hint">and what it is made of</span></summary>
       <div class="body">
         <p><b>The game</b> is GGPoker's Spin &amp; Gold with six players. Unlike the three-player game, it pays second place in almost every game: x4 pays 2.5 and 1.5 buy-ins, x6 pays 4 and 2, x8 pays 5 and 3; x10 and x20 pay three places. So chips are not money: going out costs more than doubling up wins, and every answer here counts the prizes (the ICM model, with GGPoker's rule that of two players out in the same hand the one who had more chips finishes higher).</p>
-        <p><b>What that does to the play</b>: calls of an all-in get much tighter as the money gets near, most of all with three players left; the player who moves in first gets through more often, so the small blind against one big blind moves in with most hands. With six players and 15 big blinds it is close to ordinary short-stack play.</p>
+        <p><b>What that does to the play</b>: among players who all count the prizes, calls of an all-in get much tighter as the money gets near, most of all with three players left, and the player who moves in first gets through: the small blind against one big blind then moves in with most hands. Many players do not fold that way: they call as they would for chips. Against them those all-ins lose, and what is left is tighter than a chart for chips, not wider. With six players and 15 big blinds it is close to ordinary short-stack play.</p>
         <p><b>Stacks</b>: every player's, in big blinds, as the table shows them. Tap a seat's name and the number buttons set that seat. Next hand moves the button on, and every stack and kind of player with its player. When a player is out, tap the &times; on his row.</p>
         <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds, for these stacks and prizes, ranges for every player that are best replies to one another (every player moving all-in or folding), and reads your hand off them. It takes a moment with six players. The numbers are in big blinds' worth of prize money: what the play adds to your share of the prizes, counted as chips. Heads-up they are small: most of the prize money is already won.</p>
-        <p><b>The kind of player</b> (the word beside each stack) makes that player's ranges wider or narrower than the solved ones, and the answer is then the best play against him. Calls wide: calls an all-in with 1.6 times the hands. Tight: moves in and calls with 0.7 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Against players who call too much the weak all-ins go and the strong hands stay.</p>
-        <p><b>Which kind a player is</b>, once you have seen it twice. Calls wide: showed a weak hand after calling an all-in. Tight: folds round after round and shows only strong hands. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Standard.</p>
+        <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as: one time in two he is taken to play the solved ranges, the other to play for chips; the answer against him gives up little whichever he turns out to be. Solid: plays the solved ranges, so he folds for the prizes. For chips: takes no account of the prizes; his ranges are those of this table solved for chips alone, about the solved ones at the start of a game and two to five times the calls with three or four players left. Tight: moves in and calls with 0.7 times the solved hands. Calls wide: calls an all-in with 1.6 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Where the kinds change a play, the answer says what it would be against solid players, and the chart marks those hands with a dot.</p>
+        <p><b>Which kind a player is</b>, once you have seen it twice. For chips: near the money, called an all-in with a hand that is a call for the chips in the pot and not for the prizes (under a call the page gives both: what it needs, and what it would need by chips alone). Solid: near the money, folded hands like that, round after round. Tight: folds round after round from the first hand and shows only strong hands. Calls wide: showed a weak hand after calling an all-in early in the game too. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Unknown.</p>
         <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand for a game without an ante; they are not solved. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
-        <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score.</p>
+        <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score. Against: the players of its spots are unknown (as at a table you sit down at), solid, play for chips, or are each one of the two (the question says who); each choice keeps its own score.</p>
         <p><b>Checked</b> against an exact solver that deals real cards: on tables of three to six players with these prizes the answers differ by less than a thousandth of a big blind a decision on average. What it does not know: play after the flop, and that the blinds go up (the blinds clock shows what waiting costs).</p>
         <p>A study aid. GGPoker and most other sites do not allow charts or outside help while you play for real money.</p>
       </div></details>`;
@@ -454,7 +486,10 @@
 
   const rnd = (n) => Math.floor(Math.random() * n);
   const pick = (weights) => { let t = 0; for (const w of weights) t += w[1]; let x = Math.random() * t; for (const w of weights) { x -= w[1]; if (x <= 0) return w[0]; } return weights[0][0]; };
-  function dealSpot() {
+  /* whom the drill's spots are dealt against: players of whom nothing is known (as at a table you sit down
+     at), solid players, players who play for chips, or each of them one of the two */
+  const DRILL_TABLES = [[NOBODY, "Unknown"], ["std", "Solid"], ["chips", "For chips"], ["mixed", "Mixed"]];
+  function dealSpot(table) {
     const n = pick([[6, 3], [5, 2], [4, 2], [3, 3], [2, 1]]), game = pick([["x4", 5], ["x6", 4], ["x10", 1]]);
     /* all the chips of the game among the players left, at a blind level that fits how many are left */
     const lo = {6: 0, 5: 1, 4: 2, 3: 3, 2: 4}[n], bb = G.BLINDS[lo + rnd(4)], chips = 6 * GAMES[game].chips;
@@ -464,46 +499,67 @@
     const seat = rnd(n);
     const line = seat === n - 1 ? "allin" : seat === 0 ? "open" : pick([["open", 6], ["allin", 4]]);
     const who = line === "allin" ? [pick(seatsFor("allin", {seat, n}).map((k) => [k, 1 + k]))] : [];
-    return {game, n, seat, stacks, prof: stacks.map(() => "std"), line, who, size: 2};
+    const prof = stacks.map(() => (table === "mixed" ? (Math.random() < 0.5 ? "chips" : "std") : table));
+    return {game, n, seat, stacks, prof, line, who, size: 2};
   }
-  function drillDeal() {
-    const spot = dealSpot(), score = state.drill && state.drill.score ? state.drill.score : {n: 0, right: 0, lost: 0};
-    Object.assign(state, spot, {r1: null, r2: null, suited: false, edit: null, drill: {score, hand: null, said: null}});
+  function drillDeal(table) {
+    const was = state.drill || {}, isTable = (t) => DRILL_TABLES.some((x) => x[0] === t), last = isTable(was.table) ? was.table : NOBODY;
+    if (!isTable(table)) table = last;
+    /* a score for each choice of players: the one that was being played is put away, the chosen one taken up */
+    const scores = Object.assign({}, was.scores);
+    if (was.score) scores[last] = was.score;
+    const score = scores[table] || {n: 0, right: 0, lost: 0};
+    scores[table] = score;
+    Object.assign(state, dealSpot(table), {r1: null, r2: null, suited: false, edit: null, drill: {score, scores, hand: null, said: null, table}});
     normalize(state);
   }
-  /* once the spot is solved: a hand worth asking about (not a coin flip, not always an easy one) */
-  function drillHand(out) {
+  /* what is known of the spot's players, for the question: " Every other player plays for chips.", or by kind:
+     " Solid: HJ, BB. For chips: CO, SB." */
+  function kindsLine(st) {
+    const text = known(st);
+    if (!text) return "";
+    if (/^every other player /.test(text) || st.n === 2) return ` ${text[0].toUpperCase()}${text.slice(1)}.`;
+    const nm = names(st), by = {};
+    for (let k = 0; k < st.n; k++) if (k !== st.seat && st.prof[k] !== NOBODY) (by[st.prof[k]] = by[st.prof[k]] || []).push(nm[k]);
+    return PROFILE_ORDER.filter((p) => by[p]).map((p) => ` ${PROFILES[p].label}: ${by[p].join(", ")}.`).join("");
+  }
+  /* once the spot is solved: a hand worth asking about (not a coin flip, not always an easy one; and twice as
+     often one that is played another way against these players than against solid ones) */
+  function drillHand(out, base) {
     const band = out.band, unit = out.worth, pool = [];
     for (let h = 0; h < 169; h++) {
       const d = Math.abs(out.delta[h]);
       if (out.close[h] || d < band) continue;
-      pool.push([h, weight(h) * (d < 0.6 * unit ? 4 : d < 1.5 * unit ? 1.5 : 0.4)]);
+      const moved = base && VERB[base.code[h]] !== VERB[out.code[h]];
+      pool.push([h, weight(h) * (d < 0.6 * unit ? 4 : d < 1.5 * unit ? 1.5 : 0.4) * (moved ? 2 : 1)]);
     }
     return pool.length ? pick(pool) : rnd(169);
   }
   function drillHtml(st) {
-    const d = st.drill, nm = names(st), ready = ask && ask.ready;
+    const d = st.drill, nm = names(st), ready = ask && ask.ready && (!plain || plain.ready);
     const score = d.score.n ? `${d.score.right} of ${d.score.n} right &middot; ${d.score.lost.toFixed(2)}bb given up` : "no hands yet";
     let body;
     if (!ready) body = `<p class="rule">Dealing a spot&hellip;</p><div class="bar"><span id="progress" style="width:${Math.round(100 * (ask ? ask.progress() : 0))}%"></span></div>`;
     else {
       const out = ask.answer();
       if (out.none) { drillDeal(); think(); return drillHtml(state); }
-      if (d.hand == null) { d.hand = drillHand(out); const row = Math.floor(d.hand / 13), col = d.hand % 13; st.r1 = Math.min(row, col); st.r2 = Math.max(row, col); st.suited = row < col; save(); }
+      if (d.hand == null) { d.hand = drillHand(out, standard()); const row = Math.floor(d.hand / 13), col = d.hand % 13; st.r1 = Math.min(row, col); st.r2 = Math.max(row, col); st.suited = row < col; save(); }
       const options = st.line === "open" ? (out.raises ? ["ALLIN", "RAISE", "FOLD"] : ["ALLIN", "FOLD"]) : ["CALL", "FOLD"];
       const label = {ALLIN: "All-in", RAISE: "Raise", RAISE_CALL: "Raise", FOLD: "Fold", CALL: out.over ? "All-in" : "Call"};
-      if (d.said == null) body = `<p class="ask">You hold <b>${esc(handName(d.hand))}</b></p><p class="rule">${esc(spotTitle(st))}. Your play?</p>
+      if (d.said == null) body = `<p class="ask">You hold <b>${esc(handName(d.hand))}</b></p><p class="rule">${esc(spotTitle(st))}.${esc(kindsLine(st))} Your play?</p>
         <div class="choices">${options.map((o) => `<button class="choice ${o === "FOLD" ? "fold" : "go"}" data-say="${o}">${label[o]}</button>`).join("")}</div>`;
       else {
         const code = out.code[d.hand], play = label[code].toLowerCase();
         const verdict = d.right ? (d.same ? `Right: ${play}.` : `Good enough: the page has ${play}, and your play is nearly as good.`)
           : `The play is ${play}: you said ${label[d.said].toLowerCase()}.${d.cost ? ` That gives up ${d.cost.toFixed(2)}bb.` : ""}`;
         body = `<p class="ask ${d.right ? "good" : "bad"}"><b>${esc(handName(d.hand))}</b> ${verdict}</p>
-          <p class="rule">${reason(st, out, d.hand, ask.facts(d.hand))}</p>
+          <p class="rule">${reason(st, out, d.hand, ask.facts(d.hand))}${versus(out, d.hand)}</p>
           <button class="choice go wide" data-act="deal">Next spot</button>`;
       }
     }
+    const tables = DRILL_TABLES.map(([id, label]) => `<button class="chip small${d.table === id ? " on" : ""}" aria-pressed="${d.table === id}" data-table="${id}">${label}</button>`).join("");
     return `<div class="card drill"><div class="head"><span class="eyebrow">Drill</span><span class="hint">${score}</span></div>
+      <div class="sub against"><span class="eyebrow">Against</span><div class="chips">${tables}</div></div>
       ${mapHtml(st, true)}
       <p class="hint center">${GAMES[st.game].label} pays ${GAMES[st.game].prizes.join(", ").replace(/, ([^,]*)$/, " and $1")} buy-ins &middot; you are ${nm[st.seat]} with ${bbText(st.stacks[st.seat])}</p>
       ${body}</div>`;
@@ -530,7 +586,14 @@
 
   function save() { try { localStorage.setItem("menlo.six.v1", JSON.stringify(state)); } catch (e) { /* a private window: nothing is kept */ } }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem("menlo.six.v1") || "null"); if (s && typeof s === "object") state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s); } catch (e) { /* start afresh */ }
+    try {
+      const s = JSON.parse(localStorage.getItem("menlo.six.v1") || "null");
+      if (s && typeof s === "object") {
+        /* kept by an earlier page, where every player started as what is now Solid: nothing was known of them */
+        if (s.kinds !== 2) { if (Array.isArray(s.prof)) s.prof = s.prof.map((p) => (p === "std" ? NOBODY : p)); s.drill = null; s.kinds = 2; }
+        state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), s);
+      }
+    } catch (e) { /* start afresh */ }
     if (state.drill && !(state.drill.score && state.drill.hand != null)) state.drill = null;
     normalize(state);
   }
@@ -587,7 +650,7 @@
     state.n--; state.who = []; state.edit = null;
   }
   function onClick(event) {
-    const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say]");
+    const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say],[data-table]");
     if (!el || el.disabled) return;
     const d = el.dataset;
     if (d.set) return apply(JSON.parse(d.set));
@@ -614,13 +677,14 @@
     else if (d.out != null) removePlayer(+d.out);
     else if (d.preset != null) state.stacks[state.edit != null ? state.edit : state.seat] = +d.preset;
     else if (d.say != null) drillSay(d.say);
+    else if (d.table != null) drillDeal(d.table);
     else if (d.act) {
       if (d.act === "clear") Object.assign(state, {r1: null, r2: null, suited: false});
       else if (d.act === "next") { if (state.drill) drillDeal(); else nextHand(); }
       else if (d.act === "deal") drillDeal();
       else if (d.act === "drill") { if (state.drill) { state.drill = null; Object.assign(state, {r1: null, r2: null, suited: false}); } else drillDeal(); }
       else if (d.act === "fewer") { let k = -1; for (let j = 0; j < state.n; j++) if (j !== state.seat && (k < 0 || state.stacks[j] < state.stacks[k])) k = j; removePlayer(k); }
-      else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift("std"); state.seat++; state.n++; state.who = []; state.edit = null; }
+      else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift(NOBODY); state.seat++; state.n++; state.who = []; state.edit = null; }
       else if (d.act === "reset") { undo = JSON.stringify(state); state = JSON.parse(JSON.stringify(DEFAULTS)); undoTimer = setTimeout(() => { undo = null; render(); }, 8000); }
       else if (d.act === "undo" && undo) { state = JSON.parse(undo); undo = null; clearTimeout(undoTimer); }
     }

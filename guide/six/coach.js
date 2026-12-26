@@ -13,7 +13,10 @@
    - you raised and a player moved all-in: a game in which you have your raise in the pot and are asked last.
 
    A player's profile {bet, call} makes his ranges wider or narrower than solved (1: as solved), and the
-   answer is then the best reply to him, not to a perfect player.
+   answer is then the best reply to him, not to a perfect player.  A profile with chips set is a player who
+   takes no account of the prizes: every game is then solved a second time for chips alone, and he holds the
+   ranges of that game (chips: 1), or holds them that share of the time (chips: 0.5, a player of whom it is
+   not known whether he does).
 
    Players are numbered in the order they act before the flop, as in engine.js. */
 (function (root, factory) {
@@ -38,13 +41,19 @@
   const BLINDS = [20, 30, 40, 60, 80, 100, 120, 150, 180, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 1000, 1200, 1500, 1800, 2000, 2500, 3000];
   const FEE = 0.07;
 
-  /* What kind of player: the width of his all-ins and raises, and of his calls, against the solved ones. */
+  /* What kind of player: the width of his all-ins and raises, and of his calls, against the solved ones.
+     chips: the share of the time he takes no account of the prizes.  His ranges are then those of the same
+     table solved for chips alone: about the solved ones early in a game, two to five times the calls near
+     the money.  Unknown, the kind every player starts as, is one or the other, evenly: the answer against
+     him gives up little whichever he is (tools/spin6_sim.js, and the playbook, have the numbers). */
   const PROFILES = {
-    std: {label: "Standard", bet: 1, call: 1, say: "plays the solved ranges"},
-    tight: {label: "Tight", bet: 0.7, call: 0.7, say: "moves in and calls with fewer hands"},
-    station: {label: "Calls wide", bet: 1, call: 1.6, say: "calls an all-in with far too many hands"},
-    wild: {label: "Wild", bet: 1.6, call: 1.5, say: "moves in and calls with far too many hands"},
-    passive: {label: "Passive", bet: 0.6, call: 1.3, say: "rarely moves in first, calls too much"},
+    unknown: {label: "Unknown", bet: 1, call: 1, chips: 0.5, does: "is unknown", say: "nothing is known of him: he may fold for the prizes, or call as if chips were money"},
+    std: {label: "Solid", bet: 1, call: 1, does: "is solid", say: "plays the solved ranges: folds for the prizes"},
+    tight: {label: "Tight", bet: 0.7, call: 0.7, does: "is tight", say: "moves in and calls with fewer hands"},
+    station: {label: "Calls wide", bet: 1, call: 1.6, does: "calls wide", say: "calls an all-in with far too many hands"},
+    wild: {label: "Wild", bet: 1.6, call: 1.5, does: "is wild", say: "moves in and calls with far too many hands"},
+    passive: {label: "Passive", bet: 0.6, call: 1.3, does: "is passive", say: "rarely moves in first, calls too much"},
+    chips: {label: "For chips", bet: 1, call: 1, chips: 1, does: "plays for chips", say: "plays as if chips were money: does not fold for the prizes"},
   };
 
   /* Opening rows by players behind, deep and with 25bb or less.  They are the quick guide's "Play to win" rows
@@ -145,12 +154,13 @@
       for (const h of E.BY_STRENGTH) { const at = acc / 1326; if (at >= 0.06 && at < Math.min(1, 0.6 * factor)) out[h] = 1; acc += COMBOS[h]; }
       return out;
     }
-    const std = (p) => !p || (Math.abs((p.bet == null ? 1 : p.bet) - 1) < 1e-9 && Math.abs((p.call == null ? 1 : p.call) - 1) < 1e-9);
+    const std = (p) => !p || (!p.chips && Math.abs((p.bet == null ? 1 : p.bet) - 1) < 1e-9 && Math.abs((p.call == null ? 1 : p.call) - 1) < 1e-9);
     const closeBand = (eff) => Math.max(0.05, 0.008 * eff);
+    const TWIN_PASSES = 30;
 
     /* ---------- one table, solved once for every question about it ---------- */
 
-    /* input: {stacks: big blinds in the order of play, prizes, profiles: [{bet, call} or null]}.
+    /* input: {stacks: big blinds in the order of play, prizes, profiles: [{bet, call, chips} or null]}.
        Solved games are kept by what they are asked for; step(ms) works on the ones a question waits for. */
     function Table(input) {
       this.stacks = Array.from(input.stacks, Number);
@@ -160,30 +170,46 @@
       this.runs = new Map();
       this.names = seatNames(this.n);
       this.squeeze = this.n > 2 && this.n - this.prizes.length <= 1;
+      /* a player who plays for chips: every game is solved a second time for chips alone, and he holds its
+         ranges.  Heads-up the two games are one (both players have the second prize). */
+      this.chips = this.n > 2 && this.profiles.some((p) => p && p.chips);
       this.kept = new Map();
     }
     Table.prototype.row = function (i, eff) { return openRow(this.n, i, eff, this.squeeze); };
     Table.prototype.run = function (key, make) {
       let run = this.runs.get(key);
-      if (!run) { run = E.begin(make(), {}); run.want = this.n >= 5 ? 70 : 90; run.key = key; this.runs.set(key, run); }
+      if (!run) { const spec = make(); run = E.begin(spec, {}); run.want = this.n >= 5 ? 70 : 90; run.key = key; run.spec = spec; this.runs.set(key, run); }
       return run;
     };
-    /* work on a run for about ms milliseconds; true when it is finished */
+    /* the same game solved for chips alone (kept with the game: tables that share one share this too).  Its
+       ranges are only what some of the others may hold.  With five or six players, where a game takes long, it
+       gets 30 passes: against 150, the answers made with it differ on two hands in a thousand, worth less
+       than a hundred-thousandth of a big blind a decision.  With three or four, where the calls settle
+       slowly, as many as the game itself. */
+    Table.prototype.twin = function (run) {
+      if (!run.twin) { run.twin = E.begin(Object.assign({}, run.spec, {prizes: [1]}), {}); run.twin.want = this.n >= 5 ? TWIN_PASSES : run.want; }
+      return run.twin;
+    };
+    /* work on a run for about ms milliseconds; true when it is finished (with its twin, where one is wanted) */
     Table.prototype.advance = function (run, ms) {
-      if (run.done) return true;
       const t0 = Date.now();
-      while (run.passes < run.want) {
-        run.step(1);
-        if (run.passes > 25 && run.moved < 4e-4) break;
-        if (Date.now() - t0 >= ms) return false;
+      for (const r of this.chips ? [run, this.twin(run)] : [run]) {
+        if (r.done) continue;
+        while (r.passes < r.want) {
+          r.step(1);
+          if (r.passes > 25 && r.moved < 4e-4) break;
+          if (Date.now() - t0 >= ms) return false;
+        }
+        r.finish();
       }
-      run.finish();
       return true;
     };
+    Table.prototype.finished = function (run) { return !!run.done && (!this.chips || (!!run.twin && !!run.twin.done)); };
     Table.prototype.main = function () { return this.run("main", () => ({stacks: this.stacks, prizes: this.prizes})); };
     /* the solved ranges, with the profiles of everybody but hero worked in */
     Table.prototype.shaped = function (run, hero) {
-      const profiles = this.profiles.map((p, k) => (k === hero || std(p) ? null : p));
+      const twin = this.chips && run.twin && run.twin.done ? run.twin.sol : null;
+      const profiles = this.profiles.map((p, k) => (k === hero || std(p) ? null : !p.chips ? p : twin ? {bet: p.bet, call: p.call, from: twin, share: p.chips === true ? 1 : +p.chips} : null));
       if (!profiles.some(Boolean)) return run.sol;
       /* kept by the table, not by the run: tables with other kinds of player may share a solved game */
       const key = "shape:" + run.key + ":" + hero;
@@ -285,7 +311,9 @@
     /* how far the solving is, 0 to 1 */
     Ask.prototype.progress = function () {
       if (this.ready) return 1;
-      const part = (run) => Math.min(0.99, run.passes / run.want);
+      const two = this.t.chips;
+      const more = this.t.n >= 5 ? TWIN_PASSES : 0;          // the twin's passes, where they are not the game's own
+      const part = (run) => Math.min(0.99, two ? ((run.done ? run.want : run.passes) + (run.twin ? (run.twin.done ? run.twin.want : run.twin.passes) : 0)) / (run.want + (more || run.want)) : run.passes / run.want);
       if (this.pre) return 0.5 * part(this.pre);
       return this.make ? 0.5 + 0.5 * part(this.run) : part(this.run);
     };
@@ -463,7 +491,7 @@
       const run = this.raised(hero, size), t = this;
       let rows = null;
       const solved = () => {
-        if (!run.done) return null;
+        if (!t.finished(run)) return null;
         if (rows) return rows;
         const T = run.T, sol = t.shaped(run, hero);
         rows = [];
@@ -477,7 +505,7 @@
         }
         return rows;
       };
-      return {run,
+      return {run, done: () => t.finished(run),
         read(h) { const r = solved(); return r && r.map((x) => ({player: x.player, name: x.name, code: x.D[h] > 0 ? "CALL" : "FOLD", gain: Math.abs(x.D[h])})); },
         /* for every hand: 2 it calls every player's all-in, 1 some, 0 none */
         calls() {

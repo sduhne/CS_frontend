@@ -633,6 +633,11 @@
 
     /* The same table with some players' ranges resized: profiles[j] = {bet, call}, the width of player j's
        all-ins when nobody is in before him and of his calls, as a multiple of the solved ones (1: as solved).
+       With from, another solution of the same table (the same stacks, blinds and players to act: one solved
+       for other prizes), player j holds that solution's ranges instead, resized in the same way: a player who
+       plays for chips holds the ranges of the game solved for chips.  With share as well (0 to 1), he holds
+       that solution's ranges that share of the time and this one's the rest: a player of whom it is not
+       known which he is.  (One decision a player a hand, so the mix of the two ranges is the whole of it.)
        The other ranges are shared with this solution, not copied.  Use delta() on the result for the best
        reply of a player whose own profile is left out. */
     Solution.prototype.against = function (profiles) {
@@ -644,9 +649,16 @@
       for (const id of T.nodes) {
         const j = (id / full) | 0, A = id % full, p = profiles && profiles[j];
         if (!p) continue;
-        const factor = A === T.start ? p.bet : p.call;
-        if (factor == null || Math.abs(factor - 1) < 1e-9) continue;
-        copy.R[id] = resize(this.R[id], this.D[id], factor, new Float64Array(NH), T.hold[j].w);
+        const other = p.from && p.from.R[id] ? p.from : null, share = !other ? 0 : p.share == null ? 1 : Math.min(1, Math.max(0, p.share));
+        const factor = A === T.start ? p.bet : p.call, asIs = factor == null || Math.abs(factor - 1) < 1e-9;
+        if (asIs && share === 0) continue;
+        let R = this.R[id], D = this.D[id];
+        if (share > 0) {
+          const R2 = other.R[id], D2 = other.D[id], mixR = new Float64Array(NH), mixD = new Float64Array(NH);
+          for (let h = 0; h < NH; h++) { mixR[h] = (1 - share) * R[h] + share * R2[h]; mixD[h] = (1 - share) * D[h] + share * D2[h]; }
+          R = mixR; D = mixD;
+        }
+        copy.R[id] = asIs ? R : resize(R, D, factor, new Float64Array(NH), T.hold[j].w);
         copy.cp[id] = new Float64Array(NH); copy.eqv[id] = new Float64Array(NH); copy.hist[id] = new Float64Array(NH * K);
         copy.PW[id] = new Float64Array(NH);
         copy.touch(id);
