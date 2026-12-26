@@ -543,16 +543,17 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 8 (commit
-  0b21d89) is live there since 26 December 2026, 18:51 UTC, on the owner's word in the Menlo Gaming session;
-  the earlier guide is at menlo.bet/poker/classic.html. Page 9, the page in this repository (the kinds
-  Unknown, Solid and For chips, the drill's "Against"; the foot of the page gives the number), goes up the
-  same way: through that session, which asks the owner. Until that session reports page 9 live, the site
-  has page 8, where every player starts as Standard (page 9's Solid): say so if the user's page shows no
-  Unknown. Since 26 December the only login is the owner's own: from outside only the redirect and the
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 9, this
+  page (commit fc691e3: the kinds Unknown, Solid and For chips, the drill's "Against"), is live there since
+  26 December 2026, 22:25 UTC, on the owner's word in the Menlo Gaming session; page 8 (commit 0b21d89)
+  went up that day at 18:51 UTC and is kept on the server for a swap back. The foot of the page gives its
+  number: if the user's page shows no Unknown it is page 8, from a swap back or a copy the browser kept.
+  The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session, which asks
+  the owner. Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 8: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
-  phone: say so, and treat what they report from the phone as the evidence.
+  server (page 9: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
+  phone: say so, and treat what they report from the phone as the evidence. What the browser kept from
+  page 8 is taken over once, its Standard players as Unknown.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

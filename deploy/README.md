@@ -95,12 +95,15 @@ choices in their own browser. Nothing is stored on the server.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-0b21d89 (page 8: the page for Spin & Gold with six players as `index.html`,
-the earlier guide as `classic.html`; since 26 December 2026, 18:51 UTC);
-the one before it (page 7, commit f1500e3: the Spin & Go game beside the
-tournament, tables v3 and spin tables v1; live from 25 November 2026) is
-kept beside it as `/opt/menlo-guide.old_20261226_185104` for a swap back.
-Earlier copies were kept the same way: page 6 (commit 6676241) as
+fc691e3 (page 9: the six-player page with the kinds of player Unknown,
+Solid and For chips; since 26 December 2026, 22:25 UTC); the one before it
+(page 8, commit 0b21d89: the page for Spin & Gold with six players as
+`index.html`, the earlier guide as `classic.html`; live from 26 December
+2026, 18:51 UTC) is kept beside it as
+`/opt/menlo-guide.old_20261226_222533` for a swap back. Earlier copies
+were kept the same way: page 7 (commit f1500e3: the Spin & Go game beside
+the tournament, tables v3 and spin tables v1; live from 25 November 2026)
+as `/opt/menlo-guide.old_20261226_185104`, page 6 (commit 6676241) as
 `/opt/menlo-guide.old_20261125_130314`, page 5 (commit 6faa24e) as
 `/opt/menlo-guide.old_20261123_214854` and page 3 (commit 158b83c) as
 `/opt/menlo-guide.old_20261123_161351`. The foot of the page names the
@@ -170,3 +173,16 @@ after the swap: `/poker` redirects, and without a login or with a wrong one
 the page, the six files of `six/`, `classic.html`, `guide.js`, `data.js`
 and `spin.js` all answer 401. Not checked by anybody but the owner: the
 page signed in on the live address, and on a phone.
+
+Page 9 went up the same way (five files changed: `index.html`,
+`six/six.js`, `six/six.css`, `six/engine.js`, `six/coach.js`): 22 of 22
+files by sha256 on the staged folder and on the live one, and in the local
+preview at phone width no error in the console, the foot "page 9", page
+8's saved choices taken over once (its Standard players as Unknown, page
+8's own entry left as it was), a tap on a kind counted by the answer, the
+line "Against solid players" under the answer, the drill's "Against" and
+`classic.html`. From outside, after the swap: `/poker` redirects and the
+page and its files answer 401 without a login. Page 9 keeps its choices in
+the browser under a name of its own (`menlo.six.v2`), so a swap back to
+page 8 and forward again does not disturb them. Not checked by anybody but
+the owner: the page signed in on the live address, and on a phone.
