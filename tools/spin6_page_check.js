@@ -6,7 +6,7 @@
 // read here by the record's own reader (tools/spin6_games.js): every answer in it is asked again in Node.
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium, devices } = require("playwright");
 const Spin6 = require(path.join(__dirname, "..", "guide", "six", "engine.js")), Coach = require(path.join(__dirname, "..", "guide", "six", "coach.js"));
 const E = Spin6.create(require(path.join(__dirname, "..", "guide", "six", "eq.js")), require(path.join(__dirname, "..", "guide", "six", "three.js")));
 const C = Coach.create(E), H = E.HAND_INDEX;
@@ -997,6 +997,69 @@ function direct(st) {
     await desk.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["std", "tight", "station", "std", "wild", "passive"], seat: 3, line: "open", who: [], r1: 1, r2: 5, suited: false, game: "x4"}));
     await desk.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
     await desk.screenshot({path: path.join(shots, "six-desktop.png"), fullPage: true});
+  }
+  /* With a finger: a phone's screen as the browser emulates it (touch events, no mouse), and a store of its
+     own.  A game is recorded by taps, and the double tap is two taps of the finger in the same place. */
+  {
+    const ctx = await browser.newContext(Object.assign({}, devices["Pixel 7"]));
+    const phone = await ctx.newPage();
+    phone.on("pageerror", (e) => errors.push(e.message));
+    await phone.goto(page0);
+    const calm = () => phone.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+    const held = () => phone.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.record())));
+    const pause = () => phone.waitForTimeout(400);
+    const finger = async (sel) => { const el = phone.locator(sel).first(); await el.scrollIntoViewIfNeeded(); await el.tap(); };
+    const twice = async (sel) => {
+      const el = phone.locator(sel).first();
+      await el.scrollIntoViewIfNeeded();
+      const b = await el.boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      await phone.touchscreen.tap(x, y); await phone.touchscreen.tap(x, y);
+    };
+    await calm();
+    await phone.evaluate(() => { window.__taps = []; document.addEventListener("click", (e) => window.__taps.push([e.isTrusted, e.detail, e.pointerType || ""]), true); });
+    await finger(".recstart");
+    const how = (await phone.evaluate(() => window.__taps)).pop();
+    let g = await held();
+    ok(!!g.cur && how[0] === true && how[1] > 0, "with a finger: a tap starts a game, and reaches the page as a tap with a place: " + JSON.stringify(how));
+    for (const [a, b] of [[0, 1], [7, 12], [2, 3]]) {
+      await pause();
+      await finger(`button.key[data-rank="${a}"]`); await finger(`button.key[data-rank="${b}"]`);
+      await calm();
+      await finger(".played .chip");
+      await pause();
+      await finger("#btn-next");
+    }
+    g = await held();
+    ok(g.cur.hands.length === 3 && g.cur.hands.every((h) => h.hand && h.page && h.did === "FOLD"), "... three hands are put away, each with its answer and the play that was said: " + JSON.stringify(g.cur.hands.map((h) => [h.hand, h.page && h.page.play, h.did])));
+    await pause();
+    await twice("#btn-next");
+    ok((await held()).cur.hands.length === 5, "... Next hand tapped twice at once is two hands");
+    await pause();
+    await twice('#rec [data-rec="back"]');
+    ok((await held()).cur.hands.length === 4, "... Take back tapped twice at once takes one hand back");
+    await pause();
+    await finger("#btn-drill");
+    await pause();
+    await twice('#rec [data-rec="place:2"]');
+    await phone.waitForTimeout(100);
+    g = await held();
+    ok(!g.cur && g.games.length === 1 && g.games[0].place === 2 && g.games[0].prize === Coach.GAMES[g.games[0].game].prizes[1], "... a double tap on a place keeps the game with that place: " + JSON.stringify(g.games.map((x) => [x.place, x.prize, x.hands.length])));
+    await phone.waitForTimeout(500);
+    await finger('#rec [data-rec^="fix:"][data-rec$=":1"]');
+    g = await held();
+    ok(g.games[0].place === 1 && g.games[0].edited >= g.games[0].ended, "... and a tap on another place later puts it right");
+    await phone.waitForTimeout(500);
+    await finger("#games .ghead");
+    await phone.waitForTimeout(500);
+    await twice('#games [data-rec^="del:"]');
+    await phone.waitForTimeout(100);
+    ok((await held()).games.length === 1, "... a double tap on Delete this game asks, and deletes nothing");
+    await phone.waitForTimeout(500);
+    await finger('#games [data-rec^="del:"]');
+    ok((await held()).games.length === 0, "... and a second tap later deletes it");
+    const sideways = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    ok(sideways <= 0 && !/undefined|NaN|\[object|null/.test(await phone.evaluate(() => document.querySelector("#guide").innerText)), `... nothing sticks out of the phone's screen (${sideways}px) and nothing odd is on the page`);
+    await ctx.close();
   }
   ok(errors.length === 0, "the page raised no errors: " + errors.join("; "));
   await browser.close();
