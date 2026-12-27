@@ -23,7 +23,9 @@ It has three parts:
 tap your cards, your seat, every player's stack and what happened in front of you, and it gives the play,
 one sentence of why, the numbers behind it and the whole chart. Each player can be given a kind (tight, calls
 wide, wild, passive) and the answer is then the best play against him. The Drill button deals random spots
-and scores your answers.
+and scores your answers. "Record a game" keeps a game as you enter it (every hand with the answer it got, what
+you played, and the place it ended in) in your browser; the file it hands out is read by
+`tools/spin6_games.js`.
 
 The six-player game pays second place in almost every game (x4: 2.5 and 1.5 buy-ins), so a chip lost costs
 more than a chip won is worth, and no table made for one prize fits it. The page therefore works every answer
