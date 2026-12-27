@@ -556,20 +556,19 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 9 (commit
-  fc691e3: the kinds Unknown, Solid and For chips, the drill's "Against"; its Unknown is one in two) is
-  live there since 26 December 2026, 22:25 UTC, on the owner's word in the Menlo Gaming session; page 8
-  (commit 0b21d89) went up that day at 18:51 UTC and is kept on the server for a swap back. Page 10, this
-  page (Unknown as three in ten), was asked for there on 27 December 2026 and goes up when the owner says
-  so in that session: until `deploy/README.md` says it is up, the site's answers against unknown players
-  are page 9's, a little tighter near the money. The foot of the page gives its number: if the user's page
-  shows no Unknown it is page 8, from a swap back or a copy the browser kept.
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 10, this
+  page (commit 4233171: Unknown as three in ten), is live there since 27 December 2026, 13:40 UTC, on the
+  owner's word in the Menlo Gaming session; page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
+  the drill's "Against"; its Unknown was one in two) went up on 26 December at 22:25 UTC and is kept on the
+  server for a swap back. The foot of the page gives its number: if the user's page says page 9, its
+  answers against unknown players are a little tighter near the money (a swap back, or a copy the browser
+  kept: a reload brings the new one); if it shows no Unknown it is page 8.
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session, which asks
   the owner. Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 9: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
+  server (page 10: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
   phone: say so, and treat what they report from the phone as the evidence. What the browser kept from
-  page 8 is taken over once, its Standard players as Unknown.
+  page 8 is taken over once, its Standard players as Unknown; what it kept under page 9 stays as it is.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

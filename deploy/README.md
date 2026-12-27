@@ -95,14 +95,17 @@ choices in their own browser. Nothing is stored on the server.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-fc691e3 (page 9: the six-player page with the kinds of player Unknown,
-Solid and For chips; since 26 December 2026, 22:25 UTC); the one before it
-(page 8, commit 0b21d89: the page for Spin & Gold with six players as
-`index.html`, the earlier guide as `classic.html`; live from 26 December
-2026, 18:51 UTC) is kept beside it as
-`/opt/menlo-guide.old_20261226_222533` for a swap back. Earlier copies
-were kept the same way: page 7 (commit f1500e3: the Spin & Go game beside
-the tournament, tables v3 and spin tables v1; live from 25 November 2026)
+4233171 (page 10: a player of whom nothing is known is taken to ignore the
+prizes three times in ten, where page 9 took one in two; since 27 December
+2026, 13:40 UTC); the one before it (page 9, commit fc691e3: the six-player
+page with the kinds of player Unknown, Solid and For chips; live from 26
+December 2026, 22:25 UTC) is kept beside it as
+`/opt/menlo-guide.old_20261227_134042` for a swap back. Earlier copies
+were kept the same way: page 8 (commit 0b21d89: the page for Spin & Gold
+with six players as `index.html`, the earlier guide as `classic.html`; live
+from 26 December 2026, 18:51 UTC) as `/opt/menlo-guide.old_20261226_222533`,
+page 7 (commit f1500e3: the Spin & Go game beside the tournament, tables v3
+and spin tables v1; live from 25 November 2026)
 as `/opt/menlo-guide.old_20261226_185104`, page 6 (commit 6676241) as
 `/opt/menlo-guide.old_20261125_130314`, page 5 (commit 6faa24e) as
 `/opt/menlo-guide.old_20261123_214854` and page 3 (commit 158b83c) as
@@ -186,3 +189,21 @@ page and its files answer 401 without a login. Page 9 keeps its choices in
 the browser under a name of its own (`menlo.six.v2`), so a swap back to
 page 8 and forward again does not disturb them. Not checked by anybody but
 the owner: the page signed in on the live address, and on a phone.
+
+Page 10 went up on 27 December 2026 at 13:40:42 UTC, on the owner's word in
+the Menlo Gaming session, as the live page 9 folder (checked first against
+fc691e3: 22 of 22) with three files replaced from commit 4233171:
+`index.html`, `six/coach.js` and `six/six.js`. That session reports 22 of 22
+files by sha256 on the live folder, and from a local preview at phone width
+before the swap: no error in the console, the page asks only for its own
+files with the `?v=10` marks, the foot "page 10", the choices saved under
+page 9 kept (`menlo.six.v2`, the same name), the help text with "seven
+times in ten", and the sample spot (x4, three players with 10bb each,
+nobody in) at 32% of hands all-in from the small blind and 5% from the
+button, as worked out here; `classic.html` opens with its foot "page 7 ·
+tables v3". From outside, after the swap (from that session and from this
+repository's): `/poker` redirects, and the page, `six/six.js`,
+`six/coach.js`, `six/engine.js` and `classic.html` answer 401 without a
+login. Not checked by anybody but the owner: the page signed in on the live
+address, and on a phone. A swap back to page 9 is the two folders moved, on
+the owner's word.
