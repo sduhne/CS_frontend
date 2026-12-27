@@ -420,7 +420,7 @@ node tools/build_spin6_three.js three.bin        # ... -> guide/six/three.js
 python3 tools/build_six_page.py <folder>         # one HTML file, to publish as an Artifact
 node tools/spin6_sim.js check                    # the simulator of whole games, tested (half a minute; tests/test_six.py runs it)
 node tools/spin6_sim.js bank --wheel x4 --field chips --at 4 --games 400 --out DIR/bank   # games against a table that plays for chips, to four players left; the tables saved (20 minutes on four processors with --shard k/4)
-node tools/spin6_sim.js run --bank DIR/bank --hero icm,unknown,vs:chips --out DIR/from4   # ... played on from there with each answer in each seat
+node tools/spin6_sim.js run --bank DIR/bank --hero icm,unknown,vs:chips --out DIR/from4   # ... played on from there with each answer in each seat (a stopped run carries on with --resume 1)
 node tools/spin6_sim.js sum DIR/from4            # what each answer won, in % of a buy-in a game
 # one answer, as the page works it out (stacks in the order of play: ... BTN, SB, BB; profiles: the other players' kinds, null for solid)
 node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.js'),E=S.create(require('./guide/six/eq.js'),require('./guide/six/three.js')),C=K.create(E),U=K.PROFILES.unknown,a=C.table({stacks:[9,6,5],prizes:[2.5,1.5],profiles:[null,U,U]}).ask({hero:0,line:'open'});while(!a.step(1000));const o=a.answer(),h=E.HAND_INDEX['K7o'];console.log(o.code[h],o.delta[h].toFixed(2))"

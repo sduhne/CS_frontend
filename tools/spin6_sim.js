@@ -6,7 +6,8 @@
 //   node tools/spin6_sim.js bank --wheel x4 --field icm --at 4 --games 800 --out DIR/bank_x4_icm_4
 //   node tools/spin6_sim.js run --bank DIR/bank_x4_icm_4 --hero next:0.4,next:0.8 --reps 4 --out DIR/x4_next
 //   node tools/spin6_sim.js sum DIR/x4_next                         # the table; works while a run is going
-//   (every run and bank takes --shard k/m, to share the games among m processes, and --seed)
+//   (every run and bank takes --shard k/m, to share the games among m processes, and --seed; a run that was
+//   stopped is carried on with --resume 1: the games already in its file are kept and the rest are played)
 //
 // The game is the one the page solves (guide/six/engine.js): every player moves all-in or folds.  A hand is dealt
 // from a deck, the pots and side pots are settled with the cards, the blinds go up by the clock the page uses
@@ -419,7 +420,7 @@ function cmdBank(argv) {
 }
 
 function cmdRun(argv) {
-  const a = parse(argv, {wheel: "x4", field: "icm", hero: "icm", games: 0, seed: 1, shard: null, out: null, bank: null, reps: 1, seats: "all", passes: 0, players: 6});
+  const a = parse(argv, {wheel: "x4", field: "icm", hero: "icm", games: 0, seed: 1, shard: null, out: null, bank: null, reps: 1, seats: "all", passes: 0, players: 6, resume: 0});
   if (!a.bank && !a.games) throw new Error("--games N, or --bank FILE");
   if (!a.out) throw new Error("--out FILE");
   PASSES = a.passes;
@@ -436,15 +437,24 @@ function cmdRun(argv) {
   const heroes = String(a.hero).split(","), seats = a.seats === "all" ? "all" : String(a.seats).split(",").map(Number);
   const tag = [wheel, field.every((f) => f === field[0]) ? field[0] : field.join("+"), "from " + at, a.passes ? a.passes + " passes" : "page"].join(" | ");
   heroes.forEach(policy); field.forEach(policy);
-  fs.writeFileSync(file, "");
+  /* --resume: the games already in the file stay (a line cut short by the stop is dropped) and are not played again */
+  const kept = [], have = new Set();
+  if (a.resume && fs.existsSync(file))
+    for (const line of fs.readFileSync(file, "utf8").split("\n").filter(Boolean)) {
+      let r = null; try { r = JSON.parse(line); } catch (e) { continue; }
+      if (r.tag !== tag || r.heroes.join(",") !== heroes.join(",") || r.reps !== a.reps) throw new Error("--resume: " + file + " holds another run (" + r.tag + " | " + r.heroes.join(",") + ")");
+      kept.push(line); have.add(r.id);
+    }
+  fs.writeFileSync(file, kept.map((l) => l + "\n").join(""));
   let done = 0;
   for (const u of units) {
+    if (have.has(u.id)) continue;
     const res = runUnit(u, {field, heroes, seats, reps: a.reps});
     res.tag = tag; res.heroes = heroes; res.wheel = wheel;
     fs.appendFileSync(file, JSON.stringify(res) + "\n");
     done++;
   }
-  console.log(`${done} units -> ${file} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
+  console.log(`${done} units -> ${file}${kept.length ? ", " + kept.length + " kept" : ""} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
 }
 
 function cmdSum(argv) {
@@ -566,7 +576,23 @@ function cmdCheck() {
       for (let h = 0; h < NH; h++) assert.strictEqual(D[h] > 0 ? "ALLIN" : "FOLD", code[h], `${name}, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
     }
   }
-  console.log(`ok: 15 hands by rule, ${compared} pairs of hands against a slow evaluator, 6 matchups against the equity table, 9 games and a unit, the replies to chips players and to unknown ones against the page`);
+  /* 6. a run that was stopped and is carried on (--resume) leaves the file of a run that was not stopped */
+  {
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "spin6-")), say = console.log;
+    const args = (stem, more) => ["--wheel", "x4", "--field", "chips", "--hero", "icm", "--games", "3", "--players", "3", "--seed", "7", "--out", path.join(dir, stem)].concat(more || []);
+    console.log = () => {};
+    try {
+      cmdRun(args("whole"));
+      const whole = fs.readFileSync(path.join(dir, "whole.0.jsonl"), "utf8"), lines = whole.split("\n").filter(Boolean);
+      assert.strictEqual(lines.length, 3, "three games, three lines");
+      fs.writeFileSync(path.join(dir, "cut.0.jsonl"), lines[0] + "\n" + lines[1].slice(0, 40));           // stopped in the middle of a line
+      cmdRun(args("cut", ["--resume", "1"]));
+      assert.strictEqual(fs.readFileSync(path.join(dir, "cut.0.jsonl"), "utf8"), whole, "a run carried on is the run");
+      assert.throws(() => cmdRun(args("cut", ["--resume", "1", "--hero", "chips"])), /another run/, "another run's file is not carried on");
+      assert.strictEqual(fs.readFileSync(path.join(dir, "cut.0.jsonl"), "utf8"), whole, "and is left as it was");
+    } finally { console.log = say; fs.rmSync(dir, {recursive: true, force: true}); }
+  }
+  console.log(`ok: 15 hands by rule, ${compared} pairs of hands against a slow evaluator, 6 matchups against the equity table, 9 games and a unit, the replies to chips players and to unknown ones against the page, a run carried on`);
 }
 
 if (require.main === module) {
