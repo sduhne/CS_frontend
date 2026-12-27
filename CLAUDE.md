@@ -511,6 +511,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   1.9 ± 0.6 where all five do). Over both wheels three in ten is the better guess unless about seven
   players in ten ignore the prizes, and the most it gives up at any table played is 2.4, against 5.0. If
   the user asks why the page's first answers got a little wider between page 9 and page 10, this is why.
+  Why one in two is not ahead at the mixed table it describes is not known (it was checked that the two
+  kinds last about alike to the bubble): do not offer a reason.
 - **The numbers** are big blinds' worth of prize money. "A call needs 52%, by chips alone 38%" is the cost
   of going out: quote both when the user doubts a fold. Heads-up the numbers are small (in a x4 game a big
   blind of chips is worth a quarter of one: three of the four buy-ins are paid whatever happens), and the

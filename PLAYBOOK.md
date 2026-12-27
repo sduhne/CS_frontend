@@ -1738,6 +1738,11 @@ it at the solid x4 table, one in two gave up 2.7 ± 0.7.
   other two: the better start once about one player in five ignores the prizes (one in two needed one in
   three). The most it gives up at any of these tables to the best answer played there is 2.4, where
   everybody plays for chips; one in two gave up 5.0, at the solid x6 table.
+- **Why one in two is not ahead at the mixed table is not explained.** It is not that the players who
+  ignore the prizes are gone by the bubble: at these tables, with three players left, 47% of those still in
+  play for chips, give or take 1.5, on both wheels (240 games each). Nor is it explained why x6 favours the
+  smaller share more than x4 does at every kind of table (by 2.3 ± 0.6 over the three); the wheels differ in
+  the prizes and in the length of a level.
 - **The share is a choice, not a count.** Nobody has counted how many players ignore the prizes. Four
   shares were played (never, three in ten, one in two, always), nothing between them, and these two wheels
   only.
