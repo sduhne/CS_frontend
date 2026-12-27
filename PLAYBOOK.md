@@ -1900,6 +1900,8 @@ the other players did. It keeps what is tapped on the page and nothing else.
   about 5 MB for a page, some browsers half of that, so a few hundred games fit: the card says so once
   the games take a good part of it, and the page says so while it records if the browser will not keep
   anything. Two windows of the page keep one list: each takes what the store holds before it writes.
+  The one-file page (the Artifact) has no download, because its frame hands out no files: there the games
+  are copied as text.
 - **Reading the files** (`tools/spin6_games.js`). `sum`: places, prizes against buy-ins and how much the
   games can show, the plays that were said by what happened, seat, stack and players left, and the
   costliest hands. `hands`: every hand on a line. `check --ask`: every hand asked again of the coach as it
@@ -1962,7 +1964,7 @@ the other players did. It keeps what is tapped on the page and nothing else.
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 237 checks); at fifteen of them all 169
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 240 checks); at fifteen of them all 169
   answers on the page are compared with the coach asked directly.
   `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver, the coach and the record to
   twenty-five properties, among them that a player who plays for chips holds the ranges of the game solved
@@ -1977,6 +1979,14 @@ the other players did. It keeps what is tapped on the page and nothing else.
   copy. Every answer in that file is asked again of the coach in Node and is the same (7 hands of 7), and
   the reader's own tests cover a file written and read back, wrong files of every kind refused, and two
   files put together.
+- **Random taps** (`tools/spin6_page_fuzz.js`): taps at random on everything the page offers while games
+  are recorded, Next hand before the answer is there and a reload in the middle among them, with the
+  record held to its rules after every tap (the store holds what the window holds; the game and the file
+  are what the record says they are; the line under the bar counts the hands) and every recorded answer
+  asked again in Node at the end. The first run found a hand that kept no answer when the page was loaded
+  again before the answer had come; the page now asks again for such a hand when it loads. Since then
+  five runs with other taps, one of them on the one-file page: 1,919 taps, 47 games finished, 286 recorded
+  answers asked again, each the coach's.
 - **The simulator of whole games** (`tools/spin6_sim.js`) shares the solver with the page and nothing else:
   it has its own deck, hand evaluator, pots and side pots, order of finish and blinds clock. `node
   tools/spin6_sim.js check` (run by the tests) holds it to hands ranked by rule, 8,000 pairs of hands against

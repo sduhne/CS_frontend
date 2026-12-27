@@ -412,6 +412,7 @@ numbers and what they were checked against.
 ```bash
 node tools/spin6_test.js                         # the solver's and the coach's tests (tests/test_six.py runs it)
 NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright)
+NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js 7 400   # ... and by random taps while games are recorded (a seed, the number of taps; four minutes)
 python3 tools/spin6_check.py --work DIR          # the page's solver against the exact one: 31 tables, about an hour, needs gcc
 python3 tools/spin6_check.py --work DIR --compare   # compare again without solving
 python3 tools/build_spin6_data.py                # hand-against-hand equities -> guide/six/eq.js
@@ -573,9 +574,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 237 checks, fifteen of them all 169 answers against the
+  buttons in a browser (`tools/spin6_page_check.js`, 240 checks, fifteen of them all 169 answers against the
   coach asked directly; two games are recorded through the buttons, and every answer in their file is asked
-  again in Node); the simulator by its own check (its hand evaluator against a slow one, dealt
+  again in Node) and by random taps while games are recorded (`tools/spin6_page_fuzz.js`: five runs, 286
+  recorded answers asked again, each the coach's); the simulator by its own check (its hand evaluator against a slow one, dealt
   matchups against the equity table, whole games that pay every prize, and the answers it plays against
   chips players and unknown ones against the page's on all 169 hands). Numbers in the playbook.
 - **Limits.** The prize model knows this hand only: not that the blinds go up, nor who posts the big blind
