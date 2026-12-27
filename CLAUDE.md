@@ -553,6 +553,17 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   measured against results: do not quote a win rate, and do not give the simulator's figures as a forecast.
   An even player loses the 7% fee. Checked in headless Chromium on Linux only: never on the user's phone or
   on Windows. Say so.
+- **Insurance, and three players or six** (asked on 27 December 2026; the playbook has the numbers, under
+  "The game" and "Three players or six"). Insurance: say no plainly. It costs one more buy-in and gives
+  buy-in and insurance back when the lowest multiplier lands (x4 with six players, x2 with three; 47.86% of
+  games; that both come back is two guides' reading, GGPoker's page says only "you get your buy-in back").
+  So it is a bet on the wheel that costs 4.3% of a buy-in a game on top of the fee, more than a good
+  regular is said to win; no way of playing makes it pay, and it makes the swings bigger, not smaller.
+  Three or six: neither pays more often (a third of the players is paid in both, 7% fee, the same hurdle),
+  and in which a good player wins more is not known (no published six-player results were found). The pick
+  given was six players, as a judgment: players who ignore the prizes are a mistake the three-player game
+  does not have, and waiting is paid there. Do not turn that into a promise, and keep any results the user
+  reports from either game.
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.

@@ -1592,6 +1592,18 @@ buy-in. Six buy-ins pay back 5.58 on average, so a player no better than the tab
   75/150, 90/180, 100/200, 125/250, 150/300 ... No ante is listed. Ten seconds to act in x4 and x6.
 - **Players out in the same hand** (GGPoker's rule): the one who started the hand with more chips finishes
   higher; with the same chips, the one closer to the left of the button.
+- **Insurance** costs one more buy-in ("Cost of insurance is equal to the buy-in") and pays when the wheel
+  lands on the lowest multiplier: x4 with six players, x2 with three ("you get your buy-in back"). Two
+  guides (World Poker Deals, May 2026; PokerFuse, 2020) say that the buy-in and the insurance both come
+  back, so that game is played for nothing, and that with any other multiplier the insurance is lost;
+  GGPoker's own page does not say that much and gives no example. The lowest multiplier comes in 47.86% of
+  games. Read as the guides read it, the insurance is a bet of one buy-in that wins one buy-in 47.86% of
+  the time: it costs 4.3% of a buy-in a game on top of the fee, so an even player loses 11.3% a game with
+  it (if only the buy-in came back it would cost 52%). The wheel does not depend on the play, so no way
+  of playing makes it pay. It does not smooth the results either: one game swings by 1.5 buy-ins without
+  it and by 1.7 with it (standard deviation, an even player, the jackpot row left out), because the bet
+  is bigger than what it hedges. A good regular is said to win 2 to 3% of a buy-in a game, which is less
+  than the insurance costs. Not worth buying.
 
 ### What the prizes do to the play
 
@@ -1761,6 +1773,46 @@ it at the solid x4 table, one in two gave up 2.7 ± 0.7.
   kind, and nobody raises small or sees a flop. The numbers say which answer is better against which
   players, and by about how much in this model. They do not say the fee is beaten at a real table: an even
   player loses 7% a game.
+
+### Three players or six
+
+GGPoker runs the game with three players ("Spins: three players, one prize", above) and with six. By its
+own tables the two start level:
+
+| | Three players | Six players |
+|---|---|---|
+| The fee, and what an even player gets back | 7%, 93% | 7%, 93% |
+| An even player is paid in | 34.1% of games | 34.1% of games |
+| ... and is first in | 33.3% | 16.7% |
+| To break even | 7.5% more than an even share: 35.9% of games won | the same: first or second in about 36% |
+| The prizes in nine games of ten | 2 or 3 buy-ins, all to the winner | 2.5 and 1.5, or 4 and 2 |
+| One game swings by (standard deviation) | 1.45 buy-ins | 1.53 buy-ins |
+| Hands in a game (simulated) | about 10 (x2) and 12 (x3) | 15 to 18 (x4) and 21 to 25 (x6) |
+| Stacks | 15bb to start, under 10bb within a few hands | 15bb to start; with four left about 6bb (x4), 7 to 10bb (x6) |
+
+- **Neither pays more often.** A third of the players is paid in both, the fee is the same and so is the
+  hurdle. With six players half of the paid places are second places, which in a x4 game is half a buy-in
+  won.
+- **In which one a good player wins more is not known.** For three players there are published results:
+  the best regulars win 38 to 39% of games, and a guide (World Poker Deals, May 2026) puts a good regular
+  at 2 to 3% of a buy-in a game and the strongest rarely over 4 to 6%. For six players none were found,
+  and the whole games played here are a model's.
+- **What speaks for six players.** It has a mistake to profit from that the three-player game does not
+  have: players who ignore the prizes. In the model, counting the prizes at a table that does not was
+  worth about 8% of a buy-in a game over playing for chips oneself, and the answer made for such players
+  about 6% more ("Whole games", above: model figures, not a forecast). And waiting is paid: a player who
+  folds while others go out has a prize, where with three players there is nothing to fold into. With
+  three players chips are money, the edge is in how the hands are played, and the all-in or fold tables
+  reached about break-even at best in the simulation (33.1% to 36.4% of games won, 35.9% needed).
+- **How many players ignore the prizes nobody has counted.** A hint, no more: two guides in circulation
+  (World Poker Deals, the general one updated in May 2026 and the six-player one of 2021) describe the x4
+  to x8 games as paying the winner only, which GGPoker's own table contradicts.
+- **What speaks for three players.** First place comes twice as often and is the whole prize; chips are
+  money, so there is no prize arithmetic to learn; a game takes about half the hands; and it is the game
+  for which somebody has shown results.
+- **The coach's pick is six players**, on the two points above, for a player who trains with this page and
+  whose aim is to reach the money first. It is a judgment, not a measurement. The user's own results in
+  either game (games played, places) are the first real check: keep them.
 
 ### How the answers are made
 
