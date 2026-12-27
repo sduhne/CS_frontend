@@ -89,7 +89,10 @@ class Page(unittest.TestCase):
             self.assertNotIn(word, record, word)
         self.assertIn('<script src="six/record.js', self.read("index.html"))
         with open(os.path.join(ROOT, "tools", "build_six_page.py"), encoding="utf-8") as fh:
-            self.assertIn('"six/record.js", "six/six.js"', fh.read())          # the one-file page carries it too
+            build = fh.read()
+        self.assertIn('"six/record.js", "six/six.js"', build)          # the one-file page carries it too
+        self.assertIn("window.MENLO_NO_FILES = true", build)           # ... and offers the games as text: its frame hands out no files
+        self.assertIn("window.MENLO_NO_FILES", page)
 
 
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")

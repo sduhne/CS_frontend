@@ -526,7 +526,7 @@ function direct(st) {
   let list = await words("#games");
   ok(/1 game: 1 in the money\. Prizes of 1\.5 buy-ins for 1 paid in: \+0\.5\./.test(list), "what the games came to: " + list.slice(0, 160));
   ok(/Your play was said in 4 hands: the page's in 3, another in 1 \(\d\.\d\dbb given up\)\./.test(list), "... and the plays that were said: " + list.slice(0, 260));
-  ok(/1 game since the file was last taken/.test(list) && /kept in this browser and nowhere else/.test(list), "the page says where the games are");
+  ok(/1 game since (the file was last taken|they were last copied)/.test(list) && /kept in this browser and nowhere else/.test(list), "the page says where the games are");
   await page.click("#games .ghead");
   const rows = await page.$$eval("#games .hrow", (b) => b.map((e) => e.innerText.replace(/\s+/g, " ").trim()));
   ok(rows.length === 6 && /^1 BTN of 6 · 15bb · AA · first in → raise to 2bb; you: raise$/.test(rows[0]) && /^2 CO of 6 · 15bb · no cards$/.test(rows[1]) && /you raised to 2bb, BB all-in → call; you: call$/.test(rows[2]) &&
@@ -610,15 +610,23 @@ function direct(st) {
   ok(Record.write(file) === fileText && fileText.split("\n").length === 1 + 2 * 2 + 8 + 1 + 1, "its text has a line for every game and every hand");
   const again = Games.again(file.games), withCards = file.games.reduce((a, g) => a + g.hands.filter((q) => q.hand).length, 0);
   ok(withCards === 7 && again.asked === 7 && again.same === 7 && !again.moved.length && !again.filled.length, "every answer in the file is the coach's, asked again in Node: " + JSON.stringify(again));
-  const [download] = await Promise.all([page.waitForEvent("download", {timeout: 20000}), page.click('#games [data-rec="file"]')]);
-  ok(/^menlo-six-games-\d{4}-\d\d-\d\d-\d{4}\.json$/.test(download.suggestedFilename()), "Download hands the file out under a name with its day: " + download.suggestedFilename());
-  const saved = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
-  ok(JSON.stringify(saved.games) === JSON.stringify(file.games), "... and it holds the games");
-  ok(!/since the file was last taken/.test(await words("#games")), "... and the page knows the file was taken");
+  const files = await page.evaluate(() => !window.MENLO_NO_FILES);     // the one-file page (an Artifact) hands out no files
+  if (files) {
+    const [download] = await Promise.all([page.waitForEvent("download", {timeout: 20000}), page.click('#games [data-rec="file"]')]);
+    ok(/^menlo-six-games-\d{4}-\d\d-\d\d-\d{4}\.json$/.test(download.suggestedFilename()), "Download hands the file out under a name with its day: " + download.suggestedFilename());
+    const saved = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+    ok(JSON.stringify(saved.games) === JSON.stringify(file.games), "... and it holds the games");
+    ok(!/since the file was last taken/.test(await words("#games")), "... and the page knows the file was taken");
+  } else {
+    ok(!(await page.$('#games [data-rec="file"]')) && /Copy the games/.test(await words('#games [data-rec="copy"]')), "the one-file page offers the games as text to copy, and no download");
+    ok(/2 games since they were last copied/.test(await words("#games")) && /the text you copy and keep is the copy that lasts/.test(await words("#games")), "... and says so");
+    ok(!/Download/.test(await page.$eval("#guide", (e) => e.innerText)), "... and nowhere speaks of a download");
+  }
   await page.evaluate(() => { window.copied = null; Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: (t) => { window.copied = t; return Promise.resolve(); }}}); });
   await page.click('#games [data-rec="copy"]');
   await page.waitForFunction(() => /Copied/.test(document.querySelector('#games [data-rec="copy"]').innerText), null, {timeout: 10000});
   ok(JSON.stringify(JSON.parse(await page.evaluate(() => window.copied)).games) === JSON.stringify(file.games), "Copy puts the file's text on the clipboard");
+  ok(!/since (the file was last taken|they were last copied)/.test(await words("#games")), "... and the page knows the games were taken");
   await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: () => Promise.reject(new Error("not allowed"))}}); });
   await page.click('#games [data-rec="copy"]');
   await page.waitForSelector("#games .rectext", {timeout: 10000});
@@ -706,6 +714,20 @@ function direct(st) {
   ok((await page.$$eval("#games .hrow", (b) => b.length)) === 6, "... and still opens one (" + (Date.now() - since) + " ms for the reload, the list and the game)");
   await page.click('#games [data-rec="all"]'); await page.click('#games [data-rec="all"]');
   ok((await rec()).games.length === 0 && !/MB of text/.test(await words("#games")), "... and deleting them makes the room again");
+  /* the page closed before an answer that was owed had come: the hand is asked again when the page loads */
+  await page.click(".recstart");
+  await page.click('button[data-more="1"]');                       // a table nobody has solved yet
+  await tapCards(3, 9, false);
+  await page.click("#btn-next");
+  const owedThen = (await rec()).cur.hands[0].page === null;
+  await page.reload();
+  await page.waitForFunction(() => { const c = window.MenloSix.record().cur; return !!(c && c.hands[0] && c.hands[0].page); }, null, {timeout: 120000}).catch(() => null);
+  r = await rec(); h = r.cur.hands[0];
+  truth = direct({game: h.game, stacks: h.stacks, prof: h.kinds.map((k) => k || "std"), seat: h.seat, line: "open", who: [], size: 2});
+  ok(h.hand === "J5o" && h.stacks[1] === 16 && !!h.page && h.page.play === truth.code[H.J5o] && Math.abs(h.page.delta - truth.delta[H.J5o]) < 0.001 && !!JSON.parse(await kept("menlo.six.game.v1")).cur.hands[0].page,
+     `a hand whose answer was owed when the page was closed gets it when the page is opened again (owed at the reload: ${owedThen}): ` + JSON.stringify(h.page));
+  await page.click("#btn-drill"); await page.click('#rec [data-rec="drop"]'); await page.click('#rec [data-rec="drop"]');
+  ok(!(await rec()).cur, "(and the game is thrown away)");
 
   /* nothing odd on the page, nothing overflowing */
   await page.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["chips", "tight", "station", "std", "wild", "passive"], seat: 3, line: "open", who: [], r1: 1, r2: 5, suited: false, game: "x4"}));

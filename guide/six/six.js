@@ -16,6 +16,7 @@
 
   const PAGE = 11;
   const CLASSIC = window.MENLO_CLASSIC == null ? "classic.html" : window.MENLO_CLASSIC;      // the earlier guide, where there is one beside this page
+  const FILES = !window.MENLO_NO_FILES;        // where the page is shown in a frame that hands out no files, the games are copied as text
   const RANKS = "AKQJT98765432";
   const G = window.Spin6Coach, GAMES = G.GAMES, PROFILES = G.PROFILES, R = window.Spin6Record;
   let E = null, C = null;
@@ -487,7 +488,7 @@
         <p><b>Which kind a player is</b>, once you have seen it twice. For chips: near the money, called an all-in with a hand that is a call for the chips in the pot and not for the prizes (under a call the page gives both: what it needs, and what it would need by chips alone). Solid: near the money, folded hands like that, round after round. Tight: folds round after round from the first hand and shows only strong hands. Calls wide: showed a weak hand after calling an all-in early in the game too. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Unknown.</p>
         <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand for a game without an ante; they are not solved. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
         <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score. Against: the players of its spots are unknown (as at a table you sit down at), solid, play for chips, or are each one of the two (the question says who); each choice keeps its own score. Leaving the drill (the same button) leaves its last spot on the page, the kinds of its players with it, so that you can look at the whole chart; Reset puts every choice back.</p>
-        <p><b>Recording a game</b> (the button under the wheel): the table is set to the start of a game, six players with the wheel's starting stack, nothing known of anybody. From then on every Next hand puts the hand away as it stood on the page: the stacks, the kinds of player, your cards, what happened, the page's answer and, if you tapped it under the answer, what you played. Finish asks for your place and keeps the game. The list of kept games shows what they came to; tap a game for its hands, and a hand to see it on the page again. The games are kept in this browser and nowhere else: the file (Download, or Copy) is the copy that lasts. A record says what the page was asked, so a hand you did not enter, or a raise in front of you that you did not tap, is not in it; the poker site's own hand history has those.</p>
+        <p><b>Recording a game</b> (the button under the wheel): the table is set to the start of a game, six players with the wheel's starting stack, nothing known of anybody. From then on every Next hand puts the hand away as it stood on the page: the stacks, the kinds of player, your cards, what happened, the page's answer and, if you tapped it under the answer, what you played. Finish asks for your place and keeps the game. The list of kept games shows what they came to; tap a game for its hands, and a hand to see it on the page again. The games are kept in this browser and nowhere else: ${FILES ? "the file (Download, or Copy)" : "the text that Copy gives, kept somewhere,"} is the copy that lasts. A record says what the page was asked, so a hand you did not enter, or a raise in front of you that you did not tap, is not in it; the poker site's own hand history has those.</p>
         <p><b>Checked</b> against an exact solver that deals real cards: on tables of three to six players with these prizes the answers differ by less than a thousandth of a big blind a decision on average. What it does not know: play after the flop, and that the blinds go up (the blinds clock shows what waiting costs).</p>
         <p>A study aid. GGPoker and most other sites do not allow charts or outside help while you play for real money.</p>
       </div></details>`;
@@ -675,7 +676,28 @@
       return !!h;
     });
     if (rec.cur) state.drill = null; else recUi.form = false;
+    oweAgain();
     return true;
+  }
+  /* Hands that are held without their answer: put away before it was worked out, and the page closed or loaded
+     again before it came.  They are asked again from what the record says of them: the game being recorded,
+     and the last few that were kept. */
+  function oweAgain() {
+    for (const g of (rec.cur ? [rec.cur] : []).concat(rec.games.slice(-3))) {
+      for (const hand of g.hands) {
+        if (!hand.hand || hand.page || owed.some((o) => o.hand === hand)) continue;
+        try {
+          const [r1, r2, suited] = R.cards(hand.hand);
+          const st = normalize({game: hand.game, n: hand.n, seat: hand.seat, stacks: hand.stacks.slice(), prof: hand.kinds.map((k) => k || NOBODY), line: hand.line,
+                                who: (hand.who || []).slice(), size: hand.size, r1, r2, suited});
+          /* only a hand this page would have asked about in the same words */
+          if (st.game !== hand.game || st.n !== hand.n || st.seat !== hand.seat || st.line !== hand.line || JSON.stringify(st.stacks) !== JSON.stringify(hand.stacks) ||
+              JSON.stringify(st.who) !== JSON.stringify(hand.who || [])) continue;
+          const solid = kinds(st) ? tableOf(Object.assign({}, st, {prof: st.prof.map(() => "std")})).ask(queryOf(st)) : null;
+          owed.push({game: g, hand, h: handIndex(st), ask: tableOf(st).ask(queryOf(st)), plain: solid, calls: null});
+        } catch (e) { /* not a hand this page can ask about: it stays as it is */ }
+      }
+    }
   }
 
   /* a game starts: six players with the wheel's starting stack, nothing known of anybody; your seat stays */
@@ -796,10 +818,11 @@
     return `<div class="places">${R.ORDINAL.map((o, i) => `<button class="place${on === i + 1 ? " on" : ""}${prizes && prizes[i] ? " paid" : ""}" aria-pressed="${on === i + 1}" data-rec="${what}:${i + 1}"><b>${o}</b><i>${prizes && prizes[i] ? num(prizes[i]) : "&ndash;"}</i></button>`).join("")}</div>`;
   }
   const wheelOf = (g) => (GAMES[g.game] ? GAMES[g.game].label : String(g.game));
-  const lostHtml = () => (rec.lostNow || rec.lostGames ? '<p class="recwarn">This browser is not keeping the record: its store is full, or closed to the page. Download the file before you close the page. If the store is full, deleting games that are in a file makes room.</p>' : "");
+  const TAKE = FILES ? "Download the file" : "Copy the games and keep the text";
+  const lostHtml = () => (rec.lostNow || rec.lostGames ? `<p class="recwarn">This browser is not keeping the record: its store is full, or closed to the page. ${TAKE} before you close the page. If the store is full, deleting games you have ${FILES ? "in a file" : "copied"} makes room.</p>` : "");
   /* a browser gives a page about 5 MB, some of them half of that: said once the games take a good part of it */
   const ROOMY = 1200000;
-  const roomHtml = () => { const n = (seen[GAMES_KEPT] || "").length; return n > ROOMY ? `These games are ${(n / 1e6).toFixed(1)} MB of text, and a browser keeps about 5 MB for a page, some browsers half of that. Download the file, then delete the games you no longer need here. ` : ""; };
+  const roomHtml = () => { const n = (seen[GAMES_KEPT] || "").length; return n > ROOMY ? `These games are ${(n / 1e6).toFixed(1)} MB of text, and a browser keeps about 5 MB for a page, some browsers half of that. ${TAKE}, then delete the games you no longer need here. ` : ""; };
   /* under the bar at the top: the game being recorded, the question how it ended, or the game just kept */
   function recHtml(st) {
     const cur = rec.cur;
@@ -870,9 +893,9 @@
       ${lines.map((t) => `<p class="recsum">${t}</p>`).join("")}
       <div class="glist">${rows}</div>${order.length > shown.length ? `<button class="more" data-rec="more">All ${order.length} games</button>` : ""}
       ${buyin}
-      <div class="recacts">${start}<button class="mini" data-rec="file">Download the file</button><button class="mini" data-rec="copy">${recUi.copied ? "Copied" : "Copy it"}</button>
+      <div class="recacts">${start}${FILES ? '<button class="mini" data-rec="file">Download the file</button>' : ""}<button class="mini" data-rec="copy">${recUi.copied ? "Copied" : FILES ? "Copy it" : "Copy the games"}</button>
         <button class="mini${recUi.sure === "all" ? " hot" : ""}" data-rec="all">${recUi.sure === "all" ? `Tap again: all ${games.length} are gone` : "Delete all"}</button></div>
-      <p class="hint subhint">${roomHtml()}${fresh ? `${count(fresh, "game")} since the file was last taken. ` : ""}The games are kept in this browser and nowhere else: the file is the copy that lasts.</p>
+      <p class="hint subhint">${roomHtml()}${fresh ? `${count(fresh, "game")} since ${FILES ? "the file was last taken" : "they were last copied"}. ` : ""}The games are kept in this browser and nowhere else: ${FILES ? "the file" : "the text you copy and keep"} is the copy that lasts.</p>
       ${recUi.text ? `<textarea class="rectext" readonly rows="6" aria-label="The file's text, to copy by hand">${esc(recUi.text)}</textarea>` : ""}${lostHtml()}</div>`;
   }
   /* under the answer: what you played, one tap, while a game is recorded; or the recorded hand that is on the page */
@@ -1063,6 +1086,7 @@
     C = G.create(E);
     load();
     loadRec();
+    oweAgain();
     if (rec.cur) state.drill = null;              // a game that is being recorded has the table
     const root = $("guide");
     /* The bar at the top stays in the window while the page scrolls: Reset and Next hand are always one tap

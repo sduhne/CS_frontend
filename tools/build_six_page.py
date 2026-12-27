@@ -6,7 +6,8 @@ The page itself is guide/index.html with guide/six/ (the solver, its two tables,
 and the quick guide's own styles and fonts: that folder is what a web server serves, and it opens from the
 disk as it is.  An Artifact is one complete HTML document that carries its own styles, scripts and data and
 takes its type from Google Fonts.  This writes that file (menlo-six.html): everything inside it but the two
-typefaces, nothing else fetched.  It opens from the disk too.
+typefaces, nothing else fetched.  It opens from the disk too.  An Artifact's frame hands out no files, so
+this page offers the recorded games as text to copy and has no download.
 """
 from __future__ import annotations
 
@@ -55,7 +56,7 @@ def page() -> str:
 <body>
 <div id="guide" class="guide"><p class="loading">Loading&hellip;</p></div>
 <noscript>The quick guide needs JavaScript.</noscript>
-<script>window.MENLO_CLASSIC = "";</script>
+<script>window.MENLO_CLASSIC = ""; window.MENLO_NO_FILES = true;</script>
 {js}
 </body>
 </html>
