@@ -545,11 +545,12 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   just before its big blind (button of three with 2.5bb: 15% of hands): say so when the user finds such a
   fold tight. Small raises and calls are rules on top of the solved game, not solved, and nothing after the
   flop. The kinds of player are assumptions (fixed multiples of the solved ranges, the ranges of the game
-  for chips, or a mix of the two), and so is the three in ten of Unknown: it was chosen from simulated
-  games of two wheels, and nobody counted how many players ignore the prizes. Whole games were simulated only in a model in which every player moves all-in or folds and
-  holds exactly the ranges of a kind; nothing was measured against results: do not quote a win rate, and
-  do not give the simulator's figures as a forecast. An even player loses the 7% fee. Checked in headless
-  Chromium on Linux only: never on the user's phone or on Windows. Say so.
+  for chips, or a mix of the two), and so is the three in ten of Unknown: it was chosen from simulated games
+  of two wheels, and nobody counted how many players ignore the prizes. Whole games were simulated only in a
+  model in which every player moves all-in or folds and holds exactly the ranges of a kind; nothing was
+  measured against results: do not quote a win rate, and do not give the simulator's figures as a forecast.
+  An even player loses the 7% fee. Checked in headless Chromium on Linux only: never on the user's phone or
+  on Windows. Say so.
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
