@@ -26,7 +26,7 @@
 //   reply     the page's best reply to the kinds of the other seats (what the page answers with them set)
 //   vs:chips  the best reply, for the prizes, to players who hold the ranges of the game solved for chips: the
 //             page's answer with every other player set to "For chips"
-//   unknown   the same against players who do so one time in two (vs:chips:0.5): the page's answer against
+//   unknown   the same against players who do so three times in ten (vs:chips:0.3): the page's answer against
 //             players of whom nothing is known, the kind every player starts as
 //
 // A unit is one game (or one saved table of a bank, replayed --reps times with fresh cards).  It is played once
@@ -438,14 +438,15 @@ function cmdRun(argv) {
   const tag = [wheel, field.every((f) => f === field[0]) ? field[0] : field.join("+"), "from " + at, a.passes ? a.passes + " passes" : "page"].join(" | ");
   heroes.forEach(policy); field.forEach(policy);
   /* --resume: the games already in the file stay (a line cut short by the stop is dropped) and are not played again */
-  const kept = [], have = new Set();
-  if (a.resume && fs.existsSync(file))
-    for (const line of fs.readFileSync(file, "utf8").split("\n").filter(Boolean)) {
+  const kept = [], have = new Set(), was = a.resume && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+  if (was != null)
+    for (const line of was.split("\n").filter(Boolean)) {
       let r = null; try { r = JSON.parse(line); } catch (e) { continue; }
       if (r.tag !== tag || r.heroes.join(",") !== heroes.join(",") || r.reps !== a.reps) throw new Error("--resume: " + file + " holds another run (" + r.tag + " | " + r.heroes.join(",") + ")");
       kept.push(line); have.add(r.id);
     }
-  fs.writeFileSync(file, kept.map((l) => l + "\n").join(""));
+  const whole = kept.map((l) => l + "\n").join("");
+  if (was !== whole) { fs.writeFileSync(file + ".tmp", whole); fs.renameSync(file + ".tmp", file); }     // a file that is whole is left alone: a summary may be reading it
   let done = 0;
   for (const u of units) {
     if (have.has(u.id)) continue;

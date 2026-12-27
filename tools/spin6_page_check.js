@@ -16,7 +16,7 @@ const page0 = "file://" + path.resolve(args[0] || path.join(__dirname, "..", "gu
 let checks = 0;
 const fails = [];
 const ok = (cond, what) => { checks++; if (!cond) { fails.push(what); console.log("  FAILED " + what); } };
-const PROF = {unknown: {bet: 1, call: 1, chips: 0.5}, std: null, tight: {bet: 0.7, call: 0.7}, station: {bet: 1, call: 1.6}, wild: {bet: 1.6, call: 1.5}, passive: {bet: 0.6, call: 1.3}, chips: {bet: 1, call: 1, chips: 1}};
+const PROF = {unknown: {bet: 1, call: 1, chips: 0.3}, std: null, tight: {bet: 0.7, call: 0.7}, station: {bet: 1, call: 1.6}, wild: {bet: 1.6, call: 1.5}, passive: {bet: 0.6, call: 1.3}, chips: {bet: 1, call: 1, chips: 1}};
 
 /* the coach's answer for a page state, worked out here */
 function direct(st) {

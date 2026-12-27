@@ -206,17 +206,19 @@ test("the coach: a player who plays for chips holds the ranges of the game solve
   assert.ok(plan.done() && plan.read(H["AKs"]).length > 0);
 });
 
-test("the coach: a player of whom nothing is known is one or the other, evenly", () => {
-  const st = [9, 6, 5], un = {bet: 1, call: 1, chips: 0.5}, ch = {bet: 1, call: 1, chips: 1};
+test("the coach: a player of whom nothing is known plays for chips three times in ten", () => {
+  const st = [9, 6, 5], un = Coach.PROFILES.unknown, ch = Coach.PROFILES.chips;
+  assert.strictEqual(un.chips, 0.3, "the share the whole games were played with");
+  assert.strictEqual(ch.chips, 1);
   const of = (p, hero) => answer(C.table({stacks: st, prizes: X4, profiles: st.map((_, k) => (k === hero ? null : p))}), {hero, line: "open"}).answer();
-  /* the weak all-ins go: half the time they are called as on chips */
+  /* the weak all-ins go: three times in ten they are called as on chips */
   const solid = of(null, 0), unknown = of(un, 0), chips = of(ch, 0);
   assert.ok(share(unknown, ["ALLIN"]) < share(solid, ["ALLIN"]) - 0.15, "far fewer all-ins than against solid players: " + share(unknown, ["ALLIN"]));
   assert.ok(share(unknown, ["ALLIN"]) >= share(chips, ["ALLIN"]) - 0.01, "and no fewer than against players who play for chips");
-  /* it is the best reply to the two solutions' ranges mixed evenly, worked out here from the solver alone */
+  /* it is the best reply to the two solutions' ranges mixed in that proportion, worked out here from the solver alone */
   const icm = E.solve({stacks: st, prizes: X4}, {iters: 90}), plain = E.solve({stacks: st, prizes: [1]}, {iters: 90});
   for (const hero of [0, 1]) {
-    const mixed = icm.against(st.map((_, k) => (k === hero ? null : {from: plain, share: 0.5}))), D = mixed.delta(hero, 0, new Float64Array(169));
+    const mixed = icm.against(st.map((_, k) => (k === hero ? null : {from: plain, share: un.chips}))), D = mixed.delta(hero, 0, new Float64Array(169));
     const out = of(un, hero);
     let differ = 0;
     for (let h = 0; h < 169; h++) if ((D[h] > 0) !== (out.code[h] === "ALLIN")) { differ++; assert.ok(Math.abs(D[h]) < 0.02, `${E.HANDS[h]}: ${D[h]}`); }

@@ -15,8 +15,8 @@
    A player's profile {bet, call} makes his ranges wider or narrower than solved (1: as solved), and the
    answer is then the best reply to him, not to a perfect player.  A profile with chips set is a player who
    takes no account of the prizes: every game is then solved a second time for chips alone, and he holds the
-   ranges of that game (chips: 1), or holds them that share of the time (chips: 0.5, a player of whom it is
-   not known whether he does).
+   ranges of that game (chips: 1), or holds them that share of the time (chips: 0.3: the kind Unknown, a
+   player of whom that is not known).
 
    Players are numbered in the order they act before the flop, as in engine.js. */
 (function (root, factory) {
@@ -44,10 +44,12 @@
   /* What kind of player: the width of his all-ins and raises, and of his calls, against the solved ones.
      chips: the share of the time he takes no account of the prizes.  His ranges are then those of the same
      table solved for chips alone: about one and a half times the calls early in a game, up to five times
-     with three left.  Unknown, the kind every player starts as, is one or the other, evenly: the answer
-     against him gives up little whichever he is (tools/spin6_sim.js, and the playbook, have the numbers). */
+     with three left.  Unknown, the kind every player starts as, is taken to be of that kind three times in
+     ten.  The share is a choice, not a count of players: of the shares tried in whole games it gave up least
+     over tables of every kind, and one in two (page 9) cost too much where the table was solid
+     (tools/spin6_sim.js plays the games; the playbook has the numbers). */
   const PROFILES = {
-    unknown: {label: "Unknown", bet: 1, call: 1, chips: 0.5, does: "is unknown", say: "nothing is known yet: may fold for the prizes, or call as if chips were money"},
+    unknown: {label: "Unknown", bet: 1, call: 1, chips: 0.3, does: "is unknown", say: "nothing is known yet: may fold for the prizes, or call as if chips were money"},
     std: {label: "Solid", bet: 1, call: 1, does: "is solid", say: "plays the solved ranges: folds for the prizes"},
     tight: {label: "Tight", bet: 0.7, call: 0.7, does: "is tight", say: "moves in and calls with fewer hands"},
     station: {label: "Calls wide", bet: 1, call: 1.6, does: "calls wide", say: "calls an all-in with far too many hands"},
