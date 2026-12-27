@@ -45,7 +45,11 @@ function collect(files) {
 
 const pad = (text, n) => String(text).padEnd(n);
 const lead = (text, n) => String(text).padStart(n);
-const signed = (x, digits) => (x > 0 ? "+" : x < 0 ? "-" : "") + Math.abs(x).toFixed(digits == null ? 2 : digits).replace(/\.?0+$/, "");
+/* a number with its sign, without the zeros after its last decimal (a whole number keeps its own: 50, not 5) */
+function signed(x, digits) {
+  const fixed = Math.abs(x).toFixed(digits == null ? 2 : digits), text = fixed.includes(".") ? fixed.replace(/\.?0+$/, "") : fixed;
+  return (Number(text) === 0 ? "" : x > 0 ? "+" : "-") + text;
+}
 const pct = (x) => Math.round(100 * x) + "%";
 /* the day a game started, where it was played (zone: the browser's minutes behind UTC) */
 const day = (g) => new Date(g.started - (g.zone || 0) * 60000).toISOString().slice(0, 10);
@@ -176,8 +180,8 @@ function tableOf(h, kinds) {
 /* the page's answer for a recorded hand as the coach gives it today, in the record's own form; null: nothing to
    decide there, or a wheel or a kind of player the coach no longer has */
 function askAgain(h) {
-  const {E, K} = coach();
-  if (!h.hand || !K.GAMES[h.game] || h.kinds.some((k, s) => s !== h.seat && !K.PROFILES[k])) return null;
+  const {E, K} = coach(), has = (o, k) => typeof k === "string" && Object.prototype.hasOwnProperty.call(o, k);       // a file may name anything
+  if (!h.hand || !has(K.GAMES, h.game) || h.kinds.some((k, s) => s !== h.seat && !has(K.PROFILES, k))) return null;
   const q = {hero: h.seat, line: h.line};
   if (h.line === "allin" || h.line === "re_allin") q.from = h.who.slice();
   if (h.line === "raise") { q.from = h.who.slice(); q.size = h.size; }
@@ -188,7 +192,7 @@ function askAgain(h) {
   if (out.none) return null;
   const i = E.HAND_INDEX[h.hand], other = h.kinds.some((k, s) => s !== h.seat && k !== "std");
   const base = other ? solved(h.kinds.map(() => "std")) : null;
-  return R.answer({play: out.code[i], delta: out.delta[i], close: out.close[i], size: out.size, solid: base && !base.none ? base.code[i] : null, line: h.line});
+  return R.answer({play: out.code[i], delta: out.delta[i], close: out.close[i], near: out.near[i], size: out.size, solid: base && !base.none ? base.code[i] : null, line: h.line});
 }
 /* every hand with cards asked again: what differs from the answer the record holds */
 function again(games, say) {

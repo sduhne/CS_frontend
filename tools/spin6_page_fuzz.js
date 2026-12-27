@@ -1,5 +1,5 @@
 // Random taps on the Spin & Gold 6-max page while games are recorded, in a headless browser:
-//     NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js [seed] [taps] [page.html]
+//     NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js [seed] [taps] [page.html] [two]
 // tools/spin6_page_check.js walks the page along a written path; this one taps at random (cards, what happened,
 // stacks, kinds of player, players out, the wheel, Reset and Undo, Next hand before the answer is there, Take
 // back, Finish and a place, a reload in the middle, kept games opened and deleted) and after every tap holds
@@ -7,12 +7,15 @@
 // what guide/six/record.js says they are, the line under the bar counts the hands, nothing odd is on the
 // page.  At the end every recorded answer is asked again of the coach in Node.  A seed gives the same taps
 // again; 400 taps take about four minutes.  It needs Playwright with Chromium, like the page check.
+// With "two" the page is open in two windows and the taps go to one of them, now and then to the other: the
+// window that is not used must show the same games and, while a game is recorded, the same table.
 const path = require("path");
 const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, "..");
 const Record = require(path.join(ROOT, "guide/six/record.js")), Coach = require(path.join(ROOT, "guide/six/coach.js")), Games = require(path.join(ROOT, "tools/spin6_games.js"));
 const KNOWN = {kinds: Object.keys(Coach.PROFILES), wheels: Object.keys(Coach.GAMES)};
-const seed0 = +(process.argv[2] || 1), TAPS = +(process.argv[3] || 400), FILE = process.argv[4] || path.join(ROOT, "guide/index.html");
+const seed0 = +(process.argv[2] || 1), TAPS = +(process.argv[3] || 400), FILE = process.argv[4] && process.argv[4] !== "two" ? process.argv[4] : path.join(ROOT, "guide/index.html");
+const TWO = process.argv.slice(4).includes("two");
 let seed = seed0 >>> 0;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -22,11 +25,18 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}});
-  const page = await ctx.newPage();
-  const errors = [], log = [];
-  page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-  page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
-  await page.goto("file://" + path.resolve(FILE));
+  const errors = [], log = [], windows = [];
+  for (let k = 0; k < (TWO ? 2 : 1); k++) {
+    const w = await ctx.newPage();
+    w.on("pageerror", (e) => errors.push("pageerror: " + e.message));
+    w.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+    await w.goto("file://" + path.resolve(FILE));
+    await w.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+    windows.push(w);
+  }
+  /* the window the taps go to; everything below speaks to it through this name */
+  let used = 0;
+  const page = new Proxy({}, {get: (_, name) => { const v = windows[used][name]; return typeof v === "function" ? v.bind(windows[used]) : v; }});
   const settle = () => page.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
   await settle();
   const fails = [];
@@ -37,6 +47,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     const s = await page.evaluate(() => {
       const r = window.MenloSix.record(), get = (n) => { try { return JSON.parse(localStorage.getItem(n)); } catch (e) { return "unreadable"; } };
       return {rec: JSON.parse(JSON.stringify(r)), now: get("menlo.six.game.v1"), games: get("menlo.six.games.v1"), state: JSON.parse(JSON.stringify(window.MenloSix.state())),
+              owed: window.MenloSix.owed(),
               text: window.MenloSix.text(), bar: document.querySelector("#rec").innerText.replace(/\s+/g, " ").trim(), drill: document.querySelector("#btn-drill").innerText.trim(),
               odd: (document.querySelector("#guide").innerText.match(/undefined|NaN|\[object|null/) || [null])[0],
               wide: document.documentElement.scrollWidth - window.innerWidth};
@@ -45,14 +56,20 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     if (s.odd) fail("the page says " + s.odd);
     if (s.wide > 0) fail("the page is wider than the window by " + s.wide);
     if (rec.lostGames || rec.lostNow) fail("a write failed");
-    /* the store holds what the window holds (what is known of the hand on the page is written with the next keep) */
+    /* the store holds what the window holds, and what is known of the hand on the page with it */
     const bare = (g) => { if (!g) return g; const c = Object.assign({}, g); delete c.pending; return c; };
     const stored = s.now === null ? null : s.now && s.now.cur;
+    if (s.now && s.now.late) fail("a game is kept beside the list, and no write failed");
     if (rec.cur || stored) {
-      const a = JSON.stringify(bare(rec.cur)), b = JSON.stringify(bare(stored));
+      const a = JSON.stringify(rec.cur), b = JSON.stringify(stored);
       /* a hand whose answer is owed is written when the answer comes: until then only the answers may differ */
       const strip = (t) => t.replace(/"page":(null|\{[^}]*\})/g, '"page":0');
-      if (a !== b && strip(a) !== strip(b)) fail("the game being recorded: the store and the window differ\n      window " + a.slice(0, 300) + "\n      store  " + (b || "").slice(0, 300));
+      if (a !== b && strip(a) !== strip(b)) {
+        const x = strip(a), y = strip(b || "");
+        let at = 0;
+        while (at < x.length && x[at] === y[at]) at++;
+        fail("the game being recorded: the store and the window differ\n      window ..." + x.slice(Math.max(0, at - 120), at + 160) + "\n      store  ..." + y.slice(Math.max(0, at - 120), at + 160));
+      }
     }
     if (JSON.stringify(rec.games) !== JSON.stringify(s.games || []) ) {
       const strip = (t) => t.replace(/"page":(null|\{[^}]*\})/g, '"page":0');
@@ -78,9 +95,37 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       if (new Set(ids).size !== ids.length) fail("two kept games with one id");
       if (rec.cur && ids.includes(rec.cur.id)) fail("the game being recorded is among the kept ones");
     }
+    /* every hand with cards has its answer, or the page still owes it, or there was nothing to decide there */
+    for (const g of (rec.cur ? [rec.cur] : []).concat(rec.games)) for (const q of g.hands) {
+      const key = g.id + ":" + q.no;
+      if (!q.hand || q.page || s.owed.includes(key) || looked.has(key + ":" + q.t)) continue;
+      looked.add(key + ":" + q.t);
+      const now = Games.askAgain(q);
+      if (q.none ? now !== null : true) fail(`hand ${q.no} of ${g.id} ${q.none ? "says there was nothing to decide, and the coach has an answer" : "has no answer and none is owed"}: ` + Record.words(q) + "\n      " + JSON.stringify(q) + "\n      owed: " + s.owed.join(" "));
+      else nothing++;
+    }
+    /* the window that is not used shows the same games and, while one is recorded, the same table */
+    if (TWO) {
+      const other = windows[1 - used], want = [rec.games.map((g) => g.id + ":" + g.hands.length + ":" + g.place).join(), rec.cur ? rec.cur.id + ":" + rec.cur.hands.length : "", rec.cur ? JSON.stringify(table(state)) : null];
+      const heard = await other.waitForFunction(([games, cur, tab]) => {
+        const r = window.MenloSix.record(), q = window.MenloSix.state();
+        const mine = [r.games.map((g) => g.id + ":" + g.hands.length + ":" + g.place).join(), r.cur ? r.cur.id + ":" + r.cur.hands.length : ""];
+        return mine[0] === games && mine[1] === cur && (tab === null || JSON.stringify([q.game, q.n, q.seat, q.stacks, q.prof, q.line, q.who, q.size, q.r1, q.r2, q.suited]) === tab);
+      }, want, {timeout: 5000}).then(() => true, () => false);
+      if (!heard) {
+        const o = await other.evaluate(() => { const r = window.MenloSix.record(), q = window.MenloSix.state(); return [r.games.map((g) => g.id + ":" + g.hands.length + ":" + g.place).join(), r.cur ? r.cur.id + ":" + r.cur.hands.length : "", JSON.stringify([q.game, q.n, q.seat, q.stacks, q.prof, q.line, q.who, q.size, q.r1, q.r2, q.suited])]; });
+        fail("the window that is not used does not show what this one shows\n      this  " + want.join(" | ").slice(0, 400) + "\n      other " + o.join(" | ").slice(0, 400));
+      }
+      const odd = await other.evaluate(() => [(document.querySelector("#guide").innerText.match(/undefined|NaN|\[object|null/) || [null])[0], document.querySelector("#rec").innerText.replace(/\s+/g, " ").trim().slice(0, 40)]);
+      if (odd[0]) fail("the other window says " + odd[0]);
+      if (!!rec.cur !== /^(Recording hand \d+|How did the game end)/i.test(odd[1])) fail(`the other window's line under the bar: "${odd[1]}", and a game is ${rec.cur ? "" : "not "}recorded`);
+    }
     if (errors.length) { fail(errors.join("; ")); errors.length = 0; }
     return s;
   }
+  const looked = new Set();
+  let nothing = 0;
+  const table = (q) => [q.game, q.n, q.seat, q.stacks, q.prof, q.line, q.who, q.size, q.r1, q.r2, q.suited];
 
   /* one of the elements that can be tapped, tapped in the page itself: the page may draw itself again at any moment */
   const tap = async (sel, what) => {
@@ -95,12 +140,13 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     log.push((what || sel) + " (" + hit + ")");
     return true;
   };
-  let started = 0, finished = 0, put = 0;
+  let started = 0, finished = 0, put = 0, switched = 0;
   for (let k = 0; k < TAPS && fails.length < 5; k++) {
     const s = await page.evaluate(() => ({cur: !!window.MenloSix.record().cur, hands: window.MenloSix.record().cur ? window.MenloSix.record().cur.hands.length : 0, games: window.MenloSix.record().games.length,
                                           form: !!document.querySelector(".recform:not(.done)"), cards: window.MenloSix.handIndex(window.MenloSix.state()) != null}));
     const r = rnd();
     let done = false;
+    if (TWO && rnd() < 0.12) { used = 1 - used; switched++; log.push("the other window"); }
     if (!s.cur && r < 0.25) { done = await tap('[data-rec="start"]', "start"); if (done) started++; }
     else if (s.form) {
       if (r < 0.55) { done = await tap(`#rec [data-rec="place:${Math.floor(rnd() * 7)}"]`, "place"); if (done) finished++; }
@@ -130,13 +176,15 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     await hold();
   }
   await settle();
-  await page.waitForFunction(() => { const r = window.MenloSix.record(); return (!r.cur || r.cur.hands.every((q) => !q.hand || q.page)) && r.games.every((g) => g.hands.every((q) => !q.hand || q.page)); }, null, {timeout: 120000}).catch(() => fail("an answer that was owed never came"));
+  await page.waitForFunction(() => { const r = window.MenloSix.record(), has = (q) => !q.hand || q.page || q.none; return (!r.cur || r.cur.hands.every(has)) && r.games.every((g) => g.hands.every(has)); }, null, {timeout: 120000}).catch(() => fail("an answer that was owed never came"));
   const end = await hold();
   /* every answer in the file, asked again of the coach in Node */
   const file = JSON.parse(end.text), hands = file.games.reduce((a, g) => a + g.hands.filter((q) => q.hand).length, 0);
   const t = Date.now(), again = Games.again(file.games);
   if (again.moved.length) fail(`${again.moved.length} recorded answers are not the coach's: ` + JSON.stringify(again.moved.slice(0, 3)));
-  console.log(`seed ${seed0}: ${log.length} taps, ${started} games started, ${finished} finished, ${put} hands put away; kept ${file.games.length} games with ${hands} hands with cards; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer (${Date.now() - t} ms); ${fails.length} failed`);
+  if (again.filled.length) fail(`${again.filled.length} hands with cards have no answer in the file: ` + JSON.stringify(again.filled.slice(0, 3)));
+  console.log(`seed ${seed0}${TWO ? ", two windows (" + switched + " changes of window)" : ""}: ${log.length} taps, ${started} games started, ${finished} finished, ${put} hands put away; kept ${file.games.length} games with ${hands} hands with cards` +
+              `${nothing ? " (" + nothing + " times nothing to decide)" : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer (${Date.now() - t} ms); ${fails.length} failed`);
   await browser.close();
   process.exit(fails.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

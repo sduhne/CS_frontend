@@ -323,11 +323,14 @@
     };
 
     /* For every hand: code (FOLD, ALLIN, RAISE, RAISE_CALL, CALL, CHECK, LIMP), gain (what the play is worth
-       over the next best, in big blinds' worth of prize money), close; and what the page says beside it. */
+       over the next best, in big blinds' worth of prize money), close, and for a close hand near: the plays it
+       is close to (a hand is close to one play or two, never to every other play); and what the page says
+       beside it. */
     Ask.prototype.build = function () {
       const t = this.t, q = this.q, n = t.n, hero = q.hero, run = this.run, T = run.T, sol = t.shaped(run, hero);
       const D = new Float64Array(NH), parts = {}, code = new Array(NH), gain = new Float64Array(NH), close = new Array(NH).fill(false);
-      const out = {code, gain, close, line: q.line, hero, names: t.names, scale: T.scale, notes: [], size: null, passes: run.passes};
+      const near = new Array(NH).fill(null);
+      const out = {code, gain, close, near, line: q.line, hero, names: t.names, scale: T.scale, notes: [], size: null, passes: run.passes};
       const start = T.start;
       let mask = start;
       if (q.line === "allin" || q.line === "re_allin") for (const k of q.from) mask |= 1 << k;
@@ -364,12 +367,13 @@
           const d = D[h];
           if (eff < RAISE_FROM) {
             if (premium[h] && eff >= 12) { code[h] = "RAISE_CALL"; gain[h] = d; }
-            else { code[h] = d > 0 ? "ALLIN" : "FOLD"; gain[h] = Math.abs(d); close[h] = Math.abs(d) < band; }
+            else { code[h] = d > 0 ? "ALLIN" : "FOLD"; gain[h] = Math.abs(d); close[h] = Math.abs(d) < band; if (close[h]) near[h] = [d > 0 ? "FOLD" : "ALLIN"]; }
           } else if (eff <= mixTop) {
             if (premium[h]) { code[h] = "RAISE_CALL"; gain[h] = d; }
-            else if (d > 0) { code[h] = "ALLIN"; gain[h] = d; close[h] = d < band; }
+            /* an all-in that barely earns: a fold is worth as much, and so is the small raise the row would make */
+            else if (d > 0) { code[h] = "ALLIN"; gain[h] = d; close[h] = d < band; if (close[h]) near[h] = row[h] >= 0.5 ? ["FOLD", "RAISE"] : ["FOLD"]; }
             else if (row[h] >= 0.5) { code[h] = "RAISE"; gain[h] = 0; }
-            else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band; }
+            else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band; if (close[h]) near[h] = ["ALLIN"]; }
           } else {
             if ((jam[h] || row[h] < 0.5) && d > 0.25 * worth && eff <= 20) { code[h] = "ALLIN"; gain[h] = d; }
             else if (row[h] >= 0.5) { code[h] = premium[h] && eff <= 40 ? "RAISE_CALL" : "RAISE"; gain[h] = 0; }
@@ -380,13 +384,16 @@
            beside the premium ones, they fold */
         let weak = 0;
         for (let h = 0; h < NH; h++) if (code[h] === "RAISE") weak += COMBOS[h] / 1326;
-        if (weak > 0 && weak < 0.03) for (let h = 0; h < NH; h++) if (code[h] === "RAISE") { code[h] = "FOLD"; gain[h] = Math.max(0, -D[h]); close[h] = D[h] > -band; }
+        if (weak > 0 && weak < 0.03) for (let h = 0; h < NH; h++) if (code[h] === "RAISE") { code[h] = "FOLD"; gain[h] = Math.max(0, -D[h]); close[h] = D[h] > -band; near[h] = close[h] ? ["ALLIN"] : null; }
         out.raises = code.some((c) => c === "RAISE" || c === "RAISE_CALL");
       } else if (q.line === "allin" || q.line === "re_allin") {
         /* a call that leaves chips behind with players still to act is made as an all-in */
         const most = Math.max.apply(null, q.from.map((k) => t.stacks[k]));
         const over = q.line === "allin" && this.later.length > 0 && t.stacks[hero] > most + 1e-9;
-        for (let h = 0; h < NH; h++) { code[h] = D[h] > 0 ? (over ? "ALLIN" : "CALL") : "FOLD"; gain[h] = Math.abs(D[h]); close[h] = Math.abs(D[h]) < band; }
+        for (let h = 0; h < NH; h++) {
+          code[h] = D[h] > 0 ? (over ? "ALLIN" : "CALL") : "FOLD"; gain[h] = Math.abs(D[h]); close[h] = Math.abs(D[h]) < band;
+          if (close[h]) near[h] = [D[h] > 0 ? "FOLD" : over ? "ALLIN" : "CALL"];
+        }
         out.over = over;
       } else if (q.line === "raise") {
         const raiser = q.from[0], callers = q.from.slice(1), size = q.size || 2, posted = T.post;
@@ -417,9 +424,17 @@
           const margin = CALL_MARGIN * (ec.length ? 2 / (2 + ec.length) : 1);
           if (pays) callWorth = (vLose + Math.min(0.95, eq * keep) * (vWin - vLose) - parts.fold[h]) * T.scale;
           const canCall = pays && callWorth > 0 && eq * keep >= price + margin;
-          if (d > 0 && (!canCall || d >= callWorth)) { code[h] = "ALLIN"; gain[h] = d - (canCall ? callWorth : 0); close[h] = gain[h] < band; }
-          else if (canCall) { code[h] = "CALL"; gain[h] = callWorth - Math.max(0, d); close[h] = eq * keep < price + margin + 0.03 || (d > 0 && gain[h] < band); }
-          else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band || (bb && eq * keep >= price); }
+          if (d > 0 && (!canCall || d >= callWorth)) { code[h] = "ALLIN"; gain[h] = d - (canCall ? callWorth : 0); close[h] = gain[h] < band; if (close[h]) near[h] = [canCall ? "CALL" : "FOLD"]; }
+          else if (canCall) {
+            /* a call is close to a fold by its price, and to the all-in where that earns nearly as much */
+            const thin = eq * keep < price + margin + 0.03, both = d > 0 && callWorth - d < band;
+            code[h] = "CALL"; gain[h] = callWorth - Math.max(0, d); close[h] = thin || both;
+            if (close[h]) near[h] = (thin ? ["FOLD"] : []).concat(both ? ["ALLIN"] : []);
+          } else {
+            const nearly = d > -band, priced = bb && eq * keep >= price;
+            code[h] = "FOLD"; gain[h] = -d; close[h] = nearly || priced;
+            if (close[h]) near[h] = (nearly ? ["ALLIN"] : []).concat(priced ? ["CALL"] : []);
+          }
         }
         out.eq = er; out.keepLast = last;
       } else if (q.line === "limp") {
@@ -444,11 +459,12 @@
           if (bb) {
             const p = Math.min(0.95, eq * keep), check = (vLose + p * (vWin - vLose)) * T.scale, inn = parts.in[h] * T.scale, d = inn - check;
             code[h] = d > 0 ? "ALLIN" : "CHECK"; gain[h] = Math.abs(d); close[h] = Math.abs(d) < band; D[h] = d;
+            if (close[h]) near[h] = [d > 0 ? "CHECK" : "ALLIN"];
           } else {
-            const d = D[h], price = 0.5 / (pot + 0.5);
-            if (d > 0) { code[h] = "ALLIN"; gain[h] = d; close[h] = d < band; }
-            else if (sbSeat && eff > 16 && eq * keep >= price + COMPLETE_MARGIN) { code[h] = "LIMP"; gain[h] = 0; }
-            else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band; }
+            const d = D[h], price = 0.5 / (pot + 0.5), limps = sbSeat && eff > 16 && eq * keep >= price + COMPLETE_MARGIN;
+            if (d > 0) { code[h] = "ALLIN"; gain[h] = d; close[h] = d < band; if (close[h]) near[h] = limps ? ["FOLD", "LIMP"] : ["FOLD"]; }
+            else if (limps) { code[h] = "LIMP"; gain[h] = 0; }
+            else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band; if (close[h]) near[h] = ["ALLIN"]; }
           }
         }
       }

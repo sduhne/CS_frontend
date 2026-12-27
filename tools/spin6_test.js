@@ -326,6 +326,73 @@ test("a record: what was played against the page's play", () => {
   /* what the page cannot price is said to be so */
   assert.deepStrictEqual(j("raise", "CALL", -0.5, "FOLD"), {same: false, fine: false, cost: null});
   assert.deepStrictEqual(j("open", "ALLIN", 0.4, "RAISE"), {same: false, fine: false, cost: null});
+  assert.deepStrictEqual(j("raise", "ALLIN", 0.4, "CALL"), {same: false, fine: false, cost: null});
+  /* an all-in that loses against a fold gave up at least that, whatever the page's play: a call, or calling along */
+  assert.deepStrictEqual(j("raise", "CALL", -1.2, "ALLIN"), {same: false, fine: false, cost: 1.2});
+  assert.deepStrictEqual(j("limp", "LIMP", -0.7, "ALLIN"), {same: false, fine: false, cost: 0.7});
+  assert.deepStrictEqual(j("raise", "CALL", 0.3, "ALLIN"), {same: false, fine: false, cost: null}, "one that earns against a fold is not priced against the call");
+});
+
+test("a record: a close hand is as good as the play it is close to, and as no other", () => {
+  const j = (line, play, delta, did, near) => R.judge({line, did, page: Object.assign({play, delta, close: true}, near ? {near} : null)});
+  const fine = {same: false, fine: true, cost: 0};
+  /* the big blind against a small raise: a call that is close to a fold is not close to an all-in */
+  assert.deepStrictEqual(j("raise", "CALL", -0.9, "FOLD", ["FOLD"]), fine);
+  assert.deepStrictEqual(j("raise", "CALL", -0.9, "ALLIN", ["FOLD"]), {same: false, fine: false, cost: 0.9}, "... and it gave up at least what the all-in loses against a fold");
+  assert.deepStrictEqual(j("raise", "FOLD", -0.9, "CALL", ["CALL"]), fine);
+  assert.deepStrictEqual(j("raise", "FOLD", -0.9, "ALLIN", ["CALL"]), {same: false, fine: false, cost: 0.9}, "... and the all-in that loses is priced");
+  assert.deepStrictEqual(j("raise", "FOLD", -0.01, "ALLIN", ["ALLIN", "CALL"]), fine, "close to two plays");
+  assert.deepStrictEqual(j("allin", "FOLD", -0.01, "CALL", ["ALLIN"]), fine, "against an all-in the all-in it is close to is a call");
+  assert.deepStrictEqual(j("limp", "ALLIN", 0.01, "CALL", ["FOLD", "LIMP"]), fine, "calling along is a call");
+  assert.deepStrictEqual(j("open", "ALLIN", 0.01, "RAISE", ["FOLD", "RAISE"]), fine);
+  assert.deepStrictEqual(j("open", "FOLD", -0.01, "RAISE", ["ALLIN"]), {same: false, fine: false, cost: null}, "a small raise with a hand that is close between all-in and fold");
+  /* a record that does not name them: the two plays of an all-in, the all-in against staying out, and nothing against a small raise */
+  assert.deepStrictEqual(j("allin", "CALL", 0.01, "FOLD"), fine);
+  assert.deepStrictEqual(j("open", "FOLD", -0.01, "ALLIN"), fine);
+  assert.deepStrictEqual(j("limp", "ALLIN", 0.01, "CHECK"), fine);
+  assert.deepStrictEqual(j("open", "FOLD", -0.01, "RAISE"), {same: false, fine: false, cost: null});
+  assert.deepStrictEqual(j("raise", "CALL", -0.9, "ALLIN"), {same: false, fine: false, cost: 0.9});
+  assert.deepStrictEqual(j("raise", "CALL", -0.9, "FOLD"), {same: false, fine: false, cost: null});
+  /* the record keeps them with a close answer and with no other */
+  assert.deepStrictEqual(R.answer({play: "CALL", delta: -0.9, close: true, near: ["FOLD"], line: "raise"}), {play: "CALL", delta: -0.9, close: true, near: ["FOLD"]});
+  assert.deepStrictEqual(R.answer({play: "CALL", delta: 1.2, close: false, near: ["FOLD"], line: "raise"}), {play: "CALL", delta: 1.2, close: false});
+  assert.deepStrictEqual(R.answer({play: "CALL", delta: -0.9, close: true, near: null, line: "raise"}), {play: "CALL", delta: -0.9, close: true});
+});
+
+test("the coach: a close hand is close to one play or two, which it names", () => {
+  const std = (n) => new Array(n).fill(null);
+  const asked = (stacks, q) => { const a = C.table({stacks, prizes: X4, profiles: std(stacks.length)}).ask(q); while (!a.step(1000)) { /* until it is solved */ } return a.answer(); };
+  const whole = (out, plays) => {
+    let close = 0;
+    for (let h = 0; h < 169; h++) {
+      if (!out.close[h]) { assert.strictEqual(out.near[h], null, `${E.HANDS[h]} is not close and names ${out.near[h]}`); continue; }
+      close++;
+      assert.ok(Array.isArray(out.near[h]) && out.near[h].length >= 1 && out.near[h].length <= 2, `${E.HANDS[h]}: ${JSON.stringify(out.near[h])}`);
+      for (const c of out.near[h]) assert.ok(plays.includes(c) && c !== out.code[h], `${E.HANDS[h]} ${out.code[h]} is close to ${c}`);
+    }
+    return close;
+  };
+  /* the big blind of six against the button's raise to 2bb: three plays, and a close call is close to a fold alone */
+  const bb = asked([15, 15, 15, 15, 15, 15], {hero: 5, line: "raise", from: [3], size: 2});
+  assert.ok(whole(bb, ["FOLD", "CALL", "ALLIN"]) > 5);
+  const thin = [];
+  for (let h = 0; h < 169; h++) if (bb.code[h] === "CALL" && bb.close[h] && bb.delta[h] < -0.5) thin.push(h);
+  assert.ok(thin.length > 5, `calls that are close to a fold while the all-in loses half a big blind and more: ${thin.length}`);
+  for (const h of thin) {
+    assert.deepStrictEqual(bb.near[h], ["FOLD"], E.HANDS[h]);
+    const page = R.answer({play: bb.code[h], delta: bb.delta[h], close: bb.close[h], near: bb.near[h], line: "raise"});
+    assert.deepStrictEqual(R.judge({line: "raise", did: "FOLD", page}), {same: false, fine: true, cost: 0}, E.HANDS[h]);
+    const all = R.judge({line: "raise", did: "ALLIN", page});
+    assert.ok(all.fine === false && all.cost > 0.5, `${E.HANDS[h]}: an all-in worth ${bb.delta[h].toFixed(2)}bb is not as good as the call, and is priced: ${JSON.stringify(all)}`);
+  }
+  /* first in with a short stack and against an all-in: two plays, each close to the other */
+  assert.ok(whole(asked([9, 6, 5], {hero: 1, line: "open"}), ["FOLD", "ALLIN"]) > 0);
+  assert.ok(whole(asked([9, 6, 5], {hero: 2, line: "allin", from: [1]}), ["FOLD", "CALL"]) > 0);
+  /* first in with 14bb the row raises small: an all-in that barely earns is close to the fold, and to the raise where the row has the hand */
+  const open = asked([14, 14, 14, 14, 14, 14], {hero: 3, line: "open"});
+  whole(open, ["FOLD", "ALLIN", "RAISE"]);
+  /* the big blind behind a player who only called checks or moves in */
+  whole(asked([10, 10, 10], {hero: 2, line: "limp", limpers: [1]}), ["CHECK", "ALLIN"]);
 });
 
 test("a record: a game from its start to its end, written to a file and read back", () => {
@@ -358,6 +425,35 @@ test("a record: a game from its start to its end, written to a file and read bac
   assert.deepStrictEqual(s.places, [0, 1, 0, 0, 1, 0]);
   assert.deepStrictEqual([s.hands, s.cards, s.answered, s.said, s.same, s.fine, s.other, s.unpriced], [9, 6, 6, 6, 0, 0, 6, 3]);
   assert.ok(Math.abs(s.lost - 3 * 1.959) < 1e-9, `the folds of the small raise cost nothing the page can name, the calls ${s.lost}`);
+});
+
+test("a record: nothing to decide is said of a hand, and a game is sound where every part that is read is there", () => {
+  const table = {game: "x4", n: 3, stacks: [9, 6, 0.5], kinds: [U, U, U], no: 1, t: 2000, seat: 2, line: "allin", who: [1], size: 2};
+  const none = R.hand(Object.assign({hand: "K7o", page: null, none: true}, table));
+  assert.strictEqual(none.none, true);
+  assert.strictEqual(R.words(none), "BB of 3 \u00b7 0.5bb \u00b7 K7o \u00b7 SB all-in (nothing to decide)");
+  assert.ok(!("none" in R.hand(Object.assign({hand: null, page: null, none: true}, table))), "no cards: nothing to say");
+  assert.ok(!("none" in R.hand(Object.assign({hand: "K7o", page: R.answer({play: "FOLD", delta: -1, close: false, line: "allin"}), none: true}, table))), "an answer: there was something to decide");
+  const g = R.newGame({now: 1000, zone: 0, page: 11, game: "x4", prizes: X4, rnd: 0.3});
+  g.hands.push(none);
+  assert.deepStrictEqual(R.problems([R.finish(g, {now: 5000, place: 3})], {kinds: KINDS, wheels: WHEELS}), []);
+  assert.ok(R.sound(g) && R.sound(aGame()) && R.sound(R.newGame({now: 5, page: 11, game: "x4", prizes: X4})));
+  /* what a reader would trip over is hard; what only cannot be so is not */
+  const broken = (change) => { const c = JSON.parse(JSON.stringify(aGame())); change(c); return R.sound(c); };
+  for (const [what, change] of [
+    ["a hand that is nothing", (c) => { c.hands[0] = null; }], ["an empty hand", (c) => { c.hands[0] = {}; }], ["no seats named", (c) => { c.hands[2].who = null; }],
+    ["a seat that is not at the table", (c) => { c.hands[2].who = [9]; }], ["stacks", (c) => { c.hands[0].stacks = "15"; }], ["kinds", (c) => { c.hands[0].kinds = null; }],
+    ["cards", (c) => { c.hands[0].hand = 77; }], ["a line", (c) => { c.hands[0].line = "check"; }], ["an answer", (c) => { c.hands[0].page = "RAISE"; }],
+    ["a play", (c) => { c.hands[0].did = "MUCK"; }], ["a wheel that is no word", (c) => { c.game = 4; }], ["a hand's wheel", (c) => { c.hands[0].game = null; }],
+    ["prizes", (c) => { c.prizes = 2.5; }], ["a place", (c) => { c.place = "2nd"; }], ["a prize", (c) => { c.prize = "1.5"; }], ["a note", (c) => { c.note = 5; }],
+    ["an end", (c) => { c.ended = "then"; }], ["a buy-in", (c) => { c.buyin = "$5"; }], ["players", (c) => { c.hands[1].n = 7; }], ["a seat", (c) => { c.hands[1].seat = 6; }],
+    ["no list of hands", (c) => { c.hands = 3; }], ["no id", (c) => { c.id = 5; }], ["the answer first in", (c) => { c.hands[0].first = 3; }],
+  ]) assert.strictEqual(broken(change), false, what);
+  for (const [what, change] of [
+    ["a wheel this page does not know", (c) => { c.game = "constructor"; c.hands[0].game = "x5"; }], ["a kind it does not know", (c) => { c.hands[0].kinds[0] = "shark"; }],
+    ["hands out of their order", (c) => { c.hands[1].no = 5; c.hands[2].t = 0; }], ["a prize that is not the place's", (c) => { c.prize = 9; }],
+    ["a seat's other name", (c) => { c.hands[0].pos = "CO"; }], ["a play without cards", (c) => { c.hands[1].did = "FOLD"; }],
+  ]) assert.strictEqual(broken(change), true, what);
 });
 
 test("a record: a place that is put right, and what is wrong with a file is said", () => {
@@ -395,6 +491,10 @@ test("a record: a place that is put right, and what is wrong with a file is said
   wrong((f) => { f.games[0].hands[0].page.play = "SHOVE"; }, "the page's answer");
   wrong((f) => { f.games[0].hands[0].line = "allin"; f.games[0].hands[0].who = [0]; f.games[0].hands[0].seat = 0; f.games[0].hands[0].pos = "UTG"; f.games[0].hands[0].kinds = [null, U, U, U, U, U]; }, "allin from the UTG seat");
   wrong((f) => { delete f.games[0].id; }, "no id, start or list of hands");
+  wrong((f) => { f.games[0].hands[2].page.near = ["CALL"]; }, "the plays the answer is close to");          // the answer is not close
+  wrong((f) => { f.games[0].hands[2].none = true; }, "nothing to decide, and an answer");
+  wrong((f) => { f.games[0].edited = f.games[0].ended - 1; }, "put right before it ended");
+  wrong((f) => { f.games[0].hands[0].first = {play: "RAISE", delta: 0, close: false}; }, "the answer first in");     // the hand did not go on
   assert.deepStrictEqual(R.problems("text", {}), ["not a file of games: no list of games in it"]);
   assert.deepStrictEqual(R.problems([aGame()], {kinds: KINDS, wheels: WHEELS}), [], "a bare list of games is read too");
 });
@@ -409,6 +509,15 @@ test("a record: lists of games are put together by id; the fuller copy stays, an
   fixed.note = "it was third";
   assert.deepStrictEqual([R.merge([[a], [fixed]])[0].place, R.merge([[a], [fixed]])[0].note], [3, "it was third"], "a place put right reaches a list that had the game");
   assert.strictEqual(R.merge([[a, {id: 5}, null, "x"]]).length, 1, "what is no game is left out");
+  /* a copy that was put right later stays, whichever list it comes in: a place that was taken away too */
+  const cleared = R.place(aGame(), 0);
+  cleared.edited = cleared.ended + 60000;
+  assert.strictEqual(R.merge([[a], [cleared]])[0].place, null);
+  assert.strictEqual(R.merge([[cleared], [a]])[0].place, null, "the earlier copy does not put its place back");
+  const again = R.place(aGame(), 1);
+  again.edited = cleared.edited + 60000;
+  assert.deepStrictEqual([R.merge([[again], [cleared], [a]])[0].place, R.merge([[a], [cleared], [again]])[0].place], [1, 1]);
+  assert.strictEqual(R.merge([[cleared], [half]])[0].hands.length, 3, "more hands still come first");
 });
 
 test("the reader of the page's files: what the games came to, and every hand on a line", () => {
@@ -426,6 +535,12 @@ test("the reader of the page's files: what the games came to, and every hand on 
   assert.match(text, /1\.96bb {2}20261227-150405-i000 hand 3: BB of 6 \u00b7 15bb \u00b7 QJo \u00b7 BTN all-in \u2192 fold; you: call$/m);
   assert.match(text, /chosen by hand in 2 of 4 hands with cards\. In 2 the page's "nobody in" stood/);
   assert.deepStrictEqual(Games.sum([]), ["No games."]);
+  /* whole percentages keep their zeros */
+  assert.match(Games.sum([aGame()]).join("\n"), /prizes of 1\.5 buy-ins for 1 paid in: \+0\.5, \+50% of a buy-in a game/);
+  const lost = [0.1, 0.2, 0.3, 0.4, 0.6].map((rnd, i) => R.place(aGame({later: 1e6 * (i + 1), rnd}), 4 + (i % 3)));
+  assert.match(Games.sum(lost).join("\n"), /prizes of 0 buy-ins for 5 paid in: -5, -100% of a buy-in a game/);
+  const six6 = R.newGame({now: 1000, zone: 0, page: 11, game: "x6", prizes: Coach.GAMES.x6.prizes, rnd: 0.3});
+  assert.match(Games.sum([R.finish(six6, {now: 5000, place: 1})]).join("\n"), /prizes of 4 buy-ins for 1 paid in: \+3, \+300% of a buy-in a game\n +an even player gets 0% with the wheels these games had/);
   const lines = Games.hands(games, {});
   assert.strictEqual(lines.length, 2 * 4);
   assert.match(lines[0], /^20261227-150405-i000 {2}2026-12-27 09:04 {2}x4 {2}2nd, 1\.5 buy-ins {2}3 hands {2}\$5 {2}"a note"$/, "the day and the hour are the player's own: six hours behind UTC");
