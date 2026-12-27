@@ -6,14 +6,18 @@
    stays alive while it thinks.  It asks nobody for anything.
 
    The table is kept in the order of play: with six players UTG, HJ, CO, BTN, SB, BB (fewer lose the first
-   ones); a player is a place in that order. */
+   ones); a player is a place in that order.
+
+   A game can be recorded (six/record.js says what a record holds): its start, every hand as it stood here
+   when the next one was asked for, and the place it ended in.  The record stays in the browser until it is
+   downloaded or copied; the page still reads nothing but what is tapped. */
 (function () {
   "use strict";
 
-  const PAGE = 10;
+  const PAGE = 11;
   const CLASSIC = window.MENLO_CLASSIC == null ? "classic.html" : window.MENLO_CLASSIC;      // the earlier guide, where there is one beside this page
   const RANKS = "AKQJT98765432";
-  const G = window.Spin6Coach, GAMES = G.GAMES, PROFILES = G.PROFILES;
+  const G = window.Spin6Coach, GAMES = G.GAMES, PROFILES = G.PROFILES, R = window.Spin6Record;
   let E = null, C = null;
 
   const MARK = '<svg class="mark" viewBox="0 0 40 40" role="img" aria-label="Menlo Bet"><rect width="40" height="40" rx="9" fill="#FFD60A"/>' +
@@ -50,6 +54,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const set = (patch) => ` data-set="${esc(JSON.stringify(patch))}"`;
   const pct = (x) => Math.round(100 * x) + "%";
+  const prizeWords = (prizes) => prizes.join(", ").replace(/, ([^,]*)$/, " and $1");
   const bbText = (x) => (Math.round(x * 10) / 10) + "bb";
   const signed = (x) => (x >= 0 ? "+" : "&minus;") + Math.abs(x).toFixed(2) + "bb";
   const names = (st) => G.seatNames(st.n);
@@ -152,7 +157,7 @@
       askKey = key; ask = tableOf(state).ask(queryOf(state)); plan = null;
       plain = kinds(state) ? tableOf(Object.assign({}, state, {prof: state.prof.map(() => "std")})).ask(queryOf(state)) : null;
     }
-    if (!timer && !settled()) timer = setTimeout(work, 0);
+    if (!timer && (!settled() || owed.length)) timer = setTimeout(work, 0);
   }
   function work() {
     timer = null;
@@ -168,7 +173,22 @@
       if (t.advance(plan.run, SLICE)) drawAnswer(); else timer = setTimeout(work, 0);
       return;
     }
-    if (plain && !plain.ready) { if (plain.step(SLICE)) drawAnswer(); else timer = setTimeout(work, 0); }
+    if (plain && !plain.ready) { if (plain.step(SLICE)) drawAnswer(); else timer = setTimeout(work, 0); return; }
+    if (owed.length) { pay(); if (!timer && owed.length) timer = setTimeout(work, 0); }
+  }
+  /* Answers the record is owed: a hand that was put away before its answer was worked out.  They are worked
+     out once the table on the page has its own answer, and written into the record then. */
+  let owed = [];
+  function pay() {
+    const o = owed[0];
+    if (!o.ask.ready) { o.ask.step(SLICE); return; }
+    if (o.plain && !o.plain.ready) { o.plain.step(SLICE); return; }
+    owed.shift();
+    const out = o.ask.answer(), base = o.plain && !o.plain.answer().none ? o.plain.answer() : null;
+    if (out.none) return;
+    o.hand.page = R.answer({play: out.code[o.h], delta: out.delta[o.h], close: out.close[o.h], size: out.size, solid: base ? base.code[o.h] : null, line: o.hand.line});
+    if (rec.cur === o.game) keepNow(); else if (rec.games.includes(o.game)) keepGames();
+    $("games").innerHTML = gamesHtml();
   }
   /* the answer at a table of solid players, once it is there (null: every player is solid, or not yet) */
   function standard() {
@@ -322,7 +342,8 @@
       <div class="field game">
         <div class="head"><span class="eyebrow">The wheel</span><span class="hint">what the game pays</span></div>
         <div class="chips">${chipRow(Object.keys(GAMES).map((k) => [k, GAMES[k].label]), st.game, "game")}</div>
-        <p class="hint subhint">${g.label} pays ${g.prizes.join(", ").replace(/, ([^,]*)$/, " and $1")} buy-ins &middot; blinds up every ${g.level}</p>
+        <p class="hint subhint">${g.label} pays ${prizeWords(g.prizes)} buy-ins &middot; blinds up every ${g.level}</p>
+        ${rec.cur ? "" : '<button class="recstart" data-rec="start"><i class="dot"></i><b>Record a game</b><span>keeps every hand you enter, and how the game ended</span></button>'}
       </div>
       <div class="field">
         <div class="head"><span class="eyebrow">Your cards</span><span class="hint">tap two ranks, or a hand in the chart</span></div>
@@ -464,6 +485,7 @@
         <p><b>Which kind a player is</b>, once you have seen it twice. For chips: near the money, called an all-in with a hand that is a call for the chips in the pot and not for the prizes (under a call the page gives both: what it needs, and what it would need by chips alone). Solid: near the money, folded hands like that, round after round. Tight: folds round after round from the first hand and shows only strong hands. Calls wide: showed a weak hand after calling an all-in early in the game too. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Unknown.</p>
         <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand for a game without an ante; they are not solved. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
         <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score. Against: the players of its spots are unknown (as at a table you sit down at), solid, play for chips, or are each one of the two (the question says who); each choice keeps its own score. Leaving the drill (the same button) leaves its last spot on the page, the kinds of its players with it, so that you can look at the whole chart; Reset puts every choice back.</p>
+        <p><b>Recording a game</b> (the button under the wheel): the table is set to the start of a game, six players with the wheel's starting stack, nothing known of anybody. From then on every Next hand puts the hand away as it stood on the page: the stacks, the kinds of player, your cards, what happened, the page's answer and, if you tapped it under the answer, what you played. Finish asks for your place and keeps the game. The list of kept games shows what they came to; tap a game for its hands, and a hand to see it on the page again. The games are kept in this browser and nowhere else: the file (Download, or Copy) is the copy that lasts. A record says what the page was asked, so a hand you did not enter, or a raise in front of you that you did not tap, is not in it; the poker site's own hand history has those.</p>
         <p><b>Checked</b> against an exact solver that deals real cards: on tables of three to six players with these prizes the answers differ by less than a thousandth of a big blind a decision on average. What it does not know: play after the flop, and that the blinds go up (the blinds clock shows what waiting costs).</p>
         <p>A study aid. GGPoker and most other sites do not allow charts or outside help while you play for real money.</p>
       </div></details>`;
@@ -471,9 +493,13 @@
 
   function drawTop(st) {
     const nm = names(st), next = nm[(st.seat - 1 + st.n) % st.n], drill = $("btn-drill"), reset = $("btn-reset"), go = $("btn-next");
-    drill.textContent = st.drill ? "Leave" : "Drill";
-    drill.classList.toggle("undo", !!st.drill);
-    drill.setAttribute("aria-label", st.drill ? "Leave the drill" : "Drill: random spots, your play first");
+    /* while a game is being recorded its table stays on the page: the drill's button is the way to end it */
+    const recording = !!rec.cur;
+    drill.innerHTML = recording ? (recUi.form ? "Back" : '<i class="dot"></i>Finish') : st.drill ? "Leave" : "Drill";
+    drill.classList.toggle("undo", !!st.drill && !recording);
+    drill.classList.toggle("rec", recording);
+    if (recording) { drill.dataset.rec = "form"; delete drill.dataset.act; } else { drill.dataset.act = "drill"; delete drill.dataset.rec; }
+    drill.setAttribute("aria-label", recording ? (recUi.form ? "Back to the game" : "Finish the game that is being recorded") : st.drill ? "Leave the drill" : "Drill: random spots, your play first");
     reset.innerHTML = undo ? "Undo" : RESET_ICON + "<span>Reset</span>";
     reset.classList.toggle("undo", !!undo);
     reset.dataset.act = undo ? "undo" : "reset";
@@ -561,7 +587,7 @@
     return `<div class="card drill"><div class="head"><span class="eyebrow">Drill</span><span class="hint">${score}</span></div>
       <div class="sub against"><span class="eyebrow">Against</span><div class="chips">${tables}</div></div>
       ${mapHtml(st, true)}
-      <p class="hint center">${GAMES[st.game].label} pays ${GAMES[st.game].prizes.join(", ").replace(/, ([^,]*)$/, " and $1")} buy-ins &middot; you are ${nm[st.seat]} with ${bbText(st.stacks[st.seat])}</p>
+      <p class="hint center">${GAMES[st.game].label} pays ${prizeWords(GAMES[st.game].prizes)} buy-ins &middot; you are ${nm[st.seat]} with ${bbText(st.stacks[st.seat])}</p>
       ${body}</div>`;
   }
   function drillSay(said) {
@@ -580,6 +606,257 @@
     const fine = state.line === "open" && said === "ALLIN" && (code === "RAISE" || code === "RAISE_CALL") && delta > 0;
     d.said = said; d.same = same; d.right = same || fine || !!out.close[d.hand]; d.cost = cost;
     d.score.n++; if (d.right) d.score.right++; d.score.lost += cost;
+  }
+
+  /* ---------- the record of a game: its start, every hand as it stood here, how it ended ---------- */
+
+  /* Kept in the browser under names of their own, beside the page's choices: the games that are over, and
+     the one being recorded (with the buy-in, which stays from game to game, and when the file was last taken
+     out).  A page that knows nothing of them (the site gone back a page) leaves them alone. */
+  const GAMES_KEPT = "menlo.six.games.v1", NOW_KEPT = "menlo.six.game.v1";
+  const BUYINS = [0.25, 1, 3, 5, 10, 20];
+  const PLAYED = {FOLD: "Fold", CHECK: "Check", CALL: "Call", RAISE: "Raise", ALLIN: "All-in"};
+  const rec = {games: [], cur: null, buyin: null, outAt: 0, lostGames: false, lostNow: false};
+  /* what the recorder's part of the page shows for the moment: form (how did it end?), done (the game just
+     kept), open (the game whose hands show), all (every game listed), sure (a deed that wants a second tap),
+     note, text (the file to copy by hand), copied, view (the recorded hand that is on the page) */
+  let recUi = {};
+
+  const num = (x) => String(Math.round(x * 100) / 100);
+  const plus = (x) => (x > 0 ? "+" : x < 0 ? "&minus;" : "") + num(Math.abs(x));
+  const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const clockTime = (t) => new Date(t).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+  const dayTime = (t) => new Date(t).toLocaleDateString([], {day: "numeric", month: "short"}) + ", " + clockTime(t);
+  const startStack = (game) => GAMES[game].chips / 20;                  // the first level is 10/20
+  const blank = () => ({did: {}, open: null, set: false});            // what is known of the hand on the page beside the page's choices
+  const gameOf = (id) => rec.games.find((g) => g.id === id) || null;
+
+  function put(name, value, flag) { try { localStorage.setItem(name, JSON.stringify(value)); rec[flag] = false; } catch (e) { rec[flag] = true; } }
+  const keepGames = () => put(GAMES_KEPT, rec.games, "lostGames");
+  const keepNow = () => put(NOW_KEPT, {cur: rec.cur, buyin: rec.buyin, outAt: rec.outAt}, "lostNow");
+  function loadRec() {
+    /* what cannot be read is set aside under a name of its own before anything is written over it */
+    const aside = (name, raw) => { try { if (raw != null) localStorage.setItem(name + ".unreadable", raw); } catch (e) { /* no room: it stays where it is until the next game is kept */ } };
+    const read = (name) => {
+      let raw = null;
+      try { raw = localStorage.getItem(name); return raw == null ? null : JSON.parse(raw); } catch (e) { aside(name, raw); return null; }
+    };
+    const games = read(GAMES_KEPT), now = read(NOW_KEPT), list = Array.isArray(games) ? games.filter(R.whole) : [];
+    if (games != null && (!Array.isArray(games) || list.length !== games.length)) aside(GAMES_KEPT, JSON.stringify(games));
+    rec.games = list;
+    rec.cur = now && R.whole(now.cur) ? now.cur : null;
+    if (rec.cur) rec.cur.pending = Object.assign(blank(), rec.cur.pending);
+    rec.buyin = now && BUYINS.includes(now.buyin) ? now.buyin : null;
+    rec.outAt = now && now.outAt > 0 ? now.outAt : 0;
+  }
+
+  /* a game starts: six players with the wheel's starting stack, nothing known of anybody; your seat stays */
+  function recStart() {
+    const g = GAMES[state.game];
+    Object.assign(state, {n: 6, stacks: Array(6).fill(startStack(state.game)), prof: Array(6).fill(NOBODY), r1: null, r2: null, suited: false,
+                          line: "open", who: [], edit: null, drill: null});
+    rec.cur = R.newGame({now: Date.now(), zone: new Date().getTimezoneOffset(), page: PAGE, game: state.game, prizes: g.prizes, buyin: rec.buyin});
+    rec.cur.pending = blank();
+    recUi = {};
+    keepNow();
+  }
+  /* the page's answer for the hand on the page, as the record keeps it; null while it is not worked out */
+  function recAnswer(h) {
+    if (h == null || !ask || !ask.ready) return null;
+    const out = ask.answer();
+    if (out.none) return null;
+    const calls = planCalls(), base = standard();
+    return R.answer({play: out.code[h], delta: out.delta[h], close: out.close[h], size: out.size, calls: calls ? calls[h] : null,
+                     solid: base ? base.code[h] : null, line: state.line});
+  }
+  /* the hand on the page, as the record keeps it */
+  function recHand() {
+    const st = state, cur = rec.cur, pend = cur.pending, h = handIndex(st), name = h == null ? null : handName(h);
+    const first = st.line === "re_allin" && pend.open && pend.open.hand === name ? pend.open.page : null;
+    return R.hand({no: cur.hands.length + 1, t: Date.now(), game: st.game, n: st.n, seat: st.seat, stacks: st.stacks, kinds: st.prof, hand: name,
+                   line: st.line, who: st.who, size: st.size, set: pend.set, page: recAnswer(h), first, did: pend.did[st.line]});
+  }
+  function recPut() {
+    const hand = recHand(), h = handIndex(state);
+    /* put away before the page had its answer: the record gets it when it is worked out */
+    if (hand.hand && ask && !ask.ready) owed.push({game: rec.cur, hand, h, ask, plain});
+    rec.cur.hands.push(hand); rec.cur.pending = blank();
+  }
+  /* a recorded hand back on the page: the table as it stood, the cards, what happened */
+  function showHand(h) {
+    const [r1, r2, suited] = R.cards(h.hand);
+    Object.assign(state, {game: GAMES[h.game] ? h.game : state.game, n: h.n, seat: h.seat, stacks: h.stacks.slice(), prof: h.kinds.map((k) => (PROFILES[k] ? k : NOBODY)),
+                          r1, r2, suited, line: h.line, who: (h.who || []).slice(), size: h.size || state.size, edit: null, drill: null});
+  }
+  /* the last hand that was put away comes back, to be put right and put away again */
+  function recBack() {
+    const cur = rec.cur, h = cur && cur.hands.pop();
+    if (!h) return;
+    owed = owed.filter((o) => o.hand !== h);
+    showHand(h);
+    cur.pending = {did: h.did ? {[h.line]: h.did} : {}, open: h.first ? {hand: h.hand, page: h.first} : null, set: !!h.set};
+    keepNow();
+  }
+  /* the game is over: place 1 to 6, or 0 where it is kept without one.  The hand on the page is its last. */
+  function recFinish(place) {
+    const cur = rec.cur;
+    if (!cur) return;
+    if (handIndex(state) != null) recPut();
+    delete cur.pending;
+    R.finish(cur, {now: Date.now(), place, game: state.game, prizes: GAMES[state.game].prizes, buyin: rec.buyin, note: recUi.note});
+    rec.games.push(cur); rec.cur = null; recUi = {done: cur.id};
+    keepGames(); keepNow();
+  }
+  /* Next hand: while a game is recorded, the hand on the page is put away first */
+  function goNext() { if (rec.cur) recPut(); nextHand(); if (rec.cur) keepNow(); }
+
+  const recText = () => R.write(R.file(rec.games, {now: Date.now(), page: PAGE}));
+  function recDownload() {
+    const text = recText();
+    try {
+      const a = document.createElement("a"), url = URL.createObjectURL(new Blob([text], {type: "application/json"}));
+      a.href = url; a.download = R.fileName(Date.now()); a.style.display = "none";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      rec.outAt = Date.now(); keepNow();
+    } catch (e) { recUi.text = text; }               // no files from here: the text itself, to copy by hand
+  }
+  function recCopy() {
+    const text = recText(), byHand = () => { recUi.text = text; render(); };
+    try { navigator.clipboard.writeText(text).then(() => { recUi.copied = true; rec.outAt = Date.now(); keepNow(); render(); }, byHand); } catch (e) { recUi.text = text; }
+  }
+  /* the nearest hand with cards before or after one of a kept game */
+  function near(g, no, step) {
+    for (let k = no + step; k >= 1 && k <= g.hands.length; k += step) if (g.hands[k - 1].hand) return k;
+    return 0;
+  }
+  const viewed = () => { const v = recUi.view, g = v && gameOf(v.id), h = g && g.hands[v.no - 1]; return h ? {g, h} : null; };
+
+  function recClick(what) {
+    const [act, a, b] = what.split(":"), sure = recUi.sure;
+    recUi.sure = null; recUi.copied = false; recUi.text = null;
+    if (act !== "load") recUi.view = null;
+    forget();
+    if (act === "start") { if (!rec.cur) { recStart(); window.scrollTo({top: 0}); } }
+    else if (act === "form") { if (rec.cur) { recUi.form = !recUi.form; if (recUi.form) window.scrollTo({top: 0}); } }
+    else if (act === "back") recBack();
+    else if (act === "place") { recFinish(+a); window.scrollTo({top: 0}); }
+    else if (act === "drop") { if (sure === "drop") { owed = owed.filter((o) => o.game !== rec.cur); rec.cur = null; recUi = {}; keepNow(); } else recUi.sure = "drop"; }
+    else if (act === "fix") { const g = gameOf(a); if (g) { R.place(g, g.place === +b ? 0 : +b); keepGames(); } }
+    else if (act === "close") recUi.done = null;
+    else if (act === "did") { if (rec.cur) { const p = rec.cur.pending.did; p[state.line] = p[state.line] === a ? null : a; keepNow(); } }
+    else if (act === "buyin") { rec.buyin = rec.buyin === +a ? null : +a; keepNow(); }
+    else if (act === "open") recUi.open = recUi.open === a ? null : a;
+    else if (act === "more") recUi.all = true;
+    else if (act === "load") { const g = gameOf(a), h = g && g.hands[+b - 1]; if (h && !rec.cur) { showHand(h); recUi.view = {id: a, no: +b}; recUi.done = null; window.scrollTo({top: 0}); } }
+    else if (act === "del") { if (sure === "del:" + a) { rec.games = rec.games.filter((g) => g.id !== a); if (recUi.done === a) recUi.done = null; keepGames(); } else recUi.sure = "del:" + a; }
+    else if (act === "all") { if (sure === "all") { rec.games = []; recUi = {}; keepGames(); } else recUi.sure = "all"; }
+    else if (act === "file") recDownload();
+    else if (act === "copy") recCopy();
+    render();
+  }
+
+  function placesHtml(prizes, on, what) {
+    return `<div class="places">${R.ORDINAL.map((o, i) => `<button class="place${on === i + 1 ? " on" : ""}${prizes && prizes[i] ? " paid" : ""}" aria-pressed="${on === i + 1}" data-rec="${what}:${i + 1}"><b>${o}</b><i>${prizes && prizes[i] ? num(prizes[i]) : "&ndash;"}</i></button>`).join("")}</div>`;
+  }
+  const wheelOf = (g) => (GAMES[g.game] ? GAMES[g.game].label : String(g.game));
+  const lostHtml = () => (rec.lostNow || rec.lostGames ? '<p class="recwarn">This browser is not keeping the record (a private window, or its store is full). Download the file before you close the page.</p>' : "");
+  /* under the bar at the top: the game being recorded, the question how it ended, or the game just kept */
+  function recHtml(st) {
+    const cur = rec.cur;
+    if (cur && recUi.form) {
+      const g = GAMES[st.game], last = handIndex(st) != null, hands = cur.hands.length + (last ? 1 : 0);
+      return `<div class="card recform" role="group" aria-label="How the game ended">
+        <div class="head"><span class="eyebrow">How did the game end?</span><span class="hint">${g.label} pays ${prizeWords(g.prizes)} buy-ins</span></div>
+        ${placesHtml(g.prizes, null, "place")}
+        <p class="hint subhint">Tap your place and the game is kept: ${count(hands, "hand")}${last ? ", the one on the page as its last" : ""}.${st.n > 2 ? ` Out with ${st.n} at the table is ${R.ORDINAL[st.n - 1]}.` : ""}</p>
+        <input class="recnote" data-note type="text" maxlength="200" placeholder="A note (optional)" value="${esc(recUi.note || "")}" aria-label="A note on this game">
+        <div class="recacts"><button class="mini" data-rec="form">Back to the game</button><button class="mini" data-rec="place:0">Keep it without a place</button>
+          <button class="mini${recUi.sure === "drop" ? " hot" : ""}" data-rec="drop">${recUi.sure === "drop" ? "Tap again: the game is gone" : "Throw it away"}</button></div>${lostHtml()}</div>`;
+    }
+    if (cur) {
+      const n = cur.hands.length;
+      return `<div class="recbar" role="status"><span class="live"><i class="dot"></i><b>Recording</b><span>hand ${n + 1} &middot; ${GAMES[st.game].label}<span class="roomy"> &middot; since ${esc(dayTime(cur.started))}</span></span></span>
+        <span class="recacts">${n ? `<button class="mini" data-rec="back">Take back hand ${n}</button>` : ""}<button class="mini go roomy" data-rec="form">Finish the game</button></span></div>${lostHtml()}`;
+    }
+    const g = recUi.done ? gameOf(recUi.done) : null;
+    if (g) {
+      const how = g.place ? `${R.ORDINAL[g.place - 1]}: ${g.prize ? num(g.prize) + " buy-ins" : "no prize"}` : "no place";
+      return `<div class="card recform done" role="group" aria-label="The game that was kept">
+        <div class="head"><span class="eyebrow">Kept</span><span class="hint">${esc(wheelOf(g))} &middot; ${count(g.hands.length, "hand")} &middot; ${how}</span></div>
+        ${placesHtml(g.prizes, g.place, "fix:" + g.id)}
+        <p class="hint subhint">Not the right place? Tap the right one (the same again: no place).</p>
+        <div class="recacts"><button class="mini go" data-rec="start"><i class="dot"></i>Record the next game</button><button class="mini" data-rec="close">Close</button></div>${lostHtml()}</div>`;
+    }
+    return lostHtml();
+  }
+  /* a kept game's own part of the list: its place, its hands, a note */
+  function gameHtml(g) {
+    const can = !rec.cur;               // while a game is being recorded its table stays on the page
+    const hands = g.hands.map((h) => {
+      const j = R.judge(h), cls = j && !j.same && !j.fine ? " miss" : "", text = `<b>${h.no}</b><span>${esc(R.words(h))}</span>`;
+      return can && h.hand ? `<button class="hrow${cls}" data-rec="load:${g.id}:${h.no}">${text}</button>` : `<span class="hrow${cls}">${text}</span>`;
+    }).join("");
+    const sure = recUi.sure === "del:" + g.id;
+    return `<div class="gbody">${placesHtml(g.prizes, g.place, "fix:" + g.id)}
+      ${hands ? `<div class="hands">${hands}</div>${can ? '<p class="hint subhint">Tap a hand to see it on the page again.</p>' : ""}` : '<p class="hint subhint">No hand was entered.</p>'}
+      <input class="recnote" data-gnote="${g.id}" type="text" maxlength="200" placeholder="A note (optional)" value="${esc(g.note || "")}" aria-label="A note on this game">
+      <div class="recacts"><button class="mini${sure ? " hot" : ""}" data-rec="del:${g.id}">${sure ? "Tap again: the game is gone" : "Delete this game"}</button></div></div>`;
+  }
+  /* the games that were kept: what they came to, the list, the file */
+  function gamesHtml() {
+    const games = rec.games, cur = rec.cur, head = '<div class="head"><span class="eyebrow">Recorded games</span><span class="hint">kept in this browser</span></div>';
+    const buyin = `<div class="sub"><span class="eyebrow">Buy-in</span><div class="chips">${BUYINS.map((b) => `<button class="chip small${rec.buyin === b ? " on" : ""}" aria-pressed="${rec.buyin === b}" data-rec="buyin:${b}">$${b}</button>`).join("")}</div></div>`;
+    const start = cur ? '<button class="mini go" data-rec="form">Finish the game</button>' : '<button class="mini go" data-rec="start"><i class="dot"></i>Record a game</button>';
+    if (!games.length) {
+      return `<div class="card games">${head}
+        <p class="recsum">${cur ? "The game being recorded comes here when it is finished." : "Record a game and the page keeps it: when it started, every hand you enter with the answer it got, and how it ended."}</p>
+        ${buyin}<div class="recacts">${start}</div></div>`;
+    }
+    const s = R.summary(games), lines = [];
+    lines.push(count(s.games, "game") + (s.games > s.placed ? ` (${s.games - s.placed} without a place)` : "") +
+               (s.placed ? `: ${s.paid} in the money. Prizes of ${num(s.won)} buy-ins for ${s.placed} paid in: ${plus(s.net)}.` : "."));
+    if (s.placed > 1) lines.push(R.ORDINAL.map((o, i) => (s.places[i] ? `${o} &times;${s.places[i]}` : "")).filter(Boolean).join(" &middot; "));
+    if (s.said) lines.push(`Your play was said in ${count(s.said, "hand")}: the page's in ${s.same}` + (s.fine ? `, as good in ${s.fine}` : "") + (s.other ? `, another in ${s.other}` + (s.lost > 0 ? ` (${s.lost.toFixed(2)}bb given up)` : "") : "") + ".");
+    const order = games.slice().reverse(), shown = recUi.all ? order : order.slice(0, 5);
+    const rows = shown.map((g) => {
+      const open = recUi.open === g.id, placed = g.place >= 1;
+      return `<div class="grow${open ? " open" : ""}"><button class="ghead" data-rec="open:${g.id}" aria-expanded="${open}"><span class="when">${esc(dayTime(g.started))}</span><span class="wheel">${esc(wheelOf(g))}</span>` +
+        `<b class="${g.prize > 0 ? "paid" : ""}">${placed ? R.ORDINAL[g.place - 1] : "&ndash;"}</b><span class="net">${placed ? plus((g.prize || 0) - 1) : ""}</span><span class="hn">${count(g.hands.length, "hand")}</span></button>${open ? gameHtml(g) : ""}</div>`;
+    }).join("");
+    const fresh = games.filter((g) => (g.ended || g.started) > rec.outAt).length;
+    return `<div class="card games">${head}
+      ${lines.map((t) => `<p class="recsum">${t}</p>`).join("")}
+      <div class="glist">${rows}</div>${order.length > shown.length ? `<button class="more" data-rec="more">All ${order.length} games</button>` : ""}
+      ${buyin}
+      <div class="recacts">${start}<button class="mini" data-rec="file">Download the file</button><button class="mini" data-rec="copy">${recUi.copied ? "Copied" : "Copy it"}</button>
+        <button class="mini${recUi.sure === "all" ? " hot" : ""}" data-rec="all">${recUi.sure === "all" ? `Tap again: all ${games.length} are gone` : "Delete all"}</button></div>
+      <p class="hint subhint">${fresh ? `${count(fresh, "game")} since the file was last taken. ` : ""}The games are kept in this browser and nowhere else: the file is the copy that lasts.</p>
+      ${recUi.text ? `<textarea class="rectext" readonly rows="6" aria-label="The file's text, to copy by hand">${esc(recUi.text)}</textarea>` : ""}${lostHtml()}</div>`;
+  }
+  /* under the answer: what you played, one tap, while a game is recorded; or the recorded hand that is on the page */
+  function verdict(j) {
+    if (!j) return "";
+    if (j.same) return "The page's play.";
+    if (j.fine) return "Not the page's play, and as good.";
+    return j.cost > 0 ? `Not the page's play: it gives up ${j.cost.toFixed(2)}bb.` : "Not the page's play.";
+  }
+  function playedHtml(st) {
+    const view = recUi.view ? viewed() : null;
+    if (view) {
+      const {g, h} = view, j = R.judge(h), before = near(g, h.no, -1), after = near(g, h.no, 1);
+      const was = h.page ? `The page then: ${R.playWord(h.page.play, h.line)}${h.page.size ? " to " + h.page.size + "bb" : ""}.` : "The answer was not worked out when the hand was put away.";
+      const you = h.did ? ` You played: ${R.playWord(h.did, h.line)}${j && !j.same ? (j.fine ? ", as good" : j.cost > 0 ? `, which gave up ${j.cost.toFixed(2)}bb` : "") : ""}.` : "";
+      return `<div class="played view" role="group" aria-label="A recorded hand"><span class="eyebrow">Hand ${h.no} of ${g.hands.length} &middot; ${esc(dayTime(g.started))}</span>
+        <span class="hint">${was}${you}</span><span class="recacts">${before ? `<button class="mini" data-rec="load:${g.id}:${before}">&larr; Hand ${before}</button>` : ""}${after ? `<button class="mini" data-rec="load:${g.id}:${after}">Hand ${after} &rarr;</button>` : ""}</span></div>`;
+    }
+    const cur = rec.cur, h = handIndex(st);
+    if (!cur || st.drill || h == null || (ask && ask.ready && ask.answer().none)) return "";
+    const did = cur.pending.did[st.line] || null, page = recAnswer(h);
+    const say = did && page ? verdict(R.judge({line: st.line, did, page})) : "";
+    return `<div class="played" role="group" aria-label="What you played"><span class="eyebrow">You played</span>
+      <div class="chips">${R.options(st.line, st.seat === st.n - 1).map((o) => `<button class="chip small${did === o ? " on" : ""}" aria-pressed="${did === o}" data-rec="did:${o}">${PLAYED[o]}</button>`).join("")}</div>
+      ${say ? `<span class="hint">${say}</span>` : ""}</div>`;
   }
 
   /* ---------- state, events ---------- */
@@ -608,7 +885,9 @@
   function drawAnswer() {
     const st = state, drill = st.drill, open = !drill || drill.said != null;
     if (drill) $("inputs").innerHTML = drillHtml(st);
-    $("answer").innerHTML = open ? answerHtml(st) : "";
+    /* while a game is recorded: the answer the page gave first in stays known when the hand goes on */
+    if (rec.cur && !drill && st.line === "open") { const h = handIndex(st), page = recAnswer(h); if (page) rec.cur.pending.open = {hand: handName(h), page}; }
+    $("answer").innerHTML = open ? answerHtml(st) + playedHtml(st) : "";
     $("mini").innerHTML = miniHtml(st);
     drawBar();
     $("clock").innerHTML = drill ? "" : clockHtml(st);
@@ -631,11 +910,18 @@
       if (sel) { const again = box.querySelector(sel); if (again) again.focus({preventScroll: true}); }
     }
     if (!$("notes").innerHTML) $("notes").innerHTML = notesHtml();
+    $("rec").innerHTML = recHtml(state);
+    $("games").innerHTML = gamesHtml();
     drawAnswer();
     save();
   }
   function apply(patch) {
     forget();
+    /* the wheel is known once it has spun: before the first hand of a recorded game is put away, its starting
+       stacks follow it */
+    if ("game" in patch && GAMES[patch.game] && rec.cur && !rec.cur.hands.length && state.n === 6 && state.stacks.every((v) => v === startStack(state.game))) {
+      state.stacks = state.stacks.map(() => startStack(patch.game));
+    }
     Object.assign(state, patch);
     if ("line" in patch && !("who" in patch)) state.who = [];
     render();
@@ -655,11 +941,16 @@
     state.n--; state.who = []; state.edit = null;
   }
   function onClick(event) {
-    const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say],[data-table]");
+    const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say],[data-table],[data-rec]");
     if (!el || el.disabled) return;
     const d = el.dataset;
-    if (d.set) return apply(JSON.parse(d.set));
     if (d.act === "top") { window.scrollTo({top: 0, behavior: "smooth"}); return; }
+    if (d.rec) return recClick(d.rec);
+    /* any other tap: a deed that wanted a second tap is off, and the page is no longer the recorded hand */
+    recUi.sure = null; recUi.copied = false; recUi.view = null;
+    /* what happened was chosen by hand: the record says so */
+    if (rec.cur && (d.who != null || d.caller != null || (d.set && /"(line|who)"/.test(d.set)))) rec.cur.pending.set = true;
+    if (d.set) return apply(JSON.parse(d.set));
     if (d.act !== "undo") forget();
     if (d.rank != null) {
       const i = +d.rank;
@@ -685,33 +976,43 @@
     else if (d.table != null) drillDeal(d.table);
     else if (d.act) {
       if (d.act === "clear") Object.assign(state, {r1: null, r2: null, suited: false});
-      else if (d.act === "next") { if (state.drill) drillDeal(); else nextHand(); }
+      else if (d.act === "next") { if (state.drill) drillDeal(); else goNext(); }
       else if (d.act === "deal") drillDeal();
       else if (d.act === "drill") { if (state.drill) { state.drill = null; Object.assign(state, {r1: null, r2: null, suited: false}); } else drillDeal(); }
       else if (d.act === "fewer") { let k = -1; for (let j = 0; j < state.n; j++) if (j !== state.seat && (k < 0 || state.stacks[j] < state.stacks[k])) k = j; removePlayer(k); }
       else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift(NOBODY); state.seat++; state.n++; state.who = []; state.edit = null; }
-      else if (d.act === "reset") { undo = JSON.stringify(state); state = JSON.parse(JSON.stringify(DEFAULTS)); undoTimer = setTimeout(() => { undo = null; render(); }, 8000); }
+      else if (d.act === "reset") {
+        undo = JSON.stringify(state); state = JSON.parse(JSON.stringify(DEFAULTS));
+        /* a game that is being recorded keeps its wheel, and its start if no hand is put away yet */
+        if (rec.cur) { state.game = JSON.parse(undo).game; if (!rec.cur.hands.length) state.stacks = state.stacks.map(() => startStack(state.game)); }
+        undoTimer = setTimeout(() => { undo = null; render(); }, 8000);
+      }
       else if (d.act === "undo" && undo) { state = JSON.parse(undo); undo = null; clearTimeout(undoTimer); }
     }
     render();
   }
   function onChange(event) {
     const el = event.target;
-    if (el.dataset && el.dataset.stack != null) {
+    if (!el.dataset) return;
+    if (el.dataset.stack != null) {
       const v = parseFloat(el.value);
-      if (v > 0) { state.stacks[+el.dataset.stack] = v; forget(); render(); }
+      if (v > 0) { state.stacks[+el.dataset.stack] = v; recUi.view = null; forget(); render(); }
       else el.value = state.stacks[+el.dataset.stack];
     }
+    /* a note is taken as it is typed, and the page is not drawn again for it: the tap that follows must land */
+    else if (el.dataset.note != null) recUi.note = el.value;
+    else if (el.dataset.gnote != null) { const g = gameOf(el.dataset.gnote); if (g) { g.note = el.value.slice(0, 200); keepGames(); } }
   }
   function onKey(event) {
-    if (event.target.tagName === "INPUT" || event.metaKey || event.ctrlKey || event.altKey || state.drill) return;
+    if (/^(INPUT|TEXTAREA)$/.test(event.target.tagName) || event.metaKey || event.ctrlKey || event.altKey || state.drill || recUi.form) return;
     const k = event.key.toUpperCase(), i = RANKS.indexOf(k);
     if (k.length === 1 && i >= 0) { if (state.r1 == null || state.r2 != null) Object.assign(state, {r1: i, r2: null, suited: false}); else state.r2 = i; }
     else if (k === "S") state.suited = true;
     else if (k === "O") state.suited = false;
-    else if (k === "N") nextHand();
+    else if (k === "N") goNext();
     else if (event.key === "Backspace") Object.assign(state, {r1: null, r2: null, suited: false});
     else return;
+    recUi.sure = null; recUi.view = null;
     forget();
     render();
   }
@@ -720,19 +1021,25 @@
     E = window.Spin6.create(window.SPIN6_EQ, window.SPIN6_THREE);
     C = G.create(E);
     load();
+    loadRec();
+    if (rec.cur) state.drill = null;              // a game that is being recorded has the table
     const root = $("guide");
     /* The bar at the top stays in the window while the page scrolls: Reset and Next hand are always one tap
        away.  While the answer is out of sight the bar shows it in one line where the name was. */
     root.innerHTML = `<header class="top" id="top"><div class="brand">${MARK}<span class="word">Menlo<b>.bet</b></span><span class="sub">Spin &amp; Gold 6-max</span></div>
         <div id="mini" aria-hidden="true"></div>
         <div class="tools"><button class="reset drillbtn" id="btn-drill" data-act="drill"></button><button class="reset" id="btn-reset" data-act="reset"></button><button class="next" id="btn-next" data-act="next"></button></div></header>
+      <section id="rec" aria-label="The game being recorded"></section>
       <div class="cols">
-        <div class="col left"><section id="inputs" aria-label="The spot"></section><section id="notes"></section></div>
+        <div class="col left"><section id="inputs" aria-label="The spot"></section><section id="games" aria-label="Recorded games"></section><section id="notes"></section></div>
         <div class="col right"><section id="answer" aria-live="polite" aria-label="The answer"></section><section id="clock"></section><section id="plan"></section><section id="chart"></section></div>
       </div>
       <p class="foot">Menlo.bet quick guide &middot; Spin &amp; Gold 6-max &middot; a study aid &middot; page ${PAGE}${CLASSIC ? `<br><a href="${CLASSIC}">Tournaments and three-player spins: the earlier guide</a>` : ""}</p>`;
     root.addEventListener("click", onClick);
     root.addEventListener("change", onChange);
+    root.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.note != null) recUi.note = e.target.value; });
+    /* the same page open in another window: what it keeps of the games shows here too */
+    window.addEventListener("storage", (e) => { if (e.key === GAMES_KEPT || e.key === NOW_KEPT) { loadRec(); if (rec.cur) state.drill = null; render(); } });
     root.addEventListener("toggle", (e) => { if (e.target.id === "notes-box") notesOpen = e.target.open; }, true);
     document.addEventListener("keydown", onKey);
     const bar = $("top"), tall = Math.round(bar.getBoundingClientRect().height) || 52;
@@ -746,6 +1053,6 @@
     render();
   }
   window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C,
-                     set(patch) { Object.assign(state, patch); render(); }, handIndex};
+                     set(patch) { Object.assign(state, patch); render(); }, handIndex, record: () => rec, text: recText};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

@@ -1,0 +1,286 @@
+/* Spin & Gold 6-max: the record of a game.
+
+   The page can keep a game as it is entered: when it started, every hand as it stood on the page when the
+   next one was asked for (the table, your cards, what happened, the page's answer and, where you said it,
+   what you played), and how the game ended (your place).  This file says what such a record holds and reads
+   it: the page writes with it, and tools/spin6_games.js reads the files the page hands out.  Nothing here
+   touches the page or its store, and nothing leaves the browser unless you download or copy it.
+
+   A game:  {id, page, started, zone, game, prizes, buyin, hands: [...], ended, place, prize, note}
+     started, ended  milliseconds since 1970 (UTC); zone: the browser's minutes behind UTC when it started
+     game, prizes    the wheel as it was set when the game ended, and what it pays in buy-ins
+     place           1 to 6, or null: kept without a place; prize: what that place paid, in buy-ins
+   A hand:  {no, t, game, n, seat, pos, stacks, kinds, hand, line, who, size, page, first, did}
+     t               when it was put away (the next hand asked for, or the game ended)
+     n, seat, pos    players at the table, your turn in the order of play (0 acts first) and its name
+     stacks, kinds   every player's stack in big blinds at the start of the hand and the kind of player he
+                     was set to, in the order of play (the last two are the blinds); kinds is null at your seat
+     hand            your cards as a hand of the chart ("A7o"), or null: none were entered
+     line, who, size what happened: open (nobody in), limp, raise, allin, re_allin (you raised, then all-ins);
+                     who: the seats it names (the raiser first, then the callers); size: the raise in big blinds
+     set             true where you chose what happened in this hand; left out where the page's own first
+                     guess stood (nobody in; in the big blind an all-in from the seat before it), which says
+                     nothing about what the table did
+     page            the page's answer when the hand was put away: {play, delta, close} and with a small raise
+                     {size, calls}; solid: the play against solid players where the kinds changed it.  null: no
+                     cards, or the answer was not worked out yet
+     first           with re_allin: the answer the page gave first in, where it was seen
+     did             what you said you played (FOLD, CHECK, CALL, RAISE, ALLIN), or null: not said */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Spin6Record = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const WHAT = "menlo-six-games", VERSION = 1;
+  const RANKS = "AKQJT98765432";
+  const NAMES = ["UTG", "HJ", "CO", "BTN", "SB", "BB"];
+  const LINES = ["open", "limp", "raise", "allin", "re_allin"];
+  const PLAYS = ["FOLD", "CHECK", "CALL", "RAISE", "ALLIN"];                    // what a player can say he did
+  const CODES = ["FOLD", "CHECK", "CALL", "LIMP", "RAISE", "RAISE_CALL", "ALLIN"];   // the page's plays
+  const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th", "6th"];
+  const seatNames = (n) => (n === 2 ? ["SB", "BB"] : NAMES.slice(6 - n));
+  const round = (x, digits) => { const p = Math.pow(10, digits); return Math.round(x * p) / p; };
+  const two = (x) => String(x).padStart(2, "0");
+
+  /* a hand of the chart, as it is written: AA, AKs, T9o (the higher card first) */
+  function isHand(text) {
+    if (typeof text !== "string" || !/^[AKQJT2-9]{2}[so]?$/.test(text)) return false;
+    const a = RANKS.indexOf(text[0]), b = RANKS.indexOf(text[1]);
+    return a === b ? text.length === 2 : a < b && text.length === 3;
+  }
+  /* ... and as the page holds it: the two ranks (0 the ace) and whether they are suited */
+  function cards(text) {
+    if (!isHand(text)) return [null, null, false];
+    return [RANKS.indexOf(text[0]), RANKS.indexOf(text[1]), text[2] === "s"];
+  }
+
+  /* the plays a player can say he made, by what happened before him */
+  function options(line, bigBlind) {
+    if (line === "allin" || line === "re_allin") return ["FOLD", "CALL"];
+    if (line === "limp" && bigBlind) return ["CHECK", "RAISE", "ALLIN"];
+    return ["FOLD", "CALL", "RAISE", "ALLIN"];
+  }
+  /* the page's play in the same words: against an all-in its "all-in" is a call that shuts the others out */
+  function said(code, line) {
+    if (code === "LIMP") return "CALL";
+    if (code === "RAISE_CALL") return "RAISE";
+    if (code === "ALLIN" && (line === "allin" || line === "re_allin")) return "CALL";
+    return code;
+  }
+  /* What you played against the page's play.  null: one of the two is not known.  Otherwise
+       same  it is the page's play
+       fine  it is not, and counts as right all the same: a close hand, or an all-in that earns where the page
+             raises small (the page cannot price the one against the other)
+       cost  what it gave up in big blinds' worth of prize money, where the page can price it (an all-in, or the
+             call of one, against a fold or a check); null where it cannot */
+  function judge(hand) {
+    const page = hand && hand.page, did = hand && hand.did;
+    if (!page || !did || !CODES.includes(page.play)) return null;
+    const theirs = said(page.play, hand.line), d = Number(page.delta) || 0;
+    if (did === theirs) return {same: true, fine: true, cost: 0};
+    if (page.close) return {same: false, fine: true, cost: 0};
+    const out = {same: false, fine: false, cost: null};
+    const stay = (p) => p === "FOLD" || p === "CHECK";
+    if (hand.line === "allin" || hand.line === "re_allin") out.cost = Math.abs(d);
+    else if (did === "ALLIN" && stay(theirs)) out.cost = Math.max(0, -d);
+    else if (stay(did) && theirs === "ALLIN") out.cost = Math.max(0, d);
+    else if (hand.line === "open" && theirs === "RAISE") {
+      if (did === "ALLIN") { out.cost = Math.max(0, -d); out.fine = d > 0; }
+      else if (did === "FOLD") out.cost = Math.max(0, d);
+    }
+    if (out.cost != null) out.cost = round(out.cost, 3);
+    return out;
+  }
+
+  /* ---------- writing ---------- */
+
+  function newId(now, rnd) {
+    const d = new Date(now), r = Math.floor((rnd == null ? Math.random() : rnd) * 1679616).toString(36).padStart(4, "0");
+    return `${d.getUTCFullYear()}${two(d.getUTCMonth() + 1)}${two(d.getUTCDate())}-${two(d.getUTCHours())}${two(d.getUTCMinutes())}${two(d.getUTCSeconds())}-${r}`;
+  }
+  function newGame(o) {
+    return {id: newId(o.now, o.rnd), page: o.page, started: o.now, zone: o.zone == null ? null : o.zone, game: o.game,
+            prizes: (o.prizes || []).slice(), buyin: o.buyin == null ? null : o.buyin, hands: [], ended: null, place: null, prize: null, note: ""};
+  }
+  /* a hand as it stood on the page */
+  function hand(o) {
+    const h = {no: o.no, t: o.t, game: o.game, n: o.n, seat: o.seat, pos: seatNames(o.n)[o.seat],
+               stacks: o.stacks.map((v) => round(Number(v), 1)), kinds: o.kinds.map((k, i) => (i === o.seat ? null : k)),
+               hand: isHand(o.hand) ? o.hand : null, line: o.line};
+    if (o.line !== "open") h.who = (o.who || []).slice();
+    if (o.line === "raise" || o.line === "re_allin") h.size = o.size;
+    if (o.set) h.set = true;
+    h.page = h.hand && o.page ? o.page : null;
+    if (o.line === "re_allin" && o.first) h.first = o.first;
+    h.did = h.hand && PLAYS.includes(o.did) ? o.did : null;
+    return h;
+  }
+  /* the page's answer for one hand, as the record keeps it */
+  function answer(o) {
+    const a = {play: o.play, delta: round(Number(o.delta) || 0, 3), close: !!o.close};
+    if ((o.play === "RAISE" || o.play === "RAISE_CALL") && o.size) { a.size = o.size; if (o.calls != null) a.calls = o.calls; }
+    if (o.solid && said(o.solid, o.line) !== said(o.play, o.line)) a.solid = o.solid;
+    return a;
+  }
+  const prizeOf = (prizes, place) => (place >= 1 && prizes && prizes[place - 1] ? prizes[place - 1] : 0);
+  function finish(game, o) {
+    game.ended = o.now;
+    if (o.game) game.game = o.game;
+    if (o.prizes) game.prizes = o.prizes.slice();
+    if (o.buyin !== undefined) game.buyin = o.buyin;
+    place(game, o.place);
+    game.note = String(o.note || "").slice(0, 200);
+    return game;
+  }
+  /* the place a game ended in (1 to 6; anything else: kept without a place) and what it paid */
+  function place(game, p) {
+    game.place = p >= 1 && p <= 6 ? Math.round(p) : null;
+    game.prize = game.place ? prizeOf(game.prizes, game.place) : null;
+    return game;
+  }
+
+  /* ---------- the file the page hands out ---------- */
+
+  function file(games, o) {
+    return {what: WHAT, version: VERSION, page: o.page, exported: o.now, exportedText: new Date(o.now).toISOString(), games};
+  }
+  /* as text: one line for a game's head and one for every hand, so that a file reads and compares by line */
+  function write(f) {
+    const head = Object.assign({}, f);
+    delete head.games;
+    const games = (f.games || []).map((g) => {
+      const top = Object.assign({}, g), hands = g.hands || [];
+      delete top.hands;
+      return "  " + JSON.stringify(top).slice(0, -1) + ',"hands":[' + (hands.length ? "\n" + hands.map((h) => "    " + JSON.stringify(h)).join(",\n") + "\n  " : "") + "]}";
+    });
+    return JSON.stringify(head).slice(0, -1) + ',"games":[' + (games.length ? "\n" + games.join(",\n") + "\n" : "") + "]}\n";
+  }
+  function fileName(now) {
+    const d = new Date(now);
+    return `menlo-six-games-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}.json`;
+  }
+  /* a file's games, whatever it was: the page's file, or a bare list of games */
+  function gamesOf(data) {
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === "object" && Array.isArray(data.games)) return data.games;
+    return null;
+  }
+  /* several lists into one: a game is known by its id, and of two with the same id the one that says more stays */
+  function merge(lists) {
+    const by = new Map();
+    const more = (g) => (g.hands ? g.hands.length : 0) * 4 + (g.place ? 2 : 0) + (g.ended ? 1 : 0);
+    for (const list of lists) for (const g of list) if (whole(g) && (!by.has(g.id) || more(g) > more(by.get(g.id)))) by.set(g.id, g);
+    return Array.from(by.values()).sort((a, b) => a.started - b.started || (a.id < b.id ? -1 : 1));
+  }
+
+  /* ---------- reading ---------- */
+
+  /* enough of a game to show and to keep */
+  const whole = (g) => !!g && typeof g === "object" && typeof g.id === "string" && typeof g.started === "number" && Array.isArray(g.hands);
+
+  /* What is wrong with a file, as sentences; none: it is one this page wrote.  kinds, wheels: the names the
+     page knows (left out: not looked at). */
+  function problems(data, o) {
+    const out = [], kinds = o && o.kinds, wheels = o && o.wheels, games = gamesOf(data);
+    if (!games) return ["not a file of games: no list of games in it"];
+    if (!Array.isArray(data)) {
+      if (data.what !== WHAT) out.push(`what: ${JSON.stringify(data.what)}, not "${WHAT}"`);
+      if (data.version !== VERSION) out.push(`version ${JSON.stringify(data.version)}: this reader knows version ${VERSION}`);
+    }
+    const seen = new Set();
+    games.forEach((g, i) => {
+      const at = `game ${i + 1}` + (g && typeof g.id === "string" ? ` (${g.id})` : ""), say = (text) => out.push(`${at}: ${text}`);
+      if (!whole(g)) { say("no id, start or list of hands"); return; }
+      if (seen.has(g.id)) say("the same id twice");
+      seen.add(g.id);
+      if (wheels && !wheels.includes(g.game)) say(`wheel ${JSON.stringify(g.game)}`);
+      if (!Array.isArray(g.prizes) || g.prizes.some((p) => !(p > 0))) say("prizes");
+      if (!(g.place === null || (Number.isInteger(g.place) && g.place >= 1 && g.place <= 6))) say(`place ${JSON.stringify(g.place)}`);
+      if (g.place && Array.isArray(g.prizes) && g.prize !== prizeOf(g.prizes, g.place)) say(`place ${g.place} is paid ${prizeOf(g.prizes, g.place)}, not ${JSON.stringify(g.prize)}`);
+      if (!g.place && g.prize != null) say("a prize without a place");
+      if (g.ended != null && !(g.ended >= g.started)) say("ended before it started");
+      let last = g.started;
+      g.hands.forEach((h, j) => {
+        const bad = (text) => out.push(`${at}, hand ${j + 1}: ${text}`);
+        if (!h || typeof h !== "object") { bad("not a hand"); return; }
+        if (h.no !== j + 1) bad(`numbered ${JSON.stringify(h.no)}`);
+        if (!(h.t >= last)) bad("put away before the one before it"); else last = h.t;
+        if (!(Number.isInteger(h.n) && h.n >= 2 && h.n <= 6)) { bad(`${JSON.stringify(h.n)} players`); return; }
+        if (!(Number.isInteger(h.seat) && h.seat >= 0 && h.seat < h.n)) { bad(`seat ${JSON.stringify(h.seat)} of ${h.n}`); return; }
+        if (h.pos !== seatNames(h.n)[h.seat]) bad(`seat ${h.seat} of ${h.n} is ${seatNames(h.n)[h.seat]}, not ${JSON.stringify(h.pos)}`);
+        if (!Array.isArray(h.stacks) || h.stacks.length !== h.n || h.stacks.some((v) => !(v > 0))) bad("stacks");
+        if (!Array.isArray(h.kinds) || h.kinds.length !== h.n || h.kinds[h.seat] !== null) bad("kinds of player");
+        else if (kinds && h.kinds.some((k, s) => s !== h.seat && !kinds.includes(k))) bad(`a kind of player this page does not know: ${h.kinds.filter((k) => k !== null && !kinds.includes(k)).join(", ")}`);
+        if (wheels && !wheels.includes(h.game)) bad(`wheel ${JSON.stringify(h.game)}`);
+        if (!(h.hand === null || isHand(h.hand))) bad(`cards ${JSON.stringify(h.hand)}`);
+        if (!LINES.includes(h.line)) { bad(`line ${JSON.stringify(h.line)}`); return; }
+        if (h.line === "open" || h.line === "re_allin" ? h.seat === h.n - 1 : h.seat === 0) bad(`${h.line} from the ${h.pos} seat`);
+        if (h.line !== "open") {
+          const ok = (k) => Number.isInteger(k) && (h.line === "re_allin" ? k > h.seat && k < h.n : k >= 0 && k < h.seat);
+          if (!Array.isArray(h.who) || !h.who.length || !h.who.every(ok) || new Set(h.who).size !== h.who.length) bad(`${h.line}: the seats it names`);
+        }
+        if ((h.line === "raise" || h.line === "re_allin") && !(h.size > 1)) bad(`a raise to ${JSON.stringify(h.size)}`);
+        if (!(h.did === null || PLAYS.includes(h.did))) bad(`played ${JSON.stringify(h.did)}`);
+        if (h.did && !h.hand) bad("a play without cards");
+        if (h.page !== null && !(h.page && CODES.includes(h.page.play) && typeof h.page.delta === "number" && typeof h.page.close === "boolean")) bad("the page's answer");
+        if (h.page && !h.hand) bad("an answer without cards");
+      });
+    });
+    return out;
+  }
+
+  /* what happened, in words: "first in", "BTN all-in", "CO raised to 2bb, BTN called" */
+  function spot(h) {
+    const nm = seatNames(h.n), list = (a) => (a || []).map((k) => nm[k]).join(" and ");
+    switch (h.line) {
+      case "open": return "first in";
+      case "allin": return `${list(h.who)} all-in`;
+      case "raise": return `${nm[h.who[0]]} raised to ${h.size}bb` + (h.who.length > 1 ? `, ${list(h.who.slice(1))} called` : "");
+      case "limp": return `${list(h.who)} only called`;
+      case "re_allin": return `you raised to ${h.size}bb, ${list(h.who)} all-in`;
+    }
+    return String(h.line);
+  }
+  const WORD = {FOLD: "fold", CHECK: "check", CALL: "call", LIMP: "call", RAISE: "raise", RAISE_CALL: "raise", ALLIN: "all-in"};
+  const playWord = (code, line) => WORD[said(code, line)] || String(code).toLowerCase();
+  /* a hand on one line, for a list */
+  function words(h) {
+    const parts = [`${h.pos} of ${h.n}`, `${round(h.stacks[h.seat], 1)}bb`];
+    if (!h.hand) { parts.push("no cards"); return parts.join(" \u00b7 "); }
+    parts.push(h.hand, spot(h));
+    let text = parts.join(" \u00b7 ");
+    if (h.page) text += ` \u2192 ${playWord(h.page.play, h.line)}${h.page.size ? " to " + h.page.size + "bb" : ""}${h.page.close ? " (close)" : ""}`;
+    if (h.did) {
+      const j = judge(h);
+      text += `; you: ${WORD[h.did]}` + (j && !j.same && !j.fine && j.cost > 0 ? ` (${j.cost.toFixed(2)}bb given up)` : "");
+    }
+    return text;
+  }
+
+  /* what a list of games comes to */
+  function summary(games) {
+    const s = {games: 0, placed: 0, places: [0, 0, 0, 0, 0, 0], paid: 0, won: 0, net: 0, hands: 0, cards: 0, answered: 0,
+               said: 0, same: 0, fine: 0, other: 0, lost: 0, unpriced: 0};
+    for (const g of games) {
+      s.games++;
+      if (g.place >= 1 && g.place <= 6) { s.placed++; s.places[g.place - 1]++; s.won += g.prize || 0; if (g.prize > 0) s.paid++; }
+      for (const h of g.hands) {
+        s.hands++;
+        if (h.hand) s.cards++;
+        if (h.page) s.answered++;
+        const j = judge(h);
+        if (!j) continue;
+        s.said++;
+        if (j.same) s.same++;
+        else if (j.fine) s.fine++;
+        else { s.other++; if (j.cost == null) s.unpriced++; else s.lost += j.cost; }
+      }
+    }
+    s.won = round(s.won, 2); s.net = round(s.won - s.placed, 2); s.lost = round(s.lost, 3);
+    return s;
+  }
+
+  return {WHAT, VERSION, LINES, PLAYS, CODES, ORDINAL, seatNames, isHand, cards, options, said, judge, newId, newGame, hand, answer,
+          prizeOf, finish, place, file, write, fileName, gamesOf, merge, whole, problems, spot, words, playWord, summary};
+});

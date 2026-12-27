@@ -22,10 +22,11 @@ TITLE = "Menlo Six: Spin & Gold 6-max"
 SEARCH = ("A poker study guide for six-player Spin & Gold sit and go games. You set the prize wheel, your cards, "
           "your seat, every player's stack in big blinds and kind of player, and what happened before you; the "
           "page works out the play (all-in, raise, call or fold) for that table with the prizes counted, and "
-          "shows the reason and a chart of all 169 hands. A drill deals random spots and keeps score. A dark "
-          "page with yellow accents: a push or fold and ICM trainer.")
+          "shows the reason and a chart of all 169 hands. A drill deals random spots and keeps score, and a "
+          "game can be recorded hand by hand with the place it ended in. A dark page with yellow accents: a "
+          "push or fold and ICM trainer.")
 STYLES = ("guide.css", "six/six.css")
-SCRIPTS = ("six/eq.js", "six/three.js", "six/engine.js", "six/coach.js", "six/six.js")
+SCRIPTS = ("six/eq.js", "six/three.js", "six/engine.js", "six/coach.js", "six/record.js", "six/six.js")
 
 
 def page() -> str:
