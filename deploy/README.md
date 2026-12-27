@@ -89,7 +89,9 @@ notice on the page says so and stays.
 
 The quick guide is not a program. `guide/` holds a page and its tables;
 the web server hands them out as they are, and the page keeps the user's
-choices in their own browser. Nothing is stored on the server.
+choices in their own browser. Nothing is stored on the server. That holds
+for the games the six-player page records from page 11 on as well: they
+stay in the browser that recorded them until the user downloads the file.
 
 **On menlo.bet it is live at `https://menlo.bet/poker/`**, behind a user
 name and password of its own (since 20 November 2026, set up from the Menlo
@@ -121,7 +123,8 @@ To set it up again, or somewhere else:
    `fonts.css`, `fonts/`, `data.js`, `spin.js`). From page 8 it is 22:
    `index.html` is the page for Spin & Gold with six players, with its
    six files in `six/` (`six.js`, `six.css`, `engine.js`, `coach.js`,
-   `eq.js`, `three.js`), and the earlier guide is `classic.html`.
+   `eq.js`, `three.js`), and the earlier guide is `classic.html`. From
+   page 11 it is 23: `six/record.js`, the record of a game, is new.
 2. Put the second block of `deploy/Caddyfile.snippet` inside the site's
    block, with the hash from `caddy hash-password`, then
    `caddy validate --config /etc/caddy/Caddyfile` and `systemctl reload caddy`.
@@ -209,3 +212,11 @@ address, and on a phone. The owner reported the same day that the live page
 shows "page 10" (on which device was not said; nothing else about it was
 reported). A swap back to page 9 is the two folders moved, on the owner's
 word.
+
+Page 11 (commit 6b103f5: a game can be recorded) is in the repository and has
+not gone up: it was asked for in the Menlo Gaming session on 27 December
+2026 and waits for the owner's word there. Against page 10 three files
+change (`index.html`, `six/six.js`, `six/six.css`) and one is new
+(`six/record.js`), 23 files in all. The server needs nothing else: no
+program, no storage, no new header. The page asks only for its own files,
+with the `?v=11` marks.

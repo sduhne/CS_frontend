@@ -1564,8 +1564,8 @@ what a small raise or a limp would have won.
 The quick guide's front page (`guide/index.html`, `guide/six/`) is for GGPoker's Spin & Gold with six players.
 It has the same controls as the earlier guide, but nothing in it is read from tables: the answer is worked
 out in the page for the table as it stands. This section says what the game is, what that does to the play,
-what changes against players who do not fold for the prizes, how the answers are made and what they were
-checked against.
+what changes against players who do not fold for the prizes, how the answers are made, how a game is
+recorded and what all of it was checked against.
 
 ### The game
 
@@ -1867,6 +1867,65 @@ tournament rows, which count a big blind ante):
 - **One more player out means a prize** (three left in a x4 game, four in a x10): every seat but the small
   blind plays the row of the seat before it. Heads-up the button plays four hands in five.
 
+### Recording a game
+
+From page 11 the page can keep a game as it is entered, to be looked at afterwards: how the games ended,
+which hands were played another way than the page said, and, set beside the site's own hand history, what
+the other players did. It keeps what is tapped on the page and nothing else.
+
+- **On the page.** "Record a game" (under the wheel) starts one: six players with the wheel's starting
+  stack (15bb in x4 and x6, 25bb in x8 to x20, 40bb from x100), nothing known of anybody. The wheel is set
+  once it has spun; until the first hand is put away the starting stacks follow it. A hand is entered as
+  always. Under the answer a row asks "You played" (fold, call, raise, all-in; one tap, and it can be left
+  out): the page says whether that is its play and, if not, what it gives up by the page's own numbers.
+  "Next hand" (or the key N) puts the hand away and moves the button on; "Take back hand N" brings the
+  last one back onto the page. A hand without cards is put away too, so the hands keep their count.
+  "Finish" asks how the game ended: one tap on the place, first to sixth, each with what it pays, and a
+  note if wanted. The hand on the page is the game's last. A place can be put right afterwards.
+- **What a record holds** (`guide/six/record.js` has every field). Of a game: an id, the page's number,
+  when it started and ended (UTC, and the browser's time zone), the wheel and what it pays, the buy-in if
+  it was set, the place and what it paid, the note. Of a hand: when it was put away, the players at the
+  table, your seat, every stack and every kind of player, your cards, what happened before you (marked
+  where you chose it; unmarked, it is only the page's first guess, mostly "nobody in"), the page's answer
+  (the play, its number, whether it was close, and the play against solid players where the kinds changed
+  it) and what you said you played. A hand that went on (you raised, then an all-in) keeps both answers.
+- **Where it is kept.** In the browser, under names of its own (`menlo.six.games.v1`; the game that is
+  being recorded under `menlo.six.game.v1`, so a reload keeps it). Nothing is sent anywhere and the server
+  stores nothing. The card "Recorded games" says what the games came to and lists them; a game opens to
+  its hands, and a hand can be put on the page again with one tap. "Download the file" and "Copy it" give
+  the games as a JSON text with a line for every hand. The file is the copy that lasts: a browser that
+  empties its store takes the games with it (a private window does when it is closed; Safari on an iPhone,
+  by its maker's published rule, after seven days of use without a visit to the site), and the card says
+  how many games are newer than the last file. A game takes about 6,000 characters and a browser keeps
+  about 5 MB for a page, some browsers half of that, so a few hundred games fit: the card says so once
+  the games take a good part of it, and the page says so while it records if the browser will not keep
+  anything. Two windows of the page keep one list: each takes what the store holds before it writes.
+- **Reading the files** (`tools/spin6_games.js`). `sum`: places, prizes against buy-ins and how much the
+  games can show, the plays that were said by what happened, seat, stack and players left, and the
+  costliest hands. `hands`: every hand on a line. `check --ask`: every hand asked again of the coach as it
+  answers today; after a change to the solver it says which recorded answers moved. `add`: a file's games
+  put with the ones kept in the repository (`records/six/games.json`), each game once.
+- **What the games can show.**
+  - *Where your play differs from the page's*: after a few games. This is the use for training.
+  - *Results*: slowly. One game swings by about one and a half buy-ins, so 100 games place the return a
+    game within about 15 points of a buy-in either way (one standard error), 400 games within 7.5, and an
+    edge of a few points does not show under a few thousand games. `sum` prints that margin beside the
+    figure.
+  - *The other players*: only with the site's hand history. The record does not know what anybody else
+    held; the history does, at every showdown. How often an all-in near the money is called with a hand
+    that is a call for the chips and not for the prizes is the count nobody has made, and the share behind
+    Unknown (three in ten) stays a guess until it is made.
+- **The hand history is not read yet.** GGPoker lets a player download the hands of their games
+  (PokerCraft). No such file was at hand and its format could not be confirmed from published sources, so
+  no reader was written from memory. A record is made to be matched to one: the game by its start (UTC,
+  with the time zone) and its wheel, a hand by its time, your cards, your seat and the players left. One
+  recorded game and the hand history of the same game are what the reader needs to be built and tested.
+- **What a record is not.** It says what the page was asked, not what happened at the table: the stacks
+  are what was typed, a hand that was not entered has no cards, a raise in front that was not tapped is
+  not in it, and what you played is your word. It has nothing after the flop. It does not read the screen,
+  the poker client or any file, and is not to be made to: a hand history is read after the game, as a
+  review.
+
 ### What it was checked against
 
 - **An exact solver** (`tools/aof_solver.c`, with prizes: the environment variable `AOF_PRIZES`). It plays the
@@ -1903,11 +1962,21 @@ tournament rows, which count a big blind ante):
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 138 checks); at fifteen of them all 169
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 237 checks); at fifteen of them all 169
   answers on the page are compared with the coach asked directly.
-  `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver and the coach to seventeen properties,
-  among them that a player who plays for chips holds the ranges of the game solved for chips, and that the
-  answer against an unknown player is the best reply to the two solutions mixed three parts to seven.
+  `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver, the coach and the record to
+  twenty-five properties, among them that a player who plays for chips holds the ranges of the game solved
+  for chips, and that the answer against an unknown player is the best reply to the two solutions mixed
+  three parts to seven.
+- **The recorder**, in the same browser run: two games recorded through the buttons from "Record a game"
+  to the place (the wheel set after the start, what was played, a hand that goes on, a hand without
+  cards, a hand taken back, a hand put away before its answer was worked out, a reload in the middle, the
+  place put right, a game opened and its hands put on the page again, the buy-in, deleting), what the
+  browser keeps of it (a second window, a window that did not hear the other one write, stored text that
+  is no game, a store that refuses to write, seven hundred games at once), the file by download and by
+  copy. Every answer in that file is asked again of the coach in Node and is the same (7 hands of 7), and
+  the reader's own tests cover a file written and read back, wrong files of every kind refused, and two
+  files put together.
 - **The simulator of whole games** (`tools/spin6_sim.js`) shares the solver with the page and nothing else:
   it has its own deck, hand evaluator, pots and side pots, order of finish and blinds clock. `node
   tools/spin6_sim.js check` (run by the tests) holds it to hands ranked by rule, 8,000 pairs of hands against
@@ -1945,6 +2014,10 @@ tournament rows, which count a big blind ante):
   the ranges of a kind, and the blind levels after 150/300, which GGPoker's list does not give, are assumed.
   What an answer wins there says which answer is better against which players. It is not a forecast.
 - **Nothing here has been measured against results at the table**: what the answers are worth against real
-  players is not known. An even player loses the 7% fee.
+  players is not known. An even player loses the 7% fee. Recorded games are the first way to measure it,
+  and none have been read yet.
+- **A recorded game is what was typed**, kept in one browser until its file is taken. Taking the file was
+  tried in headless Chromium only: on a phone the download may go another way, and "Copy it" is there for
+  that.
 - Checked in headless Chromium on Linux only.
 - A study aid. GGPoker forbids charts and outside help during play.

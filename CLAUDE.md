@@ -422,6 +422,10 @@ node tools/spin6_sim.js check                    # the simulator of whole games,
 node tools/spin6_sim.js bank --wheel x4 --field chips --at 4 --games 400 --out DIR/bank   # games against a table that plays for chips, to four players left; the tables saved (20 minutes on four processors with --shard k/4)
 node tools/spin6_sim.js run --bank DIR/bank --hero icm,unknown,vs:chips --out DIR/from4   # ... played on from there with each answer in each seat (a stopped run carries on with --resume 1; vs:chips:0.5 is page 9's Unknown)
 node tools/spin6_sim.js sum DIR/from4            # what each answer won, in % of a buy-in a game
+node tools/spin6_games.js check FILE --ask       # a file of recorded games: is it whole, and every hand asked again of the coach as it answers today
+node tools/spin6_games.js sum FILE               # ... places, prizes against buy-ins, the plays that were said (no FILE: the games kept in records/six/games.json)
+node tools/spin6_games.js hands FILE --other     # ... every hand on a line; --other: only those played another way than the page said
+node tools/spin6_games.js add FILE               # ... its games put with the kept ones, each game once
 # one answer, as the page works it out (stacks in the order of play: ... BTN, SB, BB; profiles: the other players' kinds, null for solid)
 node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.js'),E=S.create(require('./guide/six/eq.js'),require('./guide/six/three.js')),C=K.create(E),U=K.PROFILES.unknown,a=C.table({stacks:[9,6,5],prizes:[2.5,1.5],profiles:[null,U,U]}).ask({hero:0,line:'open'});while(!a.step(1000));const o=a.answer(),h=E.HAND_INDEX['K7o'];console.log(o.code[h],o.delta[h].toFixed(2))"
 ```
@@ -525,6 +529,37 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   a score of its own: Unknown (as at a table one sits down at), Solid, For chips, or Mixed (each player one
   of the two, and the question says who). Hands the kinds change are dealt more often. This is what to
   point the user to for training: Unknown first, then Solid against For chips to learn what a tag changes.
+- **Recording a game** (page 11; the user asked for it on 27 December 2026, to see later what can be
+  improved, "maybe combined with the poker history of the games"). The playbook, "Recording a game", has
+  what a record holds.
+  - On the page: "Record a game" under the wheel (six players, the wheel's starting stack, everybody
+    Unknown); every hand as always, and under the answer one tap for what they played; "Next hand" puts the
+    hand away; "Finish" asks the place, first to sixth. "Take back hand N" corrects the last hand.
+  - The games stay in the user's browser and nowhere else. "Download the file" or "Copy it" in the card
+    "Recorded games" is how they reach this session: ask for the file, or the copied text pasted here.
+  - When a file comes: save it, run `check FILE --ask`, then `sum` and `hands --other`, then `add FILE` and
+    commit `records/six/games.json` (the user's results are to be kept). Report as a review: the plays that
+    differ from the page's by size, biggest first, and the pattern they share; then the places and prizes
+    with the margin `sum` prints.
+  - Do not read results into a few games: one game swings by about 1.5 buy-ins, 100 games place the return
+    within about 15 points of a buy-in either way, and the 7% fee does not show under a few thousand. Say
+    the margin with every figure.
+  - A record says what the page was asked: stacks as typed, no cards for a hand that was not entered, "nobody
+    in" where the line was not touched (the record marks the lines that were chosen), the user's own word
+    for what they played. Nothing of the other players' cards, nothing after the flop.
+  - The hand history is not read yet. GGPoker's own file (PokerCraft) has what the record lacks, above all
+    what the other players showed: with it one can count how often players near the money call for chips,
+    which is what Unknown's three in ten guesses. No sample of the file was at hand and the format could
+    not be confirmed, so no reader was written: do not write one from memory. Ask for one recorded game
+    and the hand history of the same game, and build and test the reader on those.
+  - It keeps what is tapped. Nothing that reads the screen, the client or a file while a game runs; a hand
+    history is read afterwards, as a review.
+  - Tried in headless Chromium only. If "Download the file" does nothing on the user's phone, "Copy it"
+    and a paste here is the way; if the page says the browser is not keeping the record, the file has to
+    be taken before the page is closed. A few hundred games fit in a browser's store (the card says when
+    they take a good part of it): the file first, then "Delete all". Tell the user to take the file every
+    session or so: a browser can empty a site's store on its own (a private window when it closes; Safari
+    on an iPhone after seven days of use without a visit).
 - **When an answer looks wrong**, ask for the line over the chart and the stacks in the slab's corner, and
   the kinds of the players (the words beside the stacks; "Counted: ..." under the answer names the ones
   that were set, and with none set every other player is Unknown), and run the same table with the
@@ -538,8 +573,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 138 checks, fifteen of them all 169 answers against the
-  coach asked directly); the simulator by its own check (its hand evaluator against a slow one, dealt
+  buttons in a browser (`tools/spin6_page_check.js`, 237 checks, fifteen of them all 169 answers against the
+  coach asked directly; two games are recorded through the buttons, and every answer in their file is asked
+  again in Node); the simulator by its own check (its hand evaluator against a slow one, dealt
   matchups against the equity table, whole games that pay every prize, and the answers it plays against
   chips players and unknown ones against the page's on all 169 hands). Numbers in the playbook.
 - **Limits.** The prize model knows this hand only: not that the blinds go up, nor who posts the big blind
@@ -567,9 +603,12 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 10, this
-  page (commit 4233171: Unknown as three in ten), is live there since 27 December 2026, 13:40 UTC, on the
-  owner's word in the Menlo Gaming session; page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 10
+  (commit 4233171: Unknown as three in ten) is live there since 27 December 2026, 13:40 UTC, on the
+  owner's word in the Menlo Gaming session. Page 11, this page (commit 6b103f5: a game can be recorded; 23
+  files, `six/record.js` is new), is in the repository and was asked for there on 27 December; it is not
+  on the site until the owner says so in that session. Until then the user's page says page 10 and has
+  no "Record a game": say so if they look for the button. Page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
   the drill's "Against"; its Unknown was one in two) went up on 26 December at 22:25 UTC and is kept on the
   server for a swap back. The foot of the page gives its number: if the user's page says page 9, its
   answers against unknown players are a little tighter near the money (a swap back, or a copy the browser
@@ -580,7 +619,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   server (page 10: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
   phone: say so, and treat what they report from the phone as the evidence (27 December: "it shows page
   10"; the device was not said, and nothing else was reported). What the browser kept from page 8 is taken
-  over once, its Standard players as Unknown; what it kept under page 9 stays as it is.
+  over once, its Standard players as Unknown; what it kept under page 9 stays as it is. Page 11 uses the
+  same choices and keeps its recorded games beside them under names of their own, which the earlier pages
+  do not touch: a swap back loses no game.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

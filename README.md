@@ -37,6 +37,7 @@ python3 -m unittest tests.test_six           # the same through unittest, and th
 NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons (needs Playwright with Chromium)
 python3 tools/spin6_check.py --work DIR      # the page's solver against the exact one (about an hour, needs gcc)
 python3 tools/build_six_page.py out/         # the page as one file, for an Artifact
+node tools/spin6_games.js sum games.json     # games the page recorded: places, prizes, the plays that were said
 ```
 
 `PLAYBOOK.md`, "Spin & Gold with six players", has the prizes, what they do to the play, how the answers are

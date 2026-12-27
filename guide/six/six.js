@@ -183,6 +183,7 @@
     const o = owed[0];
     if (!o.ask.ready) { o.ask.step(SLICE); return; }
     if (o.plain && !o.plain.ready) { o.plain.step(SLICE); return; }
+    if (sync() && owed[0] !== o) return;          // another window wrote meanwhile, and this hand is no longer held
     owed.shift();
     const out = o.ask.answer(), base = o.plain && !o.plain.answer().none ? o.plain.answer() : null;
     if (out.none) return;
@@ -632,15 +633,25 @@
   const blank = () => ({did: {}, open: null, set: false});            // what is known of the hand on the page beside the page's choices
   const gameOf = (id) => rec.games.find((g) => g.id === id) || null;
 
-  function put(name, value, flag) { try { localStorage.setItem(name, JSON.stringify(value)); rec[flag] = false; } catch (e) { rec[flag] = true; } }
+  /* The store as this window last read or wrote it.  Where the store has moved since, another window has
+     written and this one did not hear it (asleep in the background, on a phone): what the store holds is
+     taken before this window writes, so that neither writes over the other's games. */
+  const seen = {};
+  const stored = (name) => { try { return localStorage.getItem(name); } catch (e) { return null; } };
+  function put(name, value, flag) {
+    const text = JSON.stringify(value);
+    try { localStorage.setItem(name, text); rec[flag] = false; seen[name] = text; } catch (e) { rec[flag] = true; }
+  }
   const keepGames = () => put(GAMES_KEPT, rec.games, "lostGames");
   const keepNow = () => put(NOW_KEPT, {cur: rec.cur, buyin: rec.buyin, outAt: rec.outAt}, "lostNow");
   function loadRec() {
     /* what cannot be read is set aside under a name of its own before anything is written over it */
     const aside = (name, raw) => { try { if (raw != null) localStorage.setItem(name + ".unreadable", raw); } catch (e) { /* no room: it stays where it is until the next game is kept */ } };
     const read = (name) => {
-      let raw = null;
-      try { raw = localStorage.getItem(name); return raw == null ? null : JSON.parse(raw); } catch (e) { aside(name, raw); return null; }
+      const raw = stored(name);
+      seen[name] = raw;
+      if (raw == null) return null;
+      try { return JSON.parse(raw); } catch (e) { aside(name, raw); return null; }
     };
     const plain = (g) => R.whole(g) && /^[\w-]{1,40}$/.test(g.id);          // the id goes into the page's own attributes
     const games = read(GAMES_KEPT), now = read(NOW_KEPT), list = Array.isArray(games) ? games.filter(plain) : [];
@@ -650,6 +661,21 @@
     if (rec.cur) rec.cur.pending = Object.assign(blank(), rec.cur.pending);
     rec.buyin = now && BUYINS.includes(now.buyin) ? now.buyin : null;
     rec.outAt = now && now.outAt > 0 ? now.outAt : 0;
+  }
+  /* Has another window written since?  Then this window takes what the store holds (true), unless it holds
+     more than the store itself: games the browser would not keep. */
+  function sync() {
+    if (rec.lostGames || rec.lostNow) return false;
+    if (stored(GAMES_KEPT) === seen[GAMES_KEPT] && stored(NOW_KEPT) === seen[NOW_KEPT]) return false;
+    loadRec();
+    /* answers still owed go to the hands as they are held now */
+    owed = owed.filter((o) => {
+      const g = rec.cur && rec.cur.id === o.game.id ? rec.cur : gameOf(o.game.id), h = g && g.hands.find((x) => x.no === o.hand.no && x.t === o.hand.t);
+      if (h) { o.game = g; o.hand = h; }
+      return !!h;
+    });
+    if (rec.cur) state.drill = null; else recUi.form = false;
+    return true;
   }
 
   /* a game starts: six players with the wheel's starting stack, nothing known of anybody; your seat stays */
@@ -716,7 +742,7 @@
     keepGames(); keepNow();
   }
   /* Next hand: while a game is recorded, the hand on the page is put away first */
-  function goNext() { if (rec.cur) recPut(); nextHand(); if (rec.cur) keepNow(); }
+  function goNext() { sync(); if (rec.cur) recPut(); nextHand(); if (rec.cur) keepNow(); }
 
   const recText = () => R.write(R.file(rec.games, {now: Date.now(), page: PAGE}));
   function recDownload() {
@@ -742,6 +768,7 @@
 
   function recClick(what) {
     const [act, a, b] = what.split(":"), sure = recUi.sure;
+    sync();
     recUi.sure = null; recUi.copied = false; recUi.text = null;
     if (act !== "load") recUi.view = null;
     forget();
@@ -769,7 +796,10 @@
     return `<div class="places">${R.ORDINAL.map((o, i) => `<button class="place${on === i + 1 ? " on" : ""}${prizes && prizes[i] ? " paid" : ""}" aria-pressed="${on === i + 1}" data-rec="${what}:${i + 1}"><b>${o}</b><i>${prizes && prizes[i] ? num(prizes[i]) : "&ndash;"}</i></button>`).join("")}</div>`;
   }
   const wheelOf = (g) => (GAMES[g.game] ? GAMES[g.game].label : String(g.game));
-  const lostHtml = () => (rec.lostNow || rec.lostGames ? '<p class="recwarn">This browser is not keeping the record (a private window, or its store is full). Download the file before you close the page.</p>' : "");
+  const lostHtml = () => (rec.lostNow || rec.lostGames ? '<p class="recwarn">This browser is not keeping the record: its store is full, or closed to the page. Download the file before you close the page. If the store is full, deleting games that are in a file makes room.</p>' : "");
+  /* a browser gives a page about 5 MB, some of them half of that: said once the games take a good part of it */
+  const ROOMY = 1200000;
+  const roomHtml = () => { const n = (seen[GAMES_KEPT] || "").length; return n > ROOMY ? `These games are ${(n / 1e6).toFixed(1)} MB of text, and a browser keeps about 5 MB for a page, some browsers half of that. Download the file, then delete the games you no longer need here. ` : ""; };
   /* under the bar at the top: the game being recorded, the question how it ended, or the game just kept */
   function recHtml(st) {
     const cur = rec.cur;
@@ -842,7 +872,7 @@
       ${buyin}
       <div class="recacts">${start}<button class="mini" data-rec="file">Download the file</button><button class="mini" data-rec="copy">${recUi.copied ? "Copied" : "Copy it"}</button>
         <button class="mini${recUi.sure === "all" ? " hot" : ""}" data-rec="all">${recUi.sure === "all" ? `Tap again: all ${games.length} are gone` : "Delete all"}</button></div>
-      <p class="hint subhint">${fresh ? `${count(fresh, "game")} since the file was last taken. ` : ""}The games are kept in this browser and nowhere else: the file is the copy that lasts.</p>
+      <p class="hint subhint">${roomHtml()}${fresh ? `${count(fresh, "game")} since the file was last taken. ` : ""}The games are kept in this browser and nowhere else: the file is the copy that lasts.</p>
       ${recUi.text ? `<textarea class="rectext" readonly rows="6" aria-label="The file's text, to copy by hand">${esc(recUi.text)}</textarea>` : ""}${lostHtml()}</div>`;
   }
   /* under the answer: what you played, one tap, while a game is recorded; or the recorded hand that is on the page */
@@ -1012,7 +1042,7 @@
     }
     /* a note is taken as it is typed, and the page is not drawn again for it: the tap that follows must land */
     else if (el.dataset.note != null) recUi.note = el.value;
-    else if (el.dataset.gnote != null) { const g = gameOf(el.dataset.gnote); if (g) { g.note = el.value.slice(0, 200); keepGames(); } }
+    else if (el.dataset.gnote != null) { sync(); const g = gameOf(el.dataset.gnote); if (g) { g.note = el.value.slice(0, 200); keepGames(); } }
   }
   function onKey(event) {
     if (/^(INPUT|TEXTAREA)$/.test(event.target.tagName) || event.metaKey || event.ctrlKey || event.altKey || state.drill || recUi.form) return;
@@ -1050,7 +1080,10 @@
     root.addEventListener("change", onChange);
     root.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.note != null) recUi.note = e.target.value; });
     /* the same page open in another window: what it keeps of the games shows here too */
-    window.addEventListener("storage", (e) => { if (e.key === GAMES_KEPT || e.key === NOW_KEPT) { loadRec(); if (rec.cur) state.drill = null; render(); } });
+    const other = () => { if (sync()) render(); };
+    window.addEventListener("storage", other);
+    window.addEventListener("pageshow", other);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) other(); });
     root.addEventListener("toggle", (e) => { if (e.target.id === "notes-box") notesOpen = e.target.open; }, true);
     document.addEventListener("keydown", onKey);
     const bar = $("top"), tall = Math.round(bar.getBoundingClientRect().height) || 52;

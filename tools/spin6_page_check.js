@@ -668,6 +668,44 @@ function direct(st) {
   await page.click('#games [data-rec="all"]');
   r = await rec();
   ok(r.games.length === 0 && (await kept("menlo.six.games.v1")) === "[]" && /Record a game and the page keeps it/.test(await words("#games")), "... and then the list is empty");
+  /* a window that did not hear another one (asleep in the background, on a phone): what the store holds is
+     taken before this window writes.  A write from inside the page is such a one: no event comes for it. */
+  await page.evaluate((g) => localStorage.setItem("menlo.six.games.v1", JSON.stringify([g])), file.games[1]);
+  ok((await rec()).games.length === 0, "(a game kept elsewhere, of which this window has not heard)");
+  await page.click(".recstart");
+  r = await rec();
+  ok(r.games.length === 1 && r.games[0].id === g2.id && !!r.cur, "a window takes what the store holds before it writes");
+  await tapCards(0, 0, false);
+  await settle();
+  await page.click("#btn-drill"); await page.click('#rec [data-rec="place:1"]');
+  const both = JSON.parse(await kept("menlo.six.games.v1"));
+  ok(both.length === 2 && both[0].id === g2.id && both[1].place === 1 && both[1].prize > 0 && both[1].hands.length === 1, "... so the other window's game and this one's are both in the store: " + both.map((g) => g.id + " " + g.place).join(", "));
+  await page.click('#rec [data-rec="start"]');
+  await tapCards(1, 1, false);
+  await page.evaluate(() => { const now = JSON.parse(localStorage.getItem("menlo.six.game.v1")); now.cur = null; localStorage.setItem("menlo.six.game.v1", JSON.stringify(now)); });
+  await page.click("#btn-next");
+  r = await rec();
+  ok(r.cur === null && r.games.length === 2 && JSON.parse(await kept("menlo.six.game.v1")).cur === null && /Drill/.test(await drillWord()) && (await strip()) === "",
+     "a game that another window ended is not written back by this one");
+  /* many games: the page says so once they take a good part of the room a browser gives a page */
+  const many = await page.evaluate((g) => {
+    const n = Math.ceil(1300000 / (JSON.stringify(g).length + 1)), list = [];
+    for (let k = 0; k < n; k++) list.push(Object.assign({}, g, {id: "copy-" + k, started: g.started + k * 60000, ended: g.ended + k * 60000}));
+    localStorage.setItem("menlo.six.games.v1", JSON.stringify(list));
+    return n;
+  }, file.games[0]);
+  const since = Date.now();
+  await page.click('button.key[data-rank="4"]');             // any tap: the page does not look at the store for it
+  ok((await rec()).games.length === 2, "(a tap that keeps nothing does not look at the store)");
+  await page.reload();
+  await settle();
+  list = await words("#games");
+  ok(new RegExp(`^Recorded games kept in this browser ${many} games: ${many} in the money`, "i").test(list) && /These games are 1\.\d MB of text, and a browser keeps about 5 MB for a page/.test(list) && new RegExp(`All ${many} games`).test(list),
+     `${many} games: the page says how much room they take: ` + list.slice(0, 110));
+  await page.click("#games .ghead");
+  ok((await page.$$eval("#games .hrow", (b) => b.length)) === 6, "... and still opens one (" + (Date.now() - since) + " ms for the reload, the list and the game)");
+  await page.click('#games [data-rec="all"]'); await page.click('#games [data-rec="all"]');
+  ok((await rec()).games.length === 0 && !/MB of text/.test(await words("#games")), "... and deleting them makes the room again");
 
   /* nothing odd on the page, nothing overflowing */
   await page.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["chips", "tight", "station", "std", "wild", "passive"], seat: 3, line: "open", who: [], r1: 1, r2: 5, suited: false, game: "x4"}));
