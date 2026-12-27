@@ -23,7 +23,8 @@ It has three parts:
 tap your cards, your seat, every player's stack and what happened in front of you, and it gives the play,
 one sentence of why, the numbers behind it and the whole chart. Each player can be given a kind (tight, calls
 wide, wild, passive) and the answer is then the best play against him. The Drill button deals random spots
-and scores your answers. "Record a game" keeps a game as you enter it (every hand with the answer it got, what
+and scores your answers. The line under the wheel says the blinds, read off the stacks, and "Blinds up" counts
+every stack in the next of GGPoker's 26 levels. "Record a game" keeps a game as you enter it (every hand with the answer it got, what
 you played, and the place it ended in) in your browser; the file it hands out is read by
 `tools/spin6_games.js`.
 

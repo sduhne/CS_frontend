@@ -455,6 +455,36 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   the row or on the map. Next
   hand moves the button on and every stack and kind of player with its player. The x on a row takes a player
   who is out off the table (the minus beside "players" takes the shortest stack).
+- **The blinds** (asked on 27 December 2026: "a button to raise blinds (or lower all stack proportionally)"
+  and "a proper research of the real blinds ... so i can practice with the real conditions"). Under the
+  wheel the page says the blinds ("40/80, level 5") and has two buttons. The playbook has the structure
+  with its sources ("The game") and how the page uses it ("The blinds on the page").
+  - The page keeps no level: it reads the blinds off the stacks. The chips in play never change (1,800 in
+    x4 and x6, 3,000 in x8 to x20, 4,800 from x100), so the big blind is those chips over the big blinds on
+    the table. "Blinds up" counts every stack in the next level of GGPoker's list (15bb at 10/20 are 10bb
+    at 15/30, then 7.5, 5, 3.8, 3 ...); the minus steps back. Stacks between two levels ("40/80 to
+    50/100") land on a level with the next step.
+  - "Between levels" in a game typed from the table means a stack is off, the stacks were rounded, or the
+    posted blinds are missing from them: a real table's chips always add up to a level. Say so when the
+    user asks what the line means.
+  - The structure: one list of 26 levels for every wheel (10/20 ... 150/300, 175/350 ... 1500/3000), no
+    ante; x4 300 chips and a level a minute, x6 300 and 2 minutes, x8 500 and 2 minutes, x10 500 and 3
+    minutes, x20 500 and 10 hands, x100 and x200 800 and 15 hands. 12 seconds to act, then a time bank (10
+    seconds in x4 and x6, 30 in the others).
+  - Whose word it is. GGPoker's own: the 26 levels and the rows x4, x6 and x10 (its page as printed on 1
+    August 2022, an exhibit its owner filed with the US trademark office), the 12 seconds and the range of
+    the time banks (its help centre, December 2026). The network's other site (Natural8, today): the same
+    list, the x8 row, the levels counted in hands, and "No antes are used". Not found: hands per minute,
+    and anything of GGPoker's from 2026 that states the 1 and 2 minute levels (one GGPoker blog post of
+    January 2026 says 500 chips and 3 minutes, against its own table). Give that split when the user asks
+    how sure the levels are. The hand history of one x4 and one x6 game would settle it: ask for it.
+  - The blinds clock under the answer counts the levels that follow by the list. Early in a game that is
+    far steeper than the average it used before: 15bb on the button at the start of a x4 game are about
+    2.7bb after a round of folding, not 4.4. Its hands per minute (1.5 with six players, 2.9 heads-up) are
+    an assumption.
+  - No key for it, on purpose: a slip beside N would change every stack. A step back over a step just
+    made is exact; otherwise stacks are kept to a tenth of a big blind. The page does not raise the blinds
+    by itself.
 - **How an answer is made** (`guide/six/engine.js`): for the stacks and prizes in front of it the solver
   finds ranges for every decision that are best replies to one another, every player moving all-in or
   folding for his share of the prizes (ICM, with GGPoker's rule that of two players out together the one
@@ -547,12 +577,15 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     the margin with every figure.
   - A record says what the page was asked: stacks as typed, no cards for a hand that was not entered, "nobody
     in" where the line was not touched (the record marks the lines that were chosen), the user's own word
-    for what they played. Nothing of the other players' cards, nothing after the flop.
+    for what they played. Nothing of the other players' cards, nothing after the flop. No blind level
+    either: `hands` prints each hand's blinds, read off its stacks.
   - The hand history is not read yet. GGPoker's own file (PokerCraft) has what the record lacks, above all
     what the other players showed: with it one can count how often players near the money call for chips,
     which is what Unknown's three in ten guesses. No sample of the file was at hand and the format could
     not be confirmed, so no reader was written: do not write one from memory. Ask for one recorded game
-    and the hand history of the same game, and build and test the reader on those.
+    and the hand history of the same game, and build and test the reader on those. The user gets it in
+    PokerCraft, inside the GGPoker client: the game type, the dates and the buy-in, Show, select the
+    sessions, Download History (text files; only the last three months can be downloaded).
   - It keeps what is tapped. Nothing that reads the screen, the client or a file while a game runs; a hand
     history is read afterwards, as a review.
   - Tried in headless Chromium only. If "Download the file" does nothing on the user's phone, "Copy it"
@@ -574,10 +607,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 240 checks, fifteen of them all 169 answers against the
+  buttons in a browser (`tools/spin6_page_check.js`, 363 checks, seventeen of them all 169 answers against the
   coach asked directly; two games are recorded through the buttons, and every answer in their file is asked
-  again in Node) and by random taps while games are recorded (`tools/spin6_page_fuzz.js`: five runs, 286
-  recorded answers asked again, each the coach's); the simulator by its own check (its hand evaluator against a slow one, dealt
+  again in Node; `--third` and `--levels` run the recorder's later checks and the blinds' alone) and by
+  random taps while games are recorded (`tools/spin6_page_fuzz.js`; the playbook has the runs); the simulator by its own check (its hand evaluator against a slow one, dealt
   matchups against the equity table, whole games that pay every prize, and the answers it plays against
   chips players and unknown ones against the page's on all 169 hands). Numbers in the playbook.
 - **Limits.** The prize model knows this hand only: not that the blinds go up, nor who posts the big blind
@@ -589,12 +622,14 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   of two wheels, and nobody counted how many players ignore the prizes. Whole games were simulated only in a
   model in which every player moves all-in or folds and holds exactly the ranges of a kind; nothing was
   measured against results: do not quote a win rate, and do not give the simulator's figures as a forecast.
-  An even player loses the 7% fee. Checked in headless Chromium on Linux only: never on the user's phone or
-  on Windows. Say so.
+  An even player loses the 7% fee. How many hands a level of one or two minutes lasts is assumed (nobody
+  publishes hands per minute), and the simulated games were played with a guess for the levels after
+  150/300. Checked in headless Chromium on Linux only: never on the user's phone or on Windows. Say so.
 - **Insurance, and three players or six** (asked on 27 December 2026; the playbook has the numbers, under
   "The game" and "Three players or six"). Insurance: say no plainly. It costs one more buy-in and gives
   buy-in and insurance back when the lowest multiplier lands (x4 with six players, x2 with three; 47.86% of
-  games; that both come back is two guides' reading, GGPoker's page says only "you get your buy-in back").
+  games; that both come back is in GGPoker's help centre, December 2026: "their total entry cost back (the
+  buy-in plus the insurance fee)").
   So it is a bet on the wheel that costs 4.3% of a buy-in a game on top of the fee, more than a good
   regular is said to win; no way of playing makes it pay, and it makes the swings bigger, not smaller.
   Three or six: neither pays more often (a third of the players is paid in both, 7% fee, the same hurdle),
@@ -607,10 +642,11 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   the poker client.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 10
   (commit 4233171: Unknown as three in ten) is live there since 27 December 2026, 13:40 UTC, on the
-  owner's word in the Menlo Gaming session. Page 11, this page (commit 6b103f5: a game can be recorded; 23
-  files, `six/record.js` is new), is in the repository and was asked for there on 27 December; it is not
-  on the site until the owner says so in that session. Until then the user's page says page 10 and has
-  no "Record a game": say so if they look for the button. Page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
+  owner's word in the Menlo Gaming session. Page 11, this page (commit 5a7998b: a game can be recorded, and
+  the blinds; 23 files, `six/record.js` is new), is in the repository and
+  was asked for there on 27 December 2026; it is not on the site until the owner says so in that
+  session. Until then the user's page says page 10 and has no "Record a game" and no "Blinds up": say so
+  if they look for the buttons. Page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
   the drill's "Against"; its Unknown was one in two) went up on 26 December at 22:25 UTC and is kept on the
   server for a swap back. The foot of the page gives its number: if the user's page says page 9, its
   answers against unknown players are a little tighter near the money (a swap back, or a copy the browser
@@ -1203,10 +1239,12 @@ python3 -m poker_coach quick --hand A5o --pos BB --spin --stacks "BTN=9,SB=4,BB=
   fee: an even player gets back 93%.
 - **Teach it, do not play it.** Drill with `spin` and the sheet, review a
   session's hands afterwards and report the mistakes by size. No
-  picture-by-picture loop at a real-money table: the act timer is 10
+  picture-by-picture loop at a real-money table: the time to act is 12
   seconds and GGPoker forbids charts during play. Say that once.
-- **Numbers are estimates.** Stack sizes and level lengths come from two
-  2026 guides, not from GGPoker, and the simulation's opponents also play
+- **Numbers are estimates.** Stack sizes and level lengths are GGPoker's own
+  for x2, x3 and x5 (its page as printed in August 2022) and the network's
+  other site's for the rest (the playbook, "Spin & Gold with six players",
+  "The game"); the simulation's opponents also play
   all-in or fold. When the user reports their own results (games, wins),
   keep them: a few hundred games is the first real check.
 

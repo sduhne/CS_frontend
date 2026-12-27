@@ -857,9 +857,12 @@ In the table app, Spin & Gold with 6 seats still answers on chips until the priz
   and limp. Good players gain from that against an all-in or fold player;
   weak ones lose more with it.
 - Prizes and the fee are GGPoker's own tables (November 2026). Starting
-  stacks and level lengths come from two 2026 guides, whether there is an
-  ante is not confirmed, and 3 hands a minute is assumed (2 to 4 moves the
-  win rate by 0.3 points).
+  stacks and level lengths were looked up again in December 2026 ("Spin &
+  Gold with six players", "The game", has the sources): 300 chips and levels
+  of 1 and 2 minutes in x2 and x3, 500 chips and 3 minutes in x5, are on
+  GGPoker's own page as printed in August 2022; the rest, and that there is
+  no ante, is the word of the network's other site. 3 hands a minute is
+  assumed (2 to 4 moves the win rate by 0.3 points).
 - In the 2.4% of games that pay second place the ranges are not adjusted.
 - Swings: at a 36% win rate a run of 13 lost games comes about once in 1,000
   games and a drop of 60 buy-ins is ordinary. Published bankroll advice is
@@ -1586,18 +1589,52 @@ $3, $5, $10 and $20, a fee of 7% of every buy-in. A wheel sets the prizes:
 Prizes are in buy-ins. The biggest prize and the last digits of the x4 and x6 counts differ a little by
 buy-in. Six buy-ins pay back 5.58 on average, so a player no better than the table loses 7% a game.
 
-- **Stacks and levels** (two 2026 guides, not GGPoker): 300 chips at 10/20, so 15 big blinds, in the x4 and
-  x6 games, with levels of 1 and 2 minutes; 500 chips (25bb) in x8, x10 and x20, with levels of 2 minutes,
-  3 minutes and 10 hands; 800 chips from x100. Blinds: 10/20, 15/30, 20/40, 30/60, 40/80, 50/100, 60/120,
-  75/150, 90/180, 100/200, 125/250, 150/300 ... No ante is listed. Ten seconds to act in x4 and x6.
+- **Stacks, blinds and time** (looked up again on 27 December 2026; for each part it is said whose word it
+  is). One list of 26 blind levels serves every wheel, with three players and with six: 10/20, 15/30, 20/40,
+  30/60, 40/80, 50/100, 60/120, 75/150, 90/180, 100/200, 125/250, 150/300, 175/350, 200/400, 225/450,
+  250/500, 300/600, 350/700, 400/800, 500/1000, 600/1200, 750/1500, 900/1800, 1000/2000, 1250/2500,
+  1500/3000. The wheel sets the chips a player starts with, how long a level lasts and the time bank:
+
+  | Wheel | Chips to start | Big blinds at 10/20 | A level lasts | Time bank |
+  |---|---|---|---|---|
+  | x4 | 300 | 15 | 1 minute | 10 seconds |
+  | x6 | 300 | 15 | 2 minutes | 10 seconds |
+  | x8 | 500 | 25 | 2 minutes | 30 seconds |
+  | x10 | 500 | 25 | 3 minutes | 30 seconds |
+  | x20 | 500 | 25 | 10 hands | 30 seconds |
+  | x100, x200 | 800 | 40 | 15 hands | 30 seconds |
+  | the jackpot | 1,000 | 50 | 20 hands | 30 seconds |
+
+  - *GGPoker's own word*: the 26 levels and the rows x4, x6 and x10, from its Spin & Gold page as it was
+    printed on 1 August 2022 (an exhibit its owner filed with the United States trademark office:
+    ttabvue.uspto.gov/ttabvue/ttabvue-91268260-OPP-14.pdf, exhibit 3); 12 seconds to act, after which the
+    time bank runs, and time banks of 10 to 30 seconds by the multiplier, from its help centre
+    (help.ggpoker.com, "Spin & Gold - Frequently Asked Questions", changed last on 11 December 2026). Its
+    page of today prints no table, only that chips, blinds and time bank depend on the multiplier.
+  - *The network's other site* (Natural8, which deals the same games; natural8.com/en/poker/spin-and-gold,
+    today): the whole table, the same 26 levels, and in words "No antes are used in Spin and Gold" (its
+    blog, 2023). GGPoker does not say that in words; its tables have no column for an ante. The x8 row and
+    the levels counted in hands rest on this site and on guides: GGPoker's page of 2022 had 4, 5 and 8
+    minutes in the last three rows.
+  - *Not found*: how many hands are dealt in a minute; what comes after the 26th level (no game gets
+    there: its big blind is 3,000 chips, and all the chips of a x4 game are 1,800); anything of GGPoker's
+    from 2026 that states the levels of 1 and 2 minutes. One post on GGPoker's blog (28 January 2026) says
+    500 chips to start and a level every 3 minutes, against its own table, the other site and every guide;
+    the tables are followed here. The hand history of one x4 and one x6 game would settle it.
+  - Earlier versions of this playbook had the first twelve levels only, from two guides, and "ten seconds
+    to act": ten seconds is the time bank of the x4 and x6 games.
 - **Players out in the same hand** (GGPoker's rule): the one who started the hand with more chips finishes
   higher; with the same chips, the one closer to the left of the button.
 - **Insurance** costs one more buy-in ("Cost of insurance is equal to the buy-in") and pays when the wheel
-  lands on the lowest multiplier: x4 with six players, x2 with three ("you get your buy-in back"). Two
-  guides (World Poker Deals, May 2026; PokerFuse, 2020) say that the buy-in and the insurance both come
-  back, so that game is played for nothing, and that with any other multiplier the insurance is lost;
-  GGPoker's own page does not say that much and gives no example. The lowest multiplier comes in 47.86% of
-  games. Read as the guides read it, the insurance is a bet of one buy-in that wins one buy-in 47.86% of
+  lands on the lowest multiplier: x4 with six players, x2 with three. What comes back is said in GGPoker's
+  help centre ("Spin Insurance - Frequently Asked Questions", changed last on 8 December 2026): "If the
+  wheel spins the lowest multiplier, the player receives their total entry cost back (the buy-in plus the
+  insurance fee) and continues to play for the prize pool." With any other multiplier the insurance "is
+  considered settled (lost) and is non-refundable". So that game is played for nothing, as two guides had
+  it (World Poker Deals, May 2026; PokerFuse, 2020). The game's own page says only "you get your buy-in
+  back", and the first lines of the same help page that the insurance "pays out the buy-in amount"; the
+  sentence quoted is the one that counts the money. The lowest multiplier comes in 47.86% of games. The
+  insurance is then a bet of one buy-in that wins one buy-in 47.86% of
   the time: it costs 4.3% of a buy-in a game on top of the fee, so an even player loses 11.3% a game with
   it (if only the buy-in came back it would cost 52%). The wheel does not depend on the play, so no way
   of playing makes it pay. It does not smooth the results either: one game swings by 1.5 buy-ins without
@@ -1867,6 +1904,45 @@ tournament rows, which count a big blind ante):
 - **One more player out means a prize** (three left in a x4 game, four in a x10): every seat but the small
   blind plays the row of the seat before it. Heads-up the button plays four hands in five.
 
+### The blinds on the page
+
+The page counts in big blinds and keeps no blind level. It reads the level off the stacks: the chips in play
+never change (six times what a player starts with: 1,800 in x4 and x6, 3,000 in x8 to x20, 4,800 from x100),
+so the big blind is those chips over the big blinds on the table.
+
+- **The line under the wheel** says the blinds: "40/80, level 5", or for stacks that are not those of a
+  level, between which two they are. Six stacks of 15bb in a x4 game are 10/20. Three players with 9, 6
+  and 5bb have 20 big blinds between them, so a big blind is 90 chips: "40/80 to 50/100".
+- **"Blinds up"** counts every stack in the next level of the list: 15bb at 10/20 are 10bb at 15/30, then
+  7.5, 5, 3.8, 3, 2.5 and 2bb at 75/150. The minus beside it steps back. A step from stacks between two
+  levels goes to the next level in that direction and lands on it, so stacks typed by hand are those of a
+  real level after one tap. There is no key for it: a slip would change every stack.
+- **A check on what was typed.** At a real table the chips always add up to a level, and stacks entered to
+  the tenth of a big blind count as one when within 4% of it. If the line says "between levels" while a
+  game is typed from the table, a stack is off, the stacks were rounded, or the blinds that were already
+  posted are missing from them (the page wants every stack as the hand began).
+- **The blinds clock** (under the answer: the stack when the big blind comes, and after a round of
+  folding) counts the levels that follow by the list. Before page 11 it took every level to be 1.28 times
+  the one before, the average of the first twelve. The first steps are 1.5, 1.33, 1.5 and 1.33, so early in
+  a game folding costs far more than that said: 15bb on the button at the start of a x4 game are 5.6bb
+  when the big blind comes and 2.7bb after a round of folding (the average said 7.7 and 4.4); in a x6 game
+  9.0 and 6.2 (10.7 and 7.8). From 40/80 on every step is a quarter or less, and the clock is a little
+  kinder than it was: 12bb on the button of six at 100/200 are 4.7bb after a round, not 3.3.
+- **How long a level lasts in hands** is an assumption where the level is counted in minutes: one and a
+  half hands a minute with six players, rising to 2.9 heads-up, as the simulator takes it. Nobody
+  publishes the figure. GGPoker's blog (December 2022) puts an average six-player game at about nine
+  minutes; the simulated games last 15 to 18 hands (x4) and 21 to 25 (x6), which at that pace is of the
+  same order.
+- **The drill** deals its tables the same way: all the chips of the game among the players left, at a
+  level that fits how many are left, and its question names the blinds.
+- **The record** keeps no level either. The reader prints the blinds of every hand, read off its stacks
+  and its wheel.
+- **Limits.** Stacks are kept to a tenth of a big blind, so 3.75bb is shown and counted as 3.8; a step
+  back over a step just made is exact, any other step is rounded. A table that is not a game's (stacks set
+  freely) is read as the level a game would have with these chips in play, and stacks deeper than the game
+  starts with are "under 10/20". The page does not raise the blinds by itself: it does not know how much
+  time has passed at a table.
+
 ### Recording a game
 
 From page 11 the page can keep a game as it is entered, to be looked at afterwards: how the games ended,
@@ -1881,7 +1957,8 @@ the other players did. It keeps what is tapped on the page and nothing else.
   "Next hand" (or the key N) puts the hand away and moves the button on; "Take back hand N" brings the
   last one back onto the page. A hand without cards is put away too, so the hands keep their count.
   "Finish" asks how the game ended: one tap on the place, first to sixth, each with what it pays, and a
-  note if wanted. The hand on the page is the game's last. A place can be put right afterwards.
+  note if wanted. The hand on the page is the game's last. A place can be put right afterwards. When the
+  blinds go up, "Blinds up" under the wheel counts every stack in the next level.
 - **What a record holds** (`guide/six/record.js` has every field). Of a game: an id, the page's number,
   when it started and ended (UTC, and the browser's time zone), the wheel and what it pays, the buy-in if
   it was set, the place and what it paid, the note. Of a hand: when it was put away, the players at the
@@ -1889,6 +1966,7 @@ the other players did. It keeps what is tapped on the page and nothing else.
   where you chose it; unmarked, it is only the page's first guess, mostly "nobody in"), the page's answer
   (the play, its number, whether it was close, and the play against solid players where the kinds changed
   it) and what you said you played. A hand that went on (you raised, then an all-in) keeps both answers.
+  The blinds are not kept: they follow from a hand's stacks and its wheel, and the reader prints them.
 - **Where it is kept.** In the browser, under names of its own (`menlo.six.games.v1`; the game that is
   being recorded under `menlo.six.game.v1`, so a reload keeps it). Nothing is sent anywhere and the server
   stores nothing. The card "Recorded games" says what the games came to and lists them; a game opens to
@@ -1904,7 +1982,8 @@ the other players did. It keeps what is tapped on the page and nothing else.
   are copied as text.
 - **Reading the files** (`tools/spin6_games.js`). `sum`: places, prizes against buy-ins and how much the
   games can show, the plays that were said by what happened, seat, stack and players left, and the
-  costliest hands. `hands`: every hand on a line. `check --ask`: every hand asked again of the coach as it
+  costliest hands. `hands`: every hand on a line, with the blinds it was played at. `check --ask`: every
+  hand asked again of the coach as it
   answers today; after a change to the solver it says which recorded answers moved. `add`: a file's games
   put with the ones kept in the repository (`records/six/games.json`), each game once.
 - **What the games can show.**
@@ -1917,9 +1996,11 @@ the other players did. It keeps what is tapped on the page and nothing else.
     held; the history does, at every showdown. How often an all-in near the money is called with a hand
     that is a call for the chips and not for the prizes is the count nobody has made, and the share behind
     Unknown (three in ten) stays a guess until it is made.
-- **The hand history is not read yet.** GGPoker lets a player download the hands of their games
-  (PokerCraft). No such file was at hand and its format could not be confirmed from published sources, so
-  no reader was written from memory. A record is made to be matched to one: the game by its start (UTC,
+- **The hand history is not read yet.** GGPoker lets a player download the hands of their games as text
+  files: in PokerCraft, inside the client, choose the game type, the dates and the buy-in, Show, select the
+  sessions, Download History. Only the last three months can be downloaded (its help centre, "PokerCraft -
+  Frequently Asked Questions", December 2026). No such file was at hand and its format could not be
+  confirmed from published sources, so no reader was written from memory. A record is made to be matched to one: the game by its start (UTC,
   with the time zone) and its wheel, a hand by its time, your cards, your seat and the players left. One
   recorded game and the hand history of the same game are what the reader needs to be built and tested.
 - **What a record is not.** It says what the page was asked, not what happened at the table: the stacks
@@ -1964,10 +2045,10 @@ the other players did. It keeps what is tapped on the page and nothing else.
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 240 checks); at fifteen of them all 169
-  answers on the page are compared with the coach asked directly.
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 363 checks); at seventeen of them all
+  169 answers on the page are compared with the coach asked directly.
   `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver, the coach and the record to
-  twenty-five properties, among them that a player who plays for chips holds the ranges of the game solved
+  thirty-two properties, among them that a player who plays for chips holds the ranges of the game solved
   for chips, and that the answer against an unknown player is the best reply to the two solutions mixed
   three parts to seven.
 - **The recorder**, in the same browser run: two games recorded through the buttons from "Record a game"
@@ -1975,8 +2056,9 @@ the other players did. It keeps what is tapped on the page and nothing else.
   cards, a hand taken back, a hand put away before its answer was worked out, a reload in the middle, the
   place put right, a game opened and its hands put on the page again, the buy-in, deleting), what the
   browser keeps of it (a second window, a window that did not hear the other one write, stored text that
-  is no game, a store that refuses to write, seven hundred games at once), the file by download and by
-  copy. Every answer in that file is asked again of the coach in Node and is the same (7 hands of 7), and
+  is no game, a store that refuses to write, a store that is emptied or shut while the page is open, a
+  clock that is set forward and back, a key held down, seven hundred games at once), the file by download
+  and by copy. Every answer in that file is asked again of the coach in Node and is the same (7 hands of 7), and
   the reader's own tests cover a file written and read back, wrong files of every kind refused, and two
   files put together.
 - **Random taps** (`tools/spin6_page_fuzz.js`): taps at random on everything the page offers while games
@@ -1984,9 +2066,16 @@ the other players did. It keeps what is tapped on the page and nothing else.
   record held to its rules after every tap (the store holds what the window holds; the game and the file
   are what the record says they are; the line under the bar counts the hands) and every recorded answer
   asked again in Node at the end. The first run found a hand that kept no answer when the page was loaded
-  again before the answer had come; the page now asks again for such a hand when it loads. Since then
-  five runs with other taps, one of them on the one-file page: 1,919 taps, 47 games finished, 286 recorded
-  answers asked again, each the coach's.
+  again before the answer had come; the page now asks again for such a hand when it loads. Since the
+  page's last change three runs with other taps, one of them with two windows and one on the one-file
+  page: 1,435 taps, 24 games finished, 203 recorded answers asked again, each the coach's.
+- **The blinds.** The list was read level by level off GGPoker's table as printed in 2022 and off the
+  other site's table of today (both are pictures). The tests take a starting stack through twelve levels
+  to the tenth of a big blind, every wheel's first level, stacks between two levels, deeper than a game
+  starts and past the end of the list, and the clock by the list against arithmetic done by hand. In the
+  browser: the line and its two buttons at each of those tables, a step back to the tenth, the answer
+  after a step against the coach asked directly, a recorded game that keeps the stacks as the blinds left
+  them, a window 320 wide, and that the row "You played" stays where it is while an answer is worked out.
 - **The simulator of whole games** (`tools/spin6_sim.js`) shares the solver with the page and nothing else:
   it has its own deck, hand evaluator, pots and side pots, order of finish and blinds clock. `node
   tools/spin6_sim.js check` (run by the tests) holds it to hands ranked by rule, 8,000 pairs of hands against
@@ -2021,7 +2110,10 @@ the other players did. It keeps what is tapped on the page and nothing else.
   any player is unknown or plays for chips (the table is solved a second time, for chips); fewer players are
   much faster. On a phone it was not timed.
 - **The whole games are a model's.** In the simulator every player moves all-in or folds and holds exactly
-  the ranges of a kind, and the blind levels after 150/300, which GGPoker's list does not give, are assumed.
+  the ranges of a kind, and its hands per minute are assumed. The games in this playbook were played before
+  the levels after 150/300 were known, with a steeper guess there (200/400, 250/500, 300/600 for the real
+  175/350, 200/400, 225/450). Few games get that far, since all the chips of a x4 or x6 game are six big
+  blinds at 150/300; the simulator has the real list now, and the games were not played again.
   What an answer wins there says which answer is better against which players. It is not a forecast.
 - **Nothing here has been measured against results at the table**: what the answers are worth against real
   players is not known. An even player loses the 7% fee. Recorded games are the first way to measure it,

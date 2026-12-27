@@ -213,10 +213,11 @@ shows "page 10" (on which device was not said; nothing else about it was
 reported). A swap back to page 9 is the two folders moved, on the owner's
 word.
 
-Page 11 (commit 6b103f5: a game can be recorded) is in the repository and has
-not gone up: it was asked for in the Menlo Gaming session on 27 December
-2026 and waits for the owner's word there. Against page 10 three files
-change (`index.html`, `six/six.js`, `six/six.css`) and one is new
+Page 11 (commit 5a7998b: a game can be recorded, and the blinds are read off
+the stacks and put up with a button) is in the repository and has not gone
+up: it was asked for in the Menlo Gaming session on 27 December 2026
+and waits for the owner's word there. Against page 10 four files change
+(`index.html`, `six/six.js`, `six/six.css`, `six/coach.js`) and one is new
 (`six/record.js`), 23 files in all. The server needs nothing else: no
 program, no storage, no new header. The page asks only for its own files,
 with the `?v=11` marks.
