@@ -2,12 +2,15 @@
 //     NODE_PATH=$(npm root -g) node tools/spin6_page_check.js [page.html] [--shots DIR]
 // It needs Playwright with Chromium (not installed by this repository; skip it where there is none).  The
 // page's answers are compared with the coach asked directly in Node, so a wrong wire between the buttons and
-// the solver shows.
+// the solver shows.  Two games are recorded through the buttons as well, and the file the page hands out is
+// read here by the record's own reader (tools/spin6_games.js): every answer in it is asked again in Node.
+const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
 const Spin6 = require(path.join(__dirname, "..", "guide", "six", "engine.js")), Coach = require(path.join(__dirname, "..", "guide", "six", "coach.js"));
 const E = Spin6.create(require(path.join(__dirname, "..", "guide", "six", "eq.js")), require(path.join(__dirname, "..", "guide", "six", "three.js")));
 const C = Coach.create(E), H = E.HAND_INDEX;
+const Record = require(path.join(__dirname, "..", "guide", "six", "record.js")), Games = require(path.join(__dirname, "spin6_games.js"));
 
 const args = process.argv.slice(2);
 let shots = null;
@@ -361,6 +364,310 @@ function direct(st) {
   x = await st();
   ok(!x.drill, "leaving the drill");
   await settle();
+
+  /* ---------- a game is recorded: its start, every hand as it stood on the page, how it ended ---------- */
+  const rec = () => page.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.record())));
+  const kept = (name) => page.evaluate((n) => localStorage.getItem(n), name);
+  const words = (sel) => page.$eval(sel, (e) => e.innerText.replace(/\s+/g, " ").trim());
+  const strip = () => words("#rec");
+  const drillWord = () => words("#btn-drill");
+  const tapCards = async (a, b, suited) => { await page.click(`button.key[data-rank="${a}"]`); await page.click(`button.key[data-rank="${b}"]`); if (suited) await page.click(".suit button:first-child"); };
+  const wheel = (g) => page.click(`button[data-set='{"game":"${g}"}']`);
+  await page.evaluate(() => window.MenloSix.set({game: "x6", n: 4, seat: 1, stacks: [9, 6, 5, 22], prof: ["std", "tight", "chips", "wild"], line: "open", who: [], r1: 0, r2: 0, suited: false}));
+  await settle();
+  let r = await rec();
+  ok(r.cur === null && r.games.length === 0 && (await strip()) === "" && !(await page.$(".played")), "no game is recorded until it is asked for, and nothing asks what you played");
+  ok(/Record a game and the page keeps it/.test(await words("#games")), "the list of games says what recording does");
+  await page.click(".recstart");
+  x = await st(); r = await rec();
+  ok(x.n === 6 && x.stacks.every((v) => v === 15) && x.prof.every((p) => p === "unknown") && x.r1 === null && x.game === "x6" && x.seat === 1 && x.line === "open",
+     "recording starts a game: six players with the wheel's stack, nothing known of anybody, no cards: " + JSON.stringify([x.n, x.stacks, x.prof, x.seat, x.r1]));
+  ok(r.cur && r.cur.hands.length === 0 && r.cur.game === "x6" && JSON.stringify(r.cur.prizes) === "[4,2]" && /^\d{8}-\d{6}-[0-9a-z]{4}$/.test(r.cur.id) && Math.abs(Date.now() - r.cur.started) < 60000 &&
+     r.cur.zone === new Date().getTimezoneOffset() && r.cur.place === null, "the game has an id, its wheel and its start: " + JSON.stringify(r.cur && [r.cur.id, r.cur.game, r.cur.zone]));
+  ok(/^Recording hand 1 · x6/.test(await strip()), "the line under the bar says a game is being recorded: " + await strip());
+  ok(/Finish/.test(await drillWord()) && !(await page.$(".recstart")), "the drill's button is Finish meanwhile, and no second game can be started");
+  /* the wheel is known once it has spun: the starting stacks follow it until a hand is put away */
+  await wheel("x8");
+  x = await st();
+  ok(x.game === "x8" && x.stacks.every((v) => v === 25), "the starting stacks follow the wheel: " + JSON.stringify(x.stacks));
+  /* Reset puts the table back and leaves the game and its wheel alone */
+  await page.click('button[data-more="2"]'); await page.click("#btn-reset");
+  x = await st(); r = await rec();
+  ok(!!r.cur && x.game === "x8" && x.stacks.every((v) => v === 25) && x.seat === 3, "Reset keeps the game that is being recorded, and its wheel: " + JSON.stringify([x.game, x.stacks, x.seat]));
+  await wheel("x4");
+  x = await st();
+  ok(x.game === "x4" && x.stacks.every((v) => v === 15), "... and the wheel can still be put right: " + JSON.stringify(x.stacks));
+
+  /* a hand: the cards, what you played (one tap under the answer), next hand */
+  await tapCards(0, 0, false);
+  s = await slab();
+  const offered = await page.$$eval(".played .chip", (b) => b.map((e) => e.innerText));
+  ok(offered.join(",") === "Fold,Call,Raise,All-in", "under the answer: what you played, by the spot: " + offered.join(","));
+  await page.click('.played [data-rec="did:FOLD"]');
+  let told = await words(".played");
+  ok(/Not the page's play: it gives up \d+\.\d\dbb\./.test(told), "a play that is not the page's is told what it gives up: " + told);
+  await page.click('.played [data-rec="did:RAISE"]');
+  told = await words(".played");
+  ok(/The page's play\./.test(told) && (await page.$eval('.played [data-rec="did:RAISE"]', (e) => e.classList.contains("on") && e.getAttribute("aria-pressed") === "true")), "a second tap says another play: " + told);
+  if (shots) await page.screenshot({path: path.join(shots, "six-phone-recording.png")});
+  let truth = direct(await st());
+  await page.click("#btn-next");
+  r = await rec(); x = await st();
+  let h = r.cur.hands[0];
+  ok(r.cur.hands.length === 1 && h.no === 1 && h.hand === "AA" && h.pos === "BTN" && h.seat === 3 && h.n === 6 && h.line === "open" && h.did === "RAISE" && !h.set && h.game === "x4" && !("who" in h) &&
+     JSON.stringify(h.stacks) === "[15,15,15,15,15,15]" && JSON.stringify(h.kinds) === '["unknown","unknown","unknown",null,"unknown","unknown"]' && h.t >= r.cur.started,
+     "next hand puts the hand away as it stood: " + JSON.stringify(h));
+  ok(h.page && h.page.play === truth.code[H.AA] && Math.abs(h.page.delta - truth.delta[H.AA]) < 0.001 && h.page.size === 2 && h.page.calls === 2 && h.page.close === false,
+     "... with the page's answer, which is the coach's: " + JSON.stringify(h.page));
+  ok(x.seat === 2 && x.r1 === null && x.line === "open", "... and the page is on the next hand");
+  ok(/^Recording hand 2 · x4/.test(await strip()) && /Take back hand 1/.test(await strip()), "the line counts the hands: " + await strip());
+  /* a hand that is not entered is put away too: the game keeps its count of hands */
+  await page.keyboard.press("n");
+  r = await rec();
+  ok(r.cur.hands.length === 2 && r.cur.hands[1].hand === null && r.cur.hands[1].page === null && r.cur.hands[1].did === null && r.cur.hands[1].pos === "CO", "a hand without cards is put away too (by the key N): " + JSON.stringify(r.cur.hands[1]));
+  /* a hand that goes on: a raise first in, then an all-in behind; the first answer stays with it */
+  await tapCards(1, 1, false);
+  await settle();
+  await page.click('.played [data-rec="did:RAISE"]');
+  await page.waitForSelector(".planrow", {timeout: 60000});
+  await page.click(".planrow:last-child");
+  await settle();
+  const facing = await page.$$eval(".played .chip", (b) => b.map((e) => e.innerText));
+  ok(facing.join(",") === "Fold,Call", "against an all-in the plays are fold and call: " + facing.join(","));
+  ok(!(await page.$(".played .chip.on")), "... and what was said first in is not said for this spot");
+  await page.click('.played [data-rec="did:CALL"]');
+  await page.click("#btn-next");
+  r = await rec(); h = r.cur.hands[2];
+  ok(h.hand === "KK" && h.pos === "HJ" && h.line === "re_allin" && JSON.stringify(h.who) === "[5]" && h.size === 2 && h.set === true && h.did === "CALL" && h.page.play === "CALL" &&
+     h.first && /^RAISE/.test(h.first.play) && h.first.did === "RAISE", "a hand that went on keeps the first answer and what was said there: " + JSON.stringify(h));
+  /* a hand put away before its answer is worked out gets it afterwards */
+  await page.click('button[data-more="0"]');                       // a table nobody has solved yet
+  await tapCards(5, 12, false);
+  await page.click("#btn-next");
+  await page.waitForFunction(() => window.MenloSix.record().cur.hands.every((q) => !q.hand || q.page), null, {timeout: 120000});
+  r = await rec(); h = r.cur.hands[3];
+  truth = direct({game: "x4", stacks: h.stacks, prof: h.kinds.map((k) => k || "std"), seat: h.seat, line: "open", who: [], size: 2});
+  ok(h.hand === "92o" && h.pos === "UTG" && h.stacks[0] === 16 && h.page.play === truth.code[H["92o"]] && Math.abs(h.page.delta - truth.delta[H["92o"]]) < 0.001,
+     "a hand put away before its answer was worked out gets it afterwards: " + JSON.stringify(h.page));
+  ok(!!JSON.parse(await kept("menlo.six.game.v1")).cur.hands[3].page, "... in the browser's store too");
+  /* take back: the last hand comes back onto the page, to be put right */
+  await page.click('#rec [data-rec="back"]');
+  x = await st(); r = await rec();
+  ok(r.cur.hands.length === 3 && x.seat === 0 && x.stacks[0] === 16 && x.r1 === 5 && x.r2 === 12 && !x.suited && x.line === "open", "take back brings the last hand back onto the page: " + JSON.stringify([x.seat, x.stacks, x.r1, x.r2]));
+  await page.click('.played [data-rec="did:FOLD"]');
+  await page.click("#btn-next");
+  r = await rec();
+  ok(r.cur.hands.length === 4 && r.cur.hands[3].did === "FOLD" && r.cur.hands[3].hand === "92o" && r.cur.hands[3].no === 4, "... and it is put away again: " + JSON.stringify(r.cur.hands[3]));
+  /* the big blind: the page's first guess of what happened is not a choice; a tap is */
+  x = await st();
+  ok(x.seat === 5 && x.line === "allin" && JSON.stringify(x.who) === "[4]" && x.stacks[5] === 16, "the big blind comes round with its stack: " + JSON.stringify([x.seat, x.line, x.who, x.stacks]));
+  await tapCards(2, 3, false);
+  await settle();
+  await page.click("#btn-next");
+  r = await rec(); h = r.cur.hands[4];
+  ok(h.hand === "QJo" && h.line === "allin" && JSON.stringify(h.who) === "[4]" && !h.set, "the page's first guess for the big blind is not marked as chosen: " + JSON.stringify(h));
+  await page.click('#rec [data-rec="back"]');
+  await page.click('.sub button[data-who="3"]'); await page.click('.sub button[data-who="4"]');
+  await settle();
+  await page.click('.played [data-rec="did:CALL"]');
+  told = await words(".played");
+  ok(/Not the page's play: it gives up \d+\.\d\dbb\./.test(told), "a call the page folds is told what it gives up: " + told);
+  await page.click("#btn-next");
+  r = await rec(); h = r.cur.hands[4];
+  ok(h.set === true && JSON.stringify(h.who) === "[3]" && h.did === "CALL" && h.page.play === "FOLD" && h.pos === "BB", "what happened, chosen by hand, is marked so: " + JSON.stringify(h));
+  /* the game that is being recorded is kept over a reload */
+  await page.reload();
+  await settle();
+  r = await rec(); x = await st();
+  ok(!!r.cur && r.cur.hands.length === 5 && /^Recording hand 6/.test(await strip()) && /Finish/.test(await drillWord()) && x.seat === 4, "a reload keeps the game that is being recorded: " + await strip());
+
+  /* how it ended: the place, one tap */
+  await page.click('button[data-out="0"]'); await page.click('button[data-out="0"]');
+  await tapCards(0, 1, true);
+  await settle();
+  await page.click("#btn-drill");
+  let form = await strip();
+  ok(/How did the game end\?/i.test(form) && /x4 pays 2\.5 and 1\.5 buy-ins/.test(form) && /6 hands, the one on the page as its last/.test(form) && /Out with 4 at the table is 4th/.test(form), "Finish asks how the game ended: " + form);
+  const places = await page.$$eval("#rec .place", (b) => b.map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  ok(places.length === 6 && places[0] === "1st 2.5" && places[1] === "2nd 1.5" && /^3rd/.test(places[2]) && /^6th/.test(places[5]), "six places, with what they pay: " + places.join(", "));
+  ok(/Back/.test(await drillWord()), "the button at the top goes back to the game");
+  if (shots) await page.screenshot({path: path.join(shots, "six-phone-finish.png")});
+  await page.keyboard.press("n");
+  r = await rec();
+  ok(r.cur.hands.length === 5, "the keys do nothing while the question is open");
+  await page.click("#btn-drill");
+  ok(/^Recording hand 6/.test(await strip()), "back to the game: " + await strip());
+  await page.click("#btn-drill");
+  const note = 'second, "after" a <long> heads-up & more';
+  await page.fill("#rec [data-note]", note);
+  await page.click('#rec [data-rec="drop"]');
+  ok(/Tap again: the game is gone/.test(await strip()) && !!(await rec()).cur, "throwing a game away wants a second tap");
+  ok((await page.inputValue("#rec [data-note]")) === note, "the note stays while the page is drawn again");
+  await page.click('#rec [data-rec="place:2"]');
+  r = await rec();
+  const g1 = r.games[0];
+  ok(r.cur === null && r.games.length === 1 && g1.place === 2 && g1.prize === 1.5 && g1.game === "x4" && g1.hands.length === 6 && g1.hands[5].hand === "AKs" && g1.hands[5].n === 4 && g1.hands[5].pos === "SB" &&
+     !!g1.hands[5].page && g1.note === note && g1.ended >= g1.started && !("pending" in g1), "the place keeps the game, with its prize and the hand on the page as its last: " + JSON.stringify(Object.assign({}, g1, {hands: g1.hands.length})));
+  ok(/^Kept x4 · 6 hands · 2nd: 1\.5 buy-ins/i.test(await strip()), "the game that was kept is shown: " + await strip());
+  ok(JSON.parse(await kept("menlo.six.games.v1")).length === 1 && JSON.parse(await kept("menlo.six.game.v1")).cur === null, "... and is in the browser's store");
+  ok(/Drill/.test(await drillWord()) && !!(await page.$(".recstart")), "the drill and a new game are offered again");
+  /* the place put right */
+  await page.click('#rec [data-rec$=":3"]');
+  r = await rec();
+  ok(r.games[0].place === 3 && r.games[0].prize === 0 && /3rd: no prize/.test(await strip()), "the place can be put right: " + await strip());
+  await page.click('#rec [data-rec$=":3"]');
+  r = await rec();
+  ok(r.games[0].place === null && r.games[0].prize === null, "the same place again: no place");
+  await page.click('#rec [data-rec$=":2"]');
+  r = await rec();
+  ok(r.games[0].place === 2 && r.games[0].prize === 1.5 && JSON.parse(await kept("menlo.six.games.v1"))[0].place === 2, "... and back");
+
+  /* the games that were kept: what they came to, a game's hands, a hand on the page again */
+  let list = await words("#games");
+  ok(/1 game: 1 in the money\. Prizes of 1\.5 buy-ins for 1 paid in: \+0\.5\./.test(list), "what the games came to: " + list.slice(0, 160));
+  ok(/Your play was said in 4 hands: the page's in 3, another in 1 \(\d\.\d\dbb given up\)\./.test(list), "... and the plays that were said: " + list.slice(0, 260));
+  ok(/1 game since the file was last taken/.test(list) && /kept in this browser and nowhere else/.test(list), "the page says where the games are");
+  await page.click("#games .ghead");
+  const rows = await page.$$eval("#games .hrow", (b) => b.map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  ok(rows.length === 6 && /^1 BTN of 6 · 15bb · AA · first in → raise to 2bb; you: raise$/.test(rows[0]) && /^2 CO of 6 · 15bb · no cards$/.test(rows[1]) && /you raised to 2bb, BB all-in → call; you: call$/.test(rows[2]) &&
+     /BTN all-in → fold; you: call \(\d\.\d\dbb given up\)$/.test(rows[4]) && /^6 SB of 4 · 16bb · AKs · first in → /.test(rows[5]), "a game's hands, each on a line: " + rows.join(" | "));
+  ok((await page.$$eval("#games .hrow.miss", (b) => b.length)) === 1 && (await page.$$eval("#games button.hrow", (b) => b.length)) === 5, "the hand played another way is marked, and a hand with cards can be tapped");
+  if (shots) await page.screenshot({path: path.join(shots, "six-phone-games.png"), fullPage: true});
+  await page.click("#games button.hrow >> nth=3");
+  await settle();
+  x = await st(); s = await slab();
+  ok(x.seat === 5 && x.r1 === 2 && x.r2 === 3 && x.line === "allin" && JSON.stringify(x.who) === "[3]" && x.stacks[5] === 16 && x.n === 6, "a tap on a hand puts it on the page again: " + JSON.stringify([x.seat, x.line, x.who, x.stacks]));
+  let view = await words(".played.view");
+  ok(/Hand 5 of 6/i.test(view) && /The page then: fold\. You played: call, which gave up \d\.\d\dbb\./.test(view) && /Hand 4/.test(view) && /Hand 6/.test(view), "... with what the page said then and what you played: " + view);
+  ok(/QJo · BB against a BTN all-in/.test(s) && /FOLD/.test(s), "... and the answer is worked out for it as for any hand: " + s.slice(0, 80));
+  await page.click('.played.view [data-rec$=":6"]');
+  x = await st();
+  ok(x.n === 4 && x.r1 === 0 && x.r2 === 1 && x.suited && /Hand 6 of 6/i.test(await words(".played.view")), "the next recorded hand");
+  await page.click('button.key[data-rank="5"]');
+  ok(!(await page.$(".played.view")), "any other tap and the page is no longer the recorded hand");
+  /* the buy-in: of the games to come, and a kept game's own; a note */
+  await page.click('#games [data-rec="buyin:5"]');
+  r = await rec();
+  ok(r.buyin === 5 && r.games[0].buyin === null, "the buy-in is of the games to come");
+  await page.click(`#games [data-rec="paid:${g1.id}:3"]`);
+  await page.fill("#games [data-gnote]", "it was a long game");
+  await page.$eval("#games [data-gnote]", (e) => e.blur());
+  r = await rec();
+  ok(r.games[0].buyin === 3 && r.games[0].note === "it was a long game" && JSON.parse(await kept("menlo.six.games.v1"))[0].note === "it was a long game", "a kept game's own buy-in and note: " + JSON.stringify([r.games[0].buyin, r.games[0].note]));
+
+  /* a second game: a raise in front, the big blind behind a limper, out of the money */
+  await page.click('#games [data-rec="start"]');
+  x = await st(); r = await rec();
+  ok(!!r.cur && r.cur.buyin === 5 && x.n === 6 && x.stacks.every((v) => v === 15) && x.game === "x4" && x.r1 === null, "the next game starts from the wheel's stacks again, with the buy-in that was set");
+  await wheel("x6");
+  await page.click('.seats button[data-set=\'{"seat":2}\']');
+  await page.click('button[data-set=\'{"line":"raise"}\']'); await page.click('button[data-set=\'{"size":2.5}\']');
+  await tapCards(5, 5, false);
+  await settle();
+  await page.click('.played [data-rec="did:ALLIN"]');
+  await page.click("#btn-next");
+  await page.click('.seats button[data-set=\'{"seat":5}\']'); await page.click('button[data-set=\'{"line":"limp"}\']');
+  await tapCards(4, 6, false);
+  await settle();
+  const blind = await page.$$eval(".played .chip", (b) => b.map((e) => e.innerText));
+  ok(blind.join(",") === "Check,Raise,All-in", "the big blind behind a limper cannot fold: " + blind.join(","));
+  await page.click('.played [data-rec="did:CHECK"]');
+  /* nothing of the recorder sticks out, on a phone or a desk, with a game being recorded and a kept one open */
+  await page.click("#games .ghead");
+  ok((await page.$$eval("#games .hrow", (b) => b.length)) === 6 && (await page.$$eval("#games button.hrow", (b) => b.length)) === 0, "a kept game's hands show while another is recorded, and stay off the page");
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({width, height: 800});
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    ok(over <= 0, `while a game is recorded nothing sticks out sideways at ${width}px (by ${over}px)`);
+    const clipped = await page.$$eval(".recbar, .played, .places, .ghead, .hrow, .games .recacts, .top", (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className));
+    ok(clipped.length === 0, `... and no row of the recorder is clipped at ${width}px: ${clipped.join(", ")}`);
+  }
+  ok(/Finish the game/.test(await strip()), "on a desk the line under the bar has Finish too: " + await strip());
+  await page.setViewportSize({width: 390, height: 844});
+  await page.click('#games [data-rec="form"]');
+  ok(/How did the game end\?/i.test(await strip()) && /x6 pays 4 and 2 buy-ins/.test(await strip()), "the list of games offers Finish while a game is recorded");
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({width, height: 800});
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    ok(over <= 0, `the question how it ended fits at ${width}px (by ${over}px)`);
+  }
+  await page.setViewportSize({width: 390, height: 844});
+  await page.click('#rec [data-rec="place:5"]');
+  r = await rec();
+  const g2 = r.games[1];
+  ok(r.games.length === 2 && g2.place === 5 && g2.prize === 0 && g2.game === "x6" && JSON.stringify(g2.prizes) === "[4,2]" && g2.buyin === 5 && g2.hands.length === 2 && g2.hands[0].line === "raise" && g2.hands[0].size === 2.5 &&
+     JSON.stringify(g2.hands[0].who) === "[1]" && g2.hands[0].set === true && g2.hands[0].hand === "99" && g2.hands[1].line === "limp" && g2.hands[1].did === "CHECK" && g2.hands[1].pos === "BB",
+     "a second game, out of the money: " + JSON.stringify(Object.assign({}, g2, {hands: g2.hands.map((q) => [q.hand, q.line, q.who, q.did])})));
+  list = await words("#games");
+  ok(/2 games: 1 in the money\. Prizes of 1\.5 buy-ins for 2 paid in: −0\.5\./.test(list) && /2nd ×1 · 5th ×1/.test(list), "two games: " + list.slice(0, 200));
+  ok(/^Kept x6 · 2 hands · 5th: no prize/i.test(await strip()), "out of the money: " + await strip());
+
+  /* the file: what it holds, and every answer in it asked again of the coach in Node */
+  const fileText = await page.evaluate(() => window.MenloSix.text()), file = JSON.parse(fileText);
+  ok(file.what === "menlo-six-games" && file.version === 1 && file.games.length === 2 && file.page === g1.page && typeof file.exportedText === "string", "the file says what it is: " + fileText.slice(0, 90));
+  const wrong = Record.problems(file, {kinds: Object.keys(Coach.PROFILES), wheels: Object.keys(Coach.GAMES)});
+  ok(wrong.length === 0, "the file is as the record says a file is: " + wrong.join("; "));
+  ok(Record.write(file) === fileText && fileText.split("\n").length === 1 + 2 * 2 + 8 + 1 + 1, "its text has a line for every game and every hand");
+  const again = Games.again(file.games), withCards = file.games.reduce((a, g) => a + g.hands.filter((q) => q.hand).length, 0);
+  ok(withCards === 7 && again.asked === 7 && again.same === 7 && !again.moved.length && !again.filled.length, "every answer in the file is the coach's, asked again in Node: " + JSON.stringify(again));
+  const [download] = await Promise.all([page.waitForEvent("download", {timeout: 20000}), page.click('#games [data-rec="file"]')]);
+  ok(/^menlo-six-games-\d{4}-\d\d-\d\d-\d{4}\.json$/.test(download.suggestedFilename()), "Download hands the file out under a name with its day: " + download.suggestedFilename());
+  const saved = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+  ok(JSON.stringify(saved.games) === JSON.stringify(file.games), "... and it holds the games");
+  ok(!/since the file was last taken/.test(await words("#games")), "... and the page knows the file was taken");
+  await page.evaluate(() => { window.copied = null; Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: (t) => { window.copied = t; return Promise.resolve(); }}}); });
+  await page.click('#games [data-rec="copy"]');
+  await page.waitForFunction(() => /Copied/.test(document.querySelector('#games [data-rec="copy"]').innerText), null, {timeout: 10000});
+  ok(JSON.stringify(JSON.parse(await page.evaluate(() => window.copied)).games) === JSON.stringify(file.games), "Copy puts the file's text on the clipboard");
+  await page.evaluate(() => { Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: () => Promise.reject(new Error("not allowed"))}}); });
+  await page.click('#games [data-rec="copy"]');
+  await page.waitForSelector("#games .rectext", {timeout: 10000});
+  ok(JSON.stringify(JSON.parse(await page.$eval("#games .rectext", (e) => e.value)).games) === JSON.stringify(file.games), "... or, where the browser will not, shows it to be copied by hand");
+
+  /* deleting wants a second tap; the games are kept over a reload; a store that cannot be read is set aside */
+  await page.click("#games .ghead >> nth=0");
+  await page.click('#games [data-rec^="del:"]');
+  ok(/Tap again: the game is gone/.test(await words('#games [data-rec^="del:"]')) && (await rec()).games.length === 2, "deleting a game wants a second tap");
+  await page.click('button.key[data-rank="3"]');
+  ok(/Delete this game/.test(await words('#games [data-rec^="del:"]')), "any other tap takes the question back");
+  await page.click('#games [data-rec^="del:"]'); await page.click('#games [data-rec^="del:"]');
+  r = await rec();
+  ok(r.games.length === 1 && r.games[0].id === g1.id && JSON.parse(await kept("menlo.six.games.v1")).length === 1, "... and then it is gone, from the store too");
+  await page.reload();
+  await settle();
+  r = await rec();
+  ok(r.games.length === 1 && r.cur === null && r.buyin === 5 && r.outAt > 0 && /1 game: 1 in the money/.test(await words("#games")), "the kept games, the buy-in and the day of the last file are there after a reload");
+  await page.evaluate((good) => { localStorage.setItem("menlo.six.games.v1", JSON.stringify([good, {id: 5}, {id: 'x"y', started: 1, hands: []}])); localStorage.setItem("menlo.six.game.v1", "[1,2"); }, file.games[0]);
+  await page.reload();
+  await settle();
+  r = await rec();
+  ok(r.games.length === 1 && r.games[0].id === g1.id && r.cur === null && /x\\"y/.test(await kept("menlo.six.games.v1.unreadable")) && (await kept("menlo.six.game.v1.unreadable")) === "[1,2",
+     "what the store holds that is no game is left out, and set aside under a name of its own");
+  /* a browser that keeps nothing says so */
+  await page.evaluate(() => { Storage.prototype.setItem = function () { throw new Error("no room"); }; });
+  await page.click(".recstart");
+  ok(/This browser is not keeping the record/.test(await strip()), "a browser that keeps nothing says so while a game is recorded: " + await strip());
+  await page.click("#btn-drill"); await page.click('#rec [data-rec="drop"]'); await page.click('#rec [data-rec="drop"]');
+  r = await rec();
+  ok(r.cur === null && r.games.length === 1 && /Drill/.test(await drillWord()), "a game that is thrown away is gone, and the kept ones stay");
+  await page.reload();
+  await settle();
+  /* the same page in another window: what it keeps shows here too */
+  const other = await page.context().newPage();
+  await other.goto(page0);
+  await other.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+  await other.click(".recstart");
+  await page.waitForFunction(() => !!window.MenloSix.record().cur, null, {timeout: 10000}).catch(() => null);
+  ok(!!(await rec()).cur && /^Recording hand 1/.test(await strip()), "a game started in another window shows here: " + await strip());
+  await other.click("#btn-drill"); await other.click('#rec [data-rec="drop"]'); await other.click('#rec [data-rec="drop"]');
+  await page.waitForFunction(() => !window.MenloSix.record().cur, null, {timeout: 10000}).catch(() => null);
+  ok(!(await rec()).cur, "... and its end too");
+  await other.close();
+  await page.click('#games [data-rec="all"]');
+  ok(/Tap again: all 1 are gone/.test(await words('#games [data-rec="all"]')), "deleting every game wants a second tap");
+  await page.click('#games [data-rec="all"]');
+  r = await rec();
+  ok(r.games.length === 0 && (await kept("menlo.six.games.v1")) === "[]" && /Record a game and the page keeps it/.test(await words("#games")), "... and then the list is empty");
 
   /* nothing odd on the page, nothing overflowing */
   await page.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["chips", "tight", "station", "std", "wild", "passive"], seat: 3, line: "open", who: [], r1: 1, r2: 5, suited: false, game: "x4"}));
