@@ -266,4 +266,223 @@ test("the blinds clock: the big blind comes round, and a faster game costs more"
   assert.strictEqual(Coach.clock(10, 2, 0, "x4").hands, 1);
 });
 
+/* ---------- the record of a game (guide/six/record.js) and the reader of the page's files (tools/spin6_games.js) ---------- */
+
+const R = require(path.join(six, "record.js")), Games = require(path.join(__dirname, "spin6_games.js"));
+const fs = require("fs"), os = require("os");
+const KINDS = Object.keys(Coach.PROFILES), WHEELS = Object.keys(Coach.GAMES);
+const U = "unknown";
+/* a game as the page writes it: three hands, second place in a x4 game */
+function aGame(o) {
+  const now = Date.UTC(2026, 11, 27, 15, 4, 5) + ((o && o.later) || 0), g = R.newGame({now, zone: 360, page: 11, game: "x4", prizes: X4, buyin: 5, rnd: (o && o.rnd) || 0.5});
+  const table = {game: "x4", n: 6, stacks: [15, 15, 15, 15, 15, 15], kinds: [U, U, U, U, "std", "chips"]};
+  g.hands.push(R.hand(Object.assign({}, table, {no: 1, t: now + 20000, seat: 3, hand: "A7o", line: "open", who: [], size: 2,
+                                                page: R.answer({play: "RAISE", delta: -0.0312, close: false, size: 2, calls: 0, solid: "ALLIN", line: "open"}), did: "FOLD"})));
+  g.hands.push(R.hand(Object.assign({}, table, {no: 2, t: now + 60000, seat: 2, hand: null, line: "open", who: [], size: 2, page: null, did: "FOLD"})));
+  g.hands.push(R.hand(Object.assign({}, table, {no: 3, t: now + 90000, seat: 5, hand: "QJo", line: "allin", who: [3], size: 2, set: true,
+                                                page: R.answer({play: "FOLD", delta: -1.9594, close: false, line: "allin"}), did: "CALL"})));
+  return R.finish(g, {now: now + 300000, place: 2, note: "a note"});
+}
+
+test("a record: hands are written as the chart writes them, and what a player can say goes by the spot", () => {
+  for (const good of ["AA", "22", "AKs", "AKo", "T9s", "32o"]) assert.ok(R.isHand(good), good);
+  for (const bad of ["AAs", "KA", "KAs", "AK", "A1o", "", null, 7, "T9x", "aks"]) assert.ok(!R.isHand(bad), String(bad));
+  assert.deepStrictEqual(R.cards("A7o"), [0, 7, false]);
+  assert.deepStrictEqual(R.cards("T9s"), [4, 5, true]);
+  assert.deepStrictEqual(R.cards("QQ"), [2, 2, false]);
+  assert.deepStrictEqual(R.cards("nothing"), [null, null, false]);
+  for (let h = 0; h < 169; h++) assert.ok(R.isHand(E.HANDS[h]), E.HANDS[h]);          // every hand of the page's chart
+  assert.deepStrictEqual(R.options("open", false), ["FOLD", "CALL", "RAISE", "ALLIN"]);
+  assert.deepStrictEqual(R.options("limp", true), ["CHECK", "RAISE", "ALLIN"]);        // the big blind behind players who only called cannot fold
+  assert.deepStrictEqual(R.options("limp", false), ["FOLD", "CALL", "RAISE", "ALLIN"]);
+  assert.deepStrictEqual(R.options("allin", true), ["FOLD", "CALL"]);
+  assert.deepStrictEqual(R.options("re_allin", false), ["FOLD", "CALL"]);
+  assert.deepStrictEqual(R.seatNames(6), ["UTG", "HJ", "CO", "BTN", "SB", "BB"]);
+  assert.deepStrictEqual(R.seatNames(3), ["BTN", "SB", "BB"]);
+  assert.deepStrictEqual(R.seatNames(2), ["SB", "BB"]);
+  for (let n = 2; n <= 6; n++) assert.deepStrictEqual(R.seatNames(n), Coach.seatNames(n), `the seats of ${n} players, as the coach names them`);
+});
+
+test("a record: what was played against the page's play", () => {
+  const j = (line, play, delta, did, more) => R.judge({line, did, page: Object.assign({play, delta, close: false}, more)});
+  assert.strictEqual(R.judge({line: "open", did: null, page: {play: "FOLD", delta: -1, close: false}}), null, "nothing was said");
+  assert.strictEqual(R.judge({line: "open", did: "FOLD", page: null}), null, "the page had no answer");
+  assert.deepStrictEqual(j("open", "ALLIN", 0.4, "ALLIN"), {same: true, fine: true, cost: 0});
+  assert.deepStrictEqual(j("open", "RAISE_CALL", 2, "RAISE"), {same: true, fine: true, cost: 0}, "a raise that calls an all-in is a raise");
+  assert.deepStrictEqual(j("limp", "LIMP", -0.2, "CALL"), {same: true, fine: true, cost: 0}, "calling along is a call");
+  assert.deepStrictEqual(j("allin", "ALLIN", 0.6, "CALL"), {same: true, fine: true, cost: 0}, "against an all-in the page's all-in is a call");
+  assert.deepStrictEqual(j("open", "ALLIN", 0.4, "FOLD"), {same: false, fine: false, cost: 0.4}, "a fold of a hand whose all-in earns gives that up");
+  assert.deepStrictEqual(j("open", "FOLD", -0.7, "ALLIN"), {same: false, fine: false, cost: 0.7}, "an all-in that loses gives that up");
+  assert.deepStrictEqual(j("allin", "FOLD", -1.96, "CALL"), {same: false, fine: false, cost: 1.96});
+  assert.deepStrictEqual(j("re_allin", "CALL", 3.2, "FOLD"), {same: false, fine: false, cost: 3.2});
+  assert.deepStrictEqual(j("limp", "CHECK", -0.3, "ALLIN"), {same: false, fine: false, cost: 0.3}, "the big blind's all-in against its check");
+  /* a close hand counts as right either way */
+  assert.deepStrictEqual(R.judge({line: "open", did: "FOLD", page: {play: "ALLIN", delta: 0.02, close: true}}), {same: false, fine: true, cost: 0});
+  /* where the page raises small: an all-in that earns is as good; one that loses, and a fold of a hand whose all-in earns, are priced */
+  assert.deepStrictEqual(j("open", "RAISE", 0.3, "ALLIN"), {same: false, fine: true, cost: 0});
+  assert.deepStrictEqual(j("open", "RAISE", -0.3, "ALLIN"), {same: false, fine: false, cost: 0.3});
+  assert.deepStrictEqual(j("open", "RAISE_CALL", 2.6, "FOLD"), {same: false, fine: false, cost: 2.6});
+  assert.deepStrictEqual(j("open", "RAISE", -0.3, "FOLD"), {same: false, fine: false, cost: null}, "the page cannot say what the raise itself was worth");
+  /* what the page cannot price is said to be so */
+  assert.deepStrictEqual(j("raise", "CALL", -0.5, "FOLD"), {same: false, fine: false, cost: null});
+  assert.deepStrictEqual(j("open", "ALLIN", 0.4, "RAISE"), {same: false, fine: false, cost: null});
+});
+
+test("a record: a game from its start to its end, written to a file and read back", () => {
+  const g = aGame();
+  assert.strictEqual(g.id, "20261227-150405-i000");
+  assert.deepStrictEqual([g.place, g.prize, g.buyin, g.note, g.zone, g.ended - g.started], [2, 1.5, 5, "a note", 360, 300000]);
+  const [h1, h2, h3] = g.hands;
+  assert.deepStrictEqual([h1.pos, h2.pos, h3.pos], ["BTN", "CO", "BB"]);
+  assert.strictEqual(h1.kinds[3], null, "no kind at the player's own seat");
+  assert.deepStrictEqual(h1.page, {play: "RAISE", delta: -0.031, close: false, size: 2, calls: 0, solid: "ALLIN"});
+  assert.ok(!("who" in h1) && !("set" in h1), "first in names nobody, and nothing was chosen by hand");
+  assert.deepStrictEqual([h2.hand, h2.page, h2.did], [null, null, null], "a hand without cards has no answer and no play");
+  assert.deepStrictEqual([h3.who, h3.set, h3.did], [[3], true, "CALL"]);
+  assert.ok(!("solid" in h3.page), "against solid players the same play: not said twice");
+  const f = R.file([g], {now: g.started + 400000, page: 11}), text = R.write(f);
+  assert.deepStrictEqual(JSON.parse(text), JSON.parse(JSON.stringify(f)), "the file's text is the file");
+  assert.strictEqual(text.split("\n").length, 1 + 1 + 3 + 1 + 1 + 1, "a line for the file, one for the game, one for every hand");
+  assert.deepStrictEqual(R.problems(JSON.parse(text), {kinds: KINDS, wheels: WHEELS}), []);
+  assert.deepStrictEqual(R.gamesOf(JSON.parse(text)).length, 1);
+  assert.strictEqual(R.gamesOf({nothing: 1}), null);
+  assert.match(R.fileName(g.started), /^menlo-six-games-\d{4}-\d\d-\d\d-\d{4}\.json$/);
+  assert.strictEqual(R.words(h1), "BTN of 6 \u00b7 15bb \u00b7 A7o \u00b7 first in \u2192 raise to 2bb; you: fold");
+  assert.strictEqual(R.words(h2), "CO of 6 \u00b7 15bb \u00b7 no cards");
+  assert.strictEqual(R.words(h3), "BB of 6 \u00b7 15bb \u00b7 QJo \u00b7 BTN all-in \u2192 fold; you: call (1.96bb given up)");
+  assert.strictEqual(R.spot({n: 6, line: "raise", who: [1, 3], size: 2.5}), "HJ raised to 2.5bb, BTN called");
+  assert.strictEqual(R.spot({n: 6, line: "limp", who: [0, 2]}), "UTG and CO only called");
+  assert.strictEqual(R.spot({n: 3, line: "re_allin", who: [1, 2], size: 2}), "you raised to 2bb, SB and BB all-in");
+  const s = R.summary([g, R.place(aGame({later: 900000, rnd: 0.1}), 5), R.place(aGame({later: 1800000, rnd: 0.2}), 0)]);
+  assert.deepStrictEqual([s.games, s.placed, s.paid, s.won, s.net], [3, 2, 1, 1.5, -0.5], "three games, two with a place, one of them paid");
+  assert.deepStrictEqual(s.places, [0, 1, 0, 0, 1, 0]);
+  assert.deepStrictEqual([s.hands, s.cards, s.answered, s.said, s.same, s.fine, s.other, s.unpriced], [9, 6, 6, 6, 0, 0, 6, 3]);
+  assert.ok(Math.abs(s.lost - 3 * 1.959) < 1e-9, `the folds of the small raise cost nothing the page can name, the calls ${s.lost}`);
+});
+
+test("a record: a place that is put right, and what is wrong with a file is said", () => {
+  const g = aGame();
+  R.place(g, 1);
+  assert.deepStrictEqual([g.place, g.prize], [1, 2.5]);
+  R.place(g, 4);
+  assert.deepStrictEqual([g.place, g.prize], [4, 0], "out of the money is a place with no prize");
+  R.place(g, 0);
+  assert.deepStrictEqual([g.place, g.prize], [null, null], "kept without a place");
+  const wrong = (change, word) => {
+    const f = JSON.parse(JSON.stringify(R.file([aGame()], {now: 1, page: 11})));
+    change(f);
+    const said = R.problems(f, {kinds: KINDS, wheels: WHEELS});
+    assert.ok(said.length >= 1 && said.some((t) => t.includes(word)), `${word}: ${JSON.stringify(said)}`);
+  };
+  wrong((f) => { f.what = "something else"; }, "what:");
+  wrong((f) => { f.version = 2; }, "version 2");
+  wrong((f) => { f.games[0].place = 7; }, "place 7");
+  wrong((f) => { f.games[0].prize = 2.5; }, "place 2 is paid 1.5");
+  wrong((f) => { f.games[0].game = "x5"; }, 'wheel "x5"');
+  wrong((f) => { f.games[0].ended = f.games[0].started - 1; }, "ended before it started");
+  wrong((f) => { f.games.push(JSON.parse(JSON.stringify(f.games[0]))); }, "the same id twice");
+  wrong((f) => { f.games[0].hands[0].hand = "KAs"; }, 'cards "KAs"');
+  wrong((f) => { f.games[0].hands[0].stacks.pop(); }, "stacks");
+  wrong((f) => { f.games[0].hands[0].kinds[0] = "shark"; }, "shark");
+  wrong((f) => { f.games[0].hands[0].kinds[3] = "std"; }, "kinds of player");
+  wrong((f) => { f.games[0].hands[0].pos = "CO"; }, "seat 3 of 6 is BTN");
+  wrong((f) => { f.games[0].hands[1].no = 5; }, "numbered 5");
+  wrong((f) => { f.games[0].hands[2].t = 0; }, "put away before the one before it");
+  wrong((f) => { f.games[0].hands[2].who = [5]; }, "the seats it names");
+  wrong((f) => { f.games[0].hands[2].line = "check"; }, 'line "check"');
+  wrong((f) => { f.games[0].hands[2].did = "MUCK"; }, 'played "MUCK"');
+  wrong((f) => { f.games[0].hands[1].did = "FOLD"; }, "a play without cards");
+  wrong((f) => { f.games[0].hands[0].page.play = "SHOVE"; }, "the page's answer");
+  wrong((f) => { f.games[0].hands[0].line = "allin"; f.games[0].hands[0].who = [0]; f.games[0].hands[0].seat = 0; f.games[0].hands[0].pos = "UTG"; f.games[0].hands[0].kinds = [null, U, U, U, U, U]; }, "allin from the UTG seat");
+  wrong((f) => { delete f.games[0].id; }, "no id, start or list of hands");
+  assert.deepStrictEqual(R.problems("text", {}), ["not a file of games: no list of games in it"]);
+  assert.deepStrictEqual(R.problems([aGame()], {kinds: KINDS, wheels: WHEELS}), [], "a bare list of games is read too");
+});
+
+test("a record: lists of games are put together by id; the fuller copy stays, and of two as full the later", () => {
+  const a = aGame(), b = aGame({later: 900000, rnd: 0.1}), half = aGame();
+  half.hands.pop();
+  assert.deepStrictEqual(R.merge([[b], [a]]).map((g) => g.id), [a.id, b.id], "in the order they were played");
+  assert.strictEqual(R.merge([[half], [a]])[0].hands.length, 3, "the copy with more hands");
+  assert.strictEqual(R.merge([[a], [half]])[0].hands.length, 3, "... whichever came first");
+  const fixed = R.place(aGame(), 3);
+  fixed.note = "it was third";
+  assert.deepStrictEqual([R.merge([[a], [fixed]])[0].place, R.merge([[a], [fixed]])[0].note], [3, "it was third"], "a place put right reaches a list that had the game");
+  assert.strictEqual(R.merge([[a, {id: 5}, null, "x"]]).length, 1, "what is no game is left out");
+});
+
+test("the reader of the page's files: what the games came to, and every hand on a line", () => {
+  const games = [aGame(), R.place(aGame({later: 3600000, rnd: 0.1}), 5)], text = Games.sum(games).join("\n");
+  assert.match(text, /^2 games, 2026-12-27 \(x4 2\)/);
+  assert.match(text, /Places {4}1st 0 \u00b7 2nd 1 \u00b7 3rd 0 \u00b7 4th 0 \u00b7 5th 1 \u00b7 6th 0/);
+  assert.match(text, /in the money 1 of 2 \(50%; an even player at these wheels: 33%\)/);
+  assert.match(text, /prizes of 1\.5 buy-ins for 2 paid in: -0\.5, -25% of a buy-in a game/);
+  assert.match(text, /an even player gets -33% with the wheels these games had, and -7% over all wheels/, "a x4 game pays four of the six buy-ins");
+  assert.match(text, /\$5 \u00d72: -\$2\.50/);
+  assert.match(text, /said in 4 hands: the page's in 0, as good in 0, another in 4 \(3\.92bb given up; 2 the page cannot price\)/);
+  assert.match(text, /an all-in before you +2 +2 +0 +0 +2 +3\.92bb$/m);
+  assert.match(text, /first in +2 +2 +0 +0 +2 +\*$/m, "a fold where the page raises small has no price");
+  assert.match(text, /\* with plays the page cannot price/);
+  assert.match(text, /1\.96bb {2}20261227-150405-i000 hand 3: BB of 6 \u00b7 15bb \u00b7 QJo \u00b7 BTN all-in \u2192 fold; you: call$/m);
+  assert.match(text, /chosen by hand in 2 of 4 hands with cards\. In 2 the page's "nobody in" stood/);
+  assert.deepStrictEqual(Games.sum([]), ["No games."]);
+  const lines = Games.hands(games, {});
+  assert.strictEqual(lines.length, 2 * 4);
+  assert.match(lines[0], /^20261227-150405-i000 {2}2026-12-27 09:04 {2}x4 {2}2nd, 1\.5 buy-ins {2}3 hands {2}\$5 {2}"a note"$/, "the day and the hour are the player's own: six hours behind UTC");
+  assert.match(lines[3], /^ {3}3 {2}09:05 {2}BB of 6/);
+  assert.strictEqual(Games.hands(games, {other: true}).length, 2 * 3, "only the hands played another way than the page said");
+  assert.strictEqual(Games.hands(games, {game: games[1].id}).length, 4);
+});
+
+test("the reader of the page's files: a hand asked again is the coach's answer today", () => {
+  /* the button of three on the bubble, against unknown blinds: the answer is the best reply to the two solutions mixed */
+  const table = {game: "x4", n: 3, stacks: [9, 6, 5], kinds: [null, U, U]};
+  const ask = C.table({stacks: [9, 6, 5], prizes: X4, profiles: [null, Coach.PROFILES.unknown, Coach.PROFILES.unknown].map((p) => p && {bet: p.bet, call: p.call, chips: p.chips})}).ask({hero: 0, line: "open"});
+  while (!ask.step(1000)) { /* until it is solved */ }
+  const out = ask.answer(), g = R.newGame({now: 1000, zone: 0, page: 11, game: "x4", prizes: X4, rnd: 0.3});
+  for (const [no, hand] of [[1, "K7o"], [2, "A2s"], [3, "72o"]]) {
+    const i = H[hand], now = Games.askAgain(Object.assign({seat: 0, hand, line: "open"}, table));
+    assert.strictEqual(now.play, out.code[i], hand);
+    assert.ok(Math.abs(now.delta - out.delta[i]) < 0.0006, `${hand}: ${now.delta} for ${out.delta[i]}`);
+    g.hands.push(R.hand(Object.assign({no, t: 1000 + no, seat: 0, hand, line: "open", who: [], size: 2, page: now}, table)));
+  }
+  /* the big blind against the button's all-in, and a hand that was put away before its answer was there */
+  g.hands.push(R.hand({no: 4, t: 2000, game: "x4", n: 3, seat: 2, stacks: [9, 6, 5], kinds: [U, "chips", null], hand: "A9o", line: "allin", who: [0], size: 2, page: null}));
+  g.hands[1].page = Object.assign({}, g.hands[1].page, {play: g.hands[1].page.play === "FOLD" ? "ALLIN" : "FOLD"});      // as if an earlier page had answered otherwise
+  g.hands.push(R.hand({no: 5, t: 3000, game: "x4", n: 3, seat: 1, stacks: [9, 6, 5], kinds: [U, null, U], hand: null, line: "open", who: [], size: 2, page: null}));
+  const a = Games.again([R.finish(g, {now: 5000, place: 3})]);
+  assert.deepStrictEqual([a.asked, a.same, a.moved.length, a.filled.length, a.skipped], [4, 2, 1, 1, 0], JSON.stringify(a));
+  assert.match(a.moved[0], /hand 2: BTN of 3 \u00b7 9bb \u00b7 A2s \u00b7 first in: then /);
+  assert.match(a.filled[0], /hand 4: BB of 3 \u00b7 5bb \u00b7 A9o \u00b7 BTN all-in: no answer then, now /);
+  assert.strictEqual(Games.askAgain({game: "x5", n: 3, seat: 0, stacks: [9, 6, 5], kinds: [null, U, U], hand: "AA", line: "open"}), null, "a wheel the coach does not have");
+});
+
+test("the reader of the page's files: games are put with the ones that are kept, once", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "six-games-")), file = (name) => path.join(dir, name);
+  try {
+    const a = aGame(), b = aGame({later: 900000, rnd: 0.1});
+    fs.writeFileSync(file("one.json"), R.write(R.file([a], {now: 1, page: 11})));
+    fs.writeFileSync(file("two.json"), R.write(R.file([a, b], {now: 2, page: 11})));
+    assert.deepStrictEqual(Games.add([file("one.json")], file("kept/games.json")), {fresh: 1, changed: 0, all: 1, same: 0});
+    assert.deepStrictEqual(Games.add([file("two.json")], file("kept/games.json")), {fresh: 1, changed: 0, all: 2, same: 1});
+    assert.deepStrictEqual(Games.add([file("one.json"), file("two.json")], file("kept/games.json")), {fresh: 0, changed: 0, all: 2, same: 3});
+    fs.writeFileSync(file("fixed.json"), R.write(R.file([R.place(aGame(), 3)], {now: 3, page: 11})));
+    assert.deepStrictEqual(Games.add([file("fixed.json")], file("kept/games.json")), {fresh: 0, changed: 1, all: 2, same: 0});
+    const kept = Games.load(file("kept/games.json"));
+    assert.deepStrictEqual(kept.problems, []);
+    assert.deepStrictEqual(kept.games.map((g) => [g.id, g.place]), [[a.id, 3], [b.id, 2]]);
+    /* a file that is not the page's is refused, and nothing is written */
+    const before = fs.readFileSync(file("kept/games.json"), "utf8"), bad = JSON.parse(JSON.stringify(R.file([aGame({later: 5e6, rnd: 0.7})], {now: 4, page: 11})));
+    bad.games[0].hands[0].hand = "KAs";
+    fs.writeFileSync(file("bad.json"), JSON.stringify(bad));
+    assert.throws(() => Games.add([file("bad.json")], file("kept/games.json")), /cards "KAs"[\s\S]*Nothing was added/);
+    fs.writeFileSync(file("garbage.json"), "{oops");
+    assert.throws(() => Games.add([file("garbage.json")], file("kept/games.json")), /cannot be read/);
+    assert.strictEqual(fs.readFileSync(file("kept/games.json"), "utf8"), before);
+    assert.strictEqual(Games.collect([file("one.json"), file("two.json")]).games.length, 2, "several files are one list");
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+});
+
 console.log(`${done.length} tests passed`);

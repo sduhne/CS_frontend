@@ -1,7 +1,8 @@
 """The Spin & Gold 6-max page (guide/index.html, guide/six/): its files, and its solver's tests.
 
 The solver and the coach are JavaScript, as the page runs them: ``tools/spin6_test.js`` holds their tests and
-this file runs it with Node (skipped where Node is not installed).  ``tools/spin6_page_check.js`` works the page
+this file runs it with Node (skipped where Node is not installed).  The same file holds the tests of the record
+of a game (``guide/six/record.js``) and of the reader of the files the page hands out (``tools/spin6_games.js``).  ``tools/spin6_page_check.js`` works the page
 through its own buttons in a headless browser (skipped where Playwright is not installed; a minute and a half).
 ``tools/spin6_check.py`` sets the solver against the exact one; that takes an hour and is not run here.
 ``tools/spin6_sim.js`` plays whole games with real cards; its own check (cards, pots, prizes, and its ways of
@@ -44,14 +45,14 @@ class Page(unittest.TestCase):
         for ref in refs:
             self.assertNotRegex(ref, r"^(https?:)?//", ref)
             self.assertTrue(os.path.exists(os.path.join(GUIDE, ref.split("?")[0])), ref)
-        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/six.css"):
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/six.css"):
             self.assertNotRegex(self.read(name), r"https?://", name)
 
     def test_a_new_page_is_asked_for_by_number(self):
         """A browser keeps files it has seen: the page names its own scripts and styles with its number."""
         html, js = self.read("index.html"), self.read("six/six.js")
         page = re.search(r"const PAGE = (\d+);", js).group(1)
-        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/six.js"):
+        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/record.js", "six/six.js"):
             self.assertIn(f'"{name}?v={page}"', html, name)
 
     def test_the_earlier_guide_is_still_there(self):
@@ -71,15 +72,30 @@ class Page(unittest.TestCase):
 
     def test_it_reads_nothing_but_what_is_tapped(self):
         """A study aid: no screen reading, no clicking for the player, nothing sent anywhere."""
-        for name in ("six/six.js", "six/engine.js", "six/coach.js"):
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js"):
             js = self.read(name)
-            for word in ("getDisplayMedia", "captureStream", "XMLHttpRequest", "fetch(", "WebSocket", "sendBeacon"):
+            for word in ("getDisplayMedia", "captureStream", "XMLHttpRequest", "fetch(", "WebSocket", "sendBeacon",
+                         "clipboard.read", "FileReader", "showOpenFilePicker", "EventSource", "importScripts"):
                 self.assertNotIn(word, js, f"{name}: {word}")
+
+    def test_a_recorded_game_stays_in_the_browser(self):
+        """The page keeps recorded games in the browser's own store and hands them out as a file the player
+        takes; what a record holds is said in one file that touches neither the page nor the store."""
+        page, record = self.read("six/six.js"), self.read("six/record.js")
+        for name in ('"menlo.six.games.v1"', '"menlo.six.game.v1"'):
+            self.assertIn(name, page)
+        self.assertIn("localStorage.setItem", page)
+        for word in ("localStorage", "document.", "window.", "navigator."):
+            self.assertNotIn(word, record, word)
+        self.assertIn('<script src="six/record.js', self.read("index.html"))
+        with open(os.path.join(ROOT, "tools", "build_six_page.py"), encoding="utf-8") as fh:
+            self.assertIn('"six/record.js", "six/six.js"', fh.read())          # the one-file page carries it too
 
 
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class Solver(unittest.TestCase):
     def test_the_solver_and_the_coach(self):
+        """... and the record of a game with the reader of its files (the same file holds their tests)."""
         run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_test.js")], capture_output=True, text=True, timeout=600)
         self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
         self.assertRegex(run.stdout, r"\d+ tests passed")
@@ -93,7 +109,8 @@ class Solver(unittest.TestCase):
 
 class Browser(unittest.TestCase):
     def test_the_page_through_its_own_buttons(self):
-        """Every line, the kinds of player, stacks, next hand, the drill; the page's answers against the coach's."""
+        """Every line, the kinds of player, stacks, next hand, the drill, a game recorded from its start to its
+        end; the page's answers against the coach's."""
         env = playwright()
         if env is None:
             self.skipTest("Playwright is not installed")

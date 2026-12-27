@@ -24,7 +24,8 @@
      page            the page's answer when the hand was put away: {play, delta, close} and with a small raise
                      {size, calls}; solid: the play against solid players where the kinds changed it.  null: no
                      cards, or the answer was not worked out yet
-     first           with re_allin: the answer the page gave first in, where it was seen
+     first           with re_allin: the answer the page gave first in, where it was seen, and (did) the play
+                     you said there
      did             what you said you played (FOLD, CHECK, CALL, RAISE, ALLIN), or null: not said */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -86,8 +87,10 @@
     else if (did === "ALLIN" && stay(theirs)) out.cost = Math.max(0, -d);
     else if (stay(did) && theirs === "ALLIN") out.cost = Math.max(0, d);
     else if (hand.line === "open" && theirs === "RAISE") {
+      /* the page raises small and has no number for the raise itself: an all-in is set against a fold, and a
+         fold has given up at least what the all-in was worth */
       if (did === "ALLIN") { out.cost = Math.max(0, -d); out.fine = d > 0; }
-      else if (did === "FOLD") out.cost = Math.max(0, d);
+      else if (did === "FOLD" && d > 0) out.cost = d;
     }
     if (out.cost != null) out.cost = round(out.cost, 3);
     return out;
@@ -166,11 +169,13 @@
     if (data && typeof data === "object" && Array.isArray(data.games)) return data.games;
     return null;
   }
-  /* several lists into one: a game is known by its id, and of two with the same id the one that says more stays */
+  /* several lists into one: a game is known by its id.  Of two with the same id the one that says more stays
+     (more hands, then a place, then an end); where they say as much, the one from the later list, which is
+     how a place or a note that was put right reaches a list that had the game already. */
   function merge(lists) {
     const by = new Map();
     const more = (g) => (g.hands ? g.hands.length : 0) * 4 + (g.place ? 2 : 0) + (g.ended ? 1 : 0);
-    for (const list of lists) for (const g of list) if (whole(g) && (!by.has(g.id) || more(g) > more(by.get(g.id)))) by.set(g.id, g);
+    for (const list of lists) for (const g of list) if (whole(g) && (!by.has(g.id) || more(g) >= more(by.get(g.id)))) by.set(g.id, g);
     return Array.from(by.values()).sort((a, b) => a.started - b.started || (a.id < b.id ? -1 : 1));
   }
 
@@ -225,6 +230,7 @@
         if (h.did && !h.hand) bad("a play without cards");
         if (h.page !== null && !(h.page && CODES.includes(h.page.play) && typeof h.page.delta === "number" && typeof h.page.close === "boolean")) bad("the page's answer");
         if (h.page && !h.hand) bad("an answer without cards");
+        if (h.first != null && !(h.line === "re_allin" && CODES.includes(h.first.play) && (h.first.did == null || PLAYS.includes(h.first.did)))) bad("the answer first in");
       });
     });
     return out;
