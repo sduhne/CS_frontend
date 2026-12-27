@@ -1190,6 +1190,9 @@ function directCalls(st, size) {
       ok(t.stacks[0] === 16 && (await held(p)).cur.pending.did.open === "RAISE", "... and after a tap with the keys too: " + JSON.stringify([t.stacks[0], (await held(p)).cur.pending.did]));
       await p.click("#btn-next");
       await p.click("#btn-drill"); await p.click('#rec [data-rec="place:2"]'); await p.click('#rec [data-rec="close"]');
+      /* (that hand went away while its answer was still worked out; the answer comes to the game afterwards, and then
+         too the page looks at the clock.  It is waited for here, so that what follows is the work of Finish alone) */
+      await p.waitForFunction(() => window.MenloSix.settled() && !window.MenloSix.owed().length, null, {timeout: 120000});
       await p.evaluate(() => window.__clock(1200000 + 3600000));          // an hour ahead of the time
       const file = await take(p);
       ok(!!file && !TAKEN.test(await says(p, "#games")), "(the file is taken while the clock is an hour ahead: no game is newer than it)");

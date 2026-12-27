@@ -2060,7 +2060,11 @@ the other players did. It keeps what is tapped on the page and nothing else.
   clock that is set forward and back, a key held down, seven hundred games at once), the file by download
   and by copy. Every answer in that file is asked again of the coach in Node and is the same (7 hands of 7), and
   the reader's own tests cover a file written and read back, wrong files of every kind refused, and two
-  files put together.
+  files put together. The fixes of the last look at the recorder were then each taken out once in a copy,
+  twenty-six of them: the tests and checks stopped at twenty-five, at one of these only after a check was
+  made to wait for an answer the page still owed. The one they let through (a store that is closed to the
+  page read as an empty one) changes only when the page first says that the browser is not keeping the
+  record.
 - **Random taps** (`tools/spin6_page_fuzz.js`): taps at random on everything the page offers while games
   are recorded, Next hand before the answer is there and a reload in the middle among them, with the
   record held to its rules after every tap (the store holds what the window holds; the game and the file
