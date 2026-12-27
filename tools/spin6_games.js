@@ -52,8 +52,9 @@ function signed(x, digits) {
 }
 const pct = (x) => Math.round(100 * x) + "%";
 /* the day a game started, where it was played (zone: the browser's minutes behind UTC) */
-const day = (g) => new Date(g.started - (g.zone || 0) * 60000).toISOString().slice(0, 10);
-const clock = (g, t) => new Date(t - (g.zone || 0) * 60000).toISOString().slice(11, 16);
+const local = (g, t) => { const d = new Date(Number(t) - (Number(g.zone) || 0) * 60000); return isNaN(d) ? null : d.toISOString(); };       // (a file may hold any number)
+const day = (g) => (local(g, g.started) || "????-??-??").slice(0, 10);
+const clock = (g, t) => (local(g, t) || "????-??-??T??:??").slice(11, 16);
 
 const STACKS = [["under 6bb", 0, 6], ["6 to 10bb", 6, 10], ["10 to 15bb", 10, 15], ["15bb or more", 15, Infinity]];
 const SPOTS = {open: "first in", limp: "players only called", raise: "a raise before you", allin: "an all-in before you", re_allin: "you raised, then an all-in"};
@@ -119,7 +120,7 @@ function sum(games) {
   if (s.said) {
     out.push("");
     out.push(...table("By what happened", tally(rows, (h) => SPOTS[h.line] || h.line, Object.values(SPOTS))));
-    out.push(...table("By seat", tally(rows, (h) => `${h.pos}`, ["UTG", "HJ", "CO", "BTN", "SB", "BB"])));
+    out.push(...table("By seat", tally(rows, (h) => R.seatNames(h.n)[h.seat], ["UTG", "HJ", "CO", "BTN", "SB", "BB"])));
     out.push(...table("By your stack", tally(rows, (h) => STACKS.find(([, lo, hi]) => h.stacks[h.seat] >= lo && h.stacks[h.seat] < hi)[0], STACKS.map((r) => r[0]))));
     out.push(...table("By players at the table", tally(rows, (h) => `${h.n} players`, [6, 5, 4, 3, 2].map((n) => `${n} players`))));
     if (s.unpriced) out.push("  * with plays the page cannot price: a fold or a call where it raises small without the all-in earning, a call or a fold of a small raise");
@@ -194,19 +195,35 @@ function askAgain(h) {
   const base = other ? solved(h.kinds.map(() => "std")) : null;
   return R.answer({play: out.code[i], delta: out.delta[i], close: out.close[i], near: out.near[i], size: out.size, solid: base && !base.none ? base.code[i] : null, line: h.line});
 }
-/* every hand with cards asked again: what differs from the answer the record holds */
+/* the hand a recorded hand was when it was first in: asked at the table its answer first in was seen at */
+function firstOf(h) {
+  const t = h.first.at || h, f = Object.assign({}, h, {line: "open", game: t.game, stacks: t.stacks, kinds: t.kinds, page: h.first, first: undefined});
+  delete f.who; delete f.size;
+  return f;
+}
+/* every hand with cards asked again: what differs from the answer the record holds.  firsts: the answers first
+   in of hands that went on, asked again as well. */
 function again(games, say) {
-  const out = {asked: 0, same: 0, moved: [], filled: [], skipped: 0};
+  const out = {asked: 0, same: 0, moved: [], filled: [], skipped: 0, firsts: {asked: 0, same: 0}};
+  /* true: as then */
+  const set = (at, then, now, line) => {
+    if (!then) out.filled.push(`${at}: no answer then, now ${R.playWord(now.play, line)} (${signed(now.delta)}bb)`);
+    else if (R.said(now.play, line) !== R.said(then.play, line)) out.moved.push(`${at}: then ${R.playWord(then.play, line)} (${signed(then.delta)}bb), now ${R.playWord(now.play, line)} (${signed(now.delta)}bb)`);
+    else if (Math.abs(now.delta - then.delta) > 0.0015) out.moved.push(`${at}: ${R.playWord(now.play, line)} then and now, worth ${signed(then.delta)}bb then and ${signed(now.delta)}bb now`);
+    else return true;
+    return false;
+  };
   for (const g of games) for (const h of g.hands) {
     if (!h.hand) continue;
     const now = askAgain(h);
     if (!now) { out.skipped++; continue; }
     out.asked++;
     const at = `${g.id} hand ${h.no}: ${R.words(Object.assign({}, h, {page: null, did: null}))}`;
-    if (!h.page) out.filled.push(`${at}: no answer then, now ${R.playWord(now.play, h.line)} (${signed(now.delta)}bb)`);
-    else if (R.said(now.play, h.line) !== R.said(h.page.play, h.line)) out.moved.push(`${at}: then ${R.playWord(h.page.play, h.line)} (${signed(h.page.delta)}bb), now ${R.playWord(now.play, h.line)} (${signed(now.delta)}bb)`);
-    else if (Math.abs(now.delta - h.page.delta) > 0.0015) out.moved.push(`${at}: ${R.playWord(now.play, h.line)} then and now, worth ${signed(h.page.delta)}bb then and ${signed(now.delta)}bb now`);
-    else out.same++;
+    if (set(at, h.page, now, h.line)) out.same++;
+    if (h.first) {
+      const f = firstOf(h), then = askAgain(f);
+      if (then) { out.firsts.asked++; if (set(`${at}, first in${h.first.at ? " (at " + f.stacks.join("/") + "bb)" : ""}`, h.first, then, "open")) out.firsts.same++; }
+    }
     if (say && out.asked % 10 === 0) say(`${out.asked} hands asked`);
   }
   return out;
@@ -266,7 +283,8 @@ function main(argv) {
     if (opt.ask && !wrong) {
       const a = again(games, process.stderr.isTTY ? (text) => process.stderr.write(`\r${text}`) : null);
       if (process.stderr.isTTY) process.stderr.write("\r");
-      console.log(`${a.asked} hand${a.asked === 1 ? "" : "s"} asked again: ${a.same} as then, ${a.moved.length} another way, ${a.filled.length} that had no answer` + (a.skipped ? `, ${a.skipped} not asked (nothing to decide, or a wheel or kind of player the coach no longer has)` : ""));
+      console.log(`${a.asked} hand${a.asked === 1 ? "" : "s"} asked again: ${a.same} as then, ${a.moved.length} another way, ${a.filled.length} that had no answer` + (a.skipped ? `, ${a.skipped} not asked (nothing to decide, or a wheel or kind of player the coach no longer has)` : "") +
+                  (a.firsts.asked ? `; ${a.firsts.asked} answer${a.firsts.asked === 1 ? "" : "s"} first in of hands that went on: ${a.firsts.same} as then` : ""));
       for (const line of a.moved.concat(a.filled)) console.log(`  ${line}`);
     }
     return wrong ? 1 : 0;
@@ -274,7 +292,7 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {load, collect, sum, hands, askAgain, again, add, KEPT};
+module.exports = {load, collect, sum, hands, askAgain, firstOf, again, add, KEPT};
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

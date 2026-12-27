@@ -163,6 +163,7 @@
   }
   function work() {
     timer = null;
+    if (pressed) { timer = setTimeout(work, 30); return; }       // a press is not drawn over (see hold)
     if (!ask) return;
     if (!ask.ready) {
       if (ask.step(SLICE)) drawAnswer();
@@ -188,17 +189,38 @@
     if (!o.ask) {
       try {
         o.ask = tableOf(o.st).ask(queryOf(o.st));
-        o.plain = kinds(o.st) ? tableOf(Object.assign({}, o.st, {prof: o.st.prof.map(() => "std")})).ask(queryOf(o.st)) : null;
+        o.plain = !o.callsOnly && kinds(o.st) ? tableOf(Object.assign({}, o.st, {prof: o.st.prof.map(() => "std")})).ask(queryOf(o.st)) : null;
       } catch (e) { owed.shift(); return; }       // not a table the coach can be asked about: the hand stays as it is
     }
     if (!o.ask.ready) { o.ask.step(SLICE); return; }
     if (o.plain && !o.plain.ready) { o.plain.step(SLICE); return; }
+    const out = o.ask.answer(), base = o.plain && !o.plain.answer().none ? o.plain.answer() : null;
+    /* where the answer raises small first in, the game after the raise says whether the hand calls an all-in */
+    if (o.calls == null && !o.planless && o.st.line === "open" && !out.none && out.raises && (out.code[o.h] === "RAISE" || out.code[o.h] === "RAISE_CALL")) {
+      try {
+        if (!o.plan) { o.table = tableOf(o.st); o.plan = o.table.plan(o.st.seat, out.size); }
+        if (!o.plan.done()) { o.table.advance(o.plan.run, SLICE); return; }
+        o.calls = o.plan.calls()[o.h];
+      } catch (e) { o.planless = true; noPlan.add(planKey(o.game, o.hand)); }           // not a game the coach can solve: the answer goes without it
+    }
     if (sync() && owed[0] !== o) return;          // another window wrote meanwhile, and this hand is no longer held
     owed.shift();
-    const out = o.ask.answer(), base = o.plain && !o.plain.answer().none ? o.plain.answer() : null;
-    if (out.none) { if (o.hand.page) return; o.hand.none = true; }          // nothing to decide there: said, so that it is not asked again
+    if (o.callsOnly) {
+      /* the hand had its answer and lacked only what follows the raise: nothing else of it is touched, and
+         nothing at all where the page would not give that answer today */
+      const was = o.hand.page;
+      if (!was || o.calls == null || out.none || out.code[o.h] !== was.play || out.size !== was.size) { noPlan.add(planKey(o.game, o.hand)); return; }
+      o.hand.page = Object.assign({}, was, {calls: o.calls});
+    }
+    else if (out.none) { if (o.hand.page) return; o.hand.none = true; }          // nothing to decide there: said, so that it is not asked again
     else o.hand.page = R.answer({play: out.code[o.h], delta: out.delta[o.h], close: out.close[o.h], near: out.near[o.h], size: out.size, calls: o.calls, solid: base ? base.code[o.h] : null, line: o.hand.line});
-    if (rec.cur === o.game) keepNow(); else if (rec.games.includes(o.game)) keepGames();
+    if (rec.cur === o.game) keepNow();
+    else if (rec.games.includes(o.game)) {
+      /* a game that was over when the answer came has changed since it ended: a file taken before lacks it */
+      o.game.edited = Math.max(Date.now(), o.game.ended || 0);
+      if (clockBack()) rec.outAt = 0;
+      keepGames(); keepNow();
+    }
     redraw($("games"), gamesHtml());
   }
   /* the table of the page's choices in a few words: what a question is asked of */
@@ -643,8 +665,10 @@
   const startStack = (game) => GAMES[game].chips / 20;                  // the first level is 10/20
   /* what is known of the hand on the page beside the page's choices: the plays that were said (did, by what
      happened) and the cards and seat they were said of (at); the answer that was seen first in (open, with
-     its own at); whether what happened was chosen by hand (set) */
-  const blank = () => ({did: {}, at: "", open: null, set: false});
+     its own at and the table it was seen at); what happened as it was chosen by hand (set: the line and its
+     seats in a word, "" while the page's own guess stands) */
+  const blank = () => ({did: {}, at: "", open: null, set: ""});
+  const sig = (st) => st.line + ":" + st.who.join(",");
   /* ... as a store holds it: only what the page can read */
   function pendingOf(p) {
     const out = blank();
@@ -652,8 +676,11 @@
     if (p.did && typeof p.did === "object") for (const line of R.LINES) if (R.PLAYS.includes(p.did[line])) out.did[line] = p.did[line];
     if (typeof p.at === "string") out.at = p.at;
     const o = p.open;
-    if (o && typeof o === "object" && typeof o.at === "string" && o.page && typeof o.page === "object" && R.CODES.includes(o.page.play)) out.open = {at: o.at, page: o.page};
-    out.set = p.set === true;
+    if (o && typeof o === "object" && typeof o.at === "string" && o.page && typeof o.page === "object" && R.CODES.includes(o.page.play)) {
+      out.open = {at: o.at, page: o.page};
+      if (typeof o.game === "string" && Array.isArray(o.stacks) && Array.isArray(o.kinds)) Object.assign(out.open, {game: o.game, stacks: o.stacks, kinds: o.kinds});
+    }
+    out.set = typeof p.set === "string" ? p.set : "";
     return out;
   }
   const gameOf = (id) => rec.games.find((g) => g.id === id) || null;
@@ -662,7 +689,11 @@
      written and this one did not hear it (asleep in the background, on a phone): what the store holds is
      taken before this window writes, so that neither writes over the other's games. */
   const seen = {};
-  const stored = (name) => { try { return localStorage.getItem(name); } catch (e) { return null; } };
+  /* a store that does not answer (it is closed to the page) is not a store without the name */
+  const CLOSED = {};
+  const stored = (name) => { try { return localStorage.getItem(name); } catch (e) { return CLOSED; } };
+  let shut = false;                     // the store did not answer when it was last asked
+  let behind = false;                   // this window holds what it has not tried to write: it was not the one in use
   function put(name, value, flag) {
     const text = JSON.stringify(value);
     try { localStorage.setItem(name, text); rec[flag] = false; seen[name] = text; return true; } catch (e) { rec[flag] = true; return false; }
@@ -678,11 +709,21 @@
     if (put(GAMES_KEPT, rec.games, "lostGames")) rec.late = [];
     if (rec.late.length || lateKept) keepNow();
   }
-  function loadRec() {
-    /* what cannot be read is set aside under a name of its own before anything is written over it */
-    const aside = (name, raw) => { try { if (raw != null) localStorage.setItem(name + ".unreadable", raw); } catch (e) { /* no room: it stays where it is until the next game is kept */ } };
+  function loadRec(texts) {
+    /* what cannot be read is set aside under a name of its own before anything is written over it.  The first
+       text that was ever set aside stays where it is; a later one goes beside it, in the place of the one
+       before it. */
+    const aside = (name, raw) => {
+      if (raw == null) return;
+      try {
+        const to = name + ".unreadable", first = localStorage.getItem(to);
+        if (first == null) localStorage.setItem(to, raw);
+        else if (first !== raw && localStorage.getItem(to + ".2") !== raw) localStorage.setItem(to + ".2", raw);
+      } catch (e) { /* no room: it stays where it is until the next game is kept */ }
+    };
     const read = (name) => {
-      const raw = stored(name);
+      const got = texts ? texts[name] : stored(name), raw = got === CLOSED ? null : got;
+      if (got === CLOSED) shut = true;
       seen[name] = raw;
       if (raw == null) return null;
       try { return JSON.parse(raw); } catch (e) { aside(name, raw); return null; }
@@ -706,15 +747,58 @@
     rec.buyin = held && BUYINS.includes(held.buyin) ? held.buyin : null;
     rec.outAt = held && typeof held.outAt === "number" && held.outAt > 0 ? held.outAt : 0;
   }
-  /* Has another window written since?  Then this window takes what the store holds, unless it holds more than
-     the store itself (games the browser would not keep).  0: nothing was taken.  1: the kept games, or a
+  /* What only this window held when it took the store's record: games that ended here and that the store never
+     took, kept games that were put right here, hands of the game being recorded.  They go back in: nothing a
+     window holds is lost to what another window wrote. */
+  function putBack(held) {
+    const at = (id) => rec.games.findIndex((g) => g.id === id);
+    for (const g of held.games) {
+      const i = at(g.id);
+      if (i < 0) { if (held.late.includes(g)) { rec.games.push(g); rec.late.push(g); } continue; }      // (a game the other window deleted stays deleted)
+      const was = rec.games[i], best = R.merge([[was], [g]])[0];
+      if (best !== was) { const j = rec.late.indexOf(was); if (j >= 0) rec.late[j] = best; rec.games[i] = best; }
+    }
+    const cur = held.cur;
+    if (!cur || at(cur.id) >= 0) return;                // none, or the other window has kept it as a game that is over
+    if (!rec.cur) rec.cur = cur;
+    else if (rec.cur.id === cur.id) { if (cur.hands.length > rec.cur.hands.length) rec.cur = cur; }
+    else {
+      /* another game is being recorded now: this window's is kept as a game that is over, without a place */
+      const last = cur.hands.length ? cur.hands[cur.hands.length - 1].t : cur.started;
+      cur.pending = undefined;
+      R.finish(cur, {now: last, place: 0, note: cur.note});
+      rec.games.push(cur); rec.late.push(cur);
+    }
+  }
+  /* Has another window written since?  Then this window takes what the store holds, and puts back what it
+     held beyond the store (what the browser would not keep).  0: nothing was taken.  1: the kept games, or a
      detail of the game being recorded.  2: another game is being recorded now, or none, or it has other hands. */
   function sync() {
-    if (rec.lostGames || rec.lostNow) return 0;
-    if (stored(GAMES_KEPT) === seen[GAMES_KEPT] && stored(NOW_KEPT) === seen[NOW_KEPT]) return 0;
+    let g = stored(GAMES_KEPT), n = stored(NOW_KEPT);
+    /* the store does not answer: what this window holds stays, and the page says that it is not being kept */
+    const closed = () => { if (g !== CLOSED && n !== CLOSED) return false; shut = true; rec.lostGames = rec.lostNow = true; return true; };
+    if (closed()) return 0;
+    /* The page never takes its names out of the store.  One that is gone where there was text was emptied by
+       the browser or its user with the page open, not written by another window: what this window holds is
+       put back. */
+    if (g == null && seen[GAMES_KEPT] != null) { seen[GAMES_KEPT] = null; keepGames(); g = stored(GAMES_KEPT); }
+    if (n == null && seen[NOW_KEPT] != null) { seen[NOW_KEPT] = null; keepNow(); n = stored(NOW_KEPT); }
+    if (closed()) return 0;
+    const again = shut;
+    shut = false;
+    if (g === seen[GAMES_KEPT] && n === seen[NOW_KEPT]) {
+      /* what was not written while the store did not answer, or while this window was not the one in use, is
+         tried once more */
+      if (mine && (again || behind)) { behind = false; if (rec.lostGames || rec.late.length) keepGames(); if (rec.lostNow) keepNow(); }
+      return 0;
+    }
+    /* another window has written.  A window whose own writes were refused holds more than the store had of it. */
+    const held = rec.lostGames || rec.lostNow ? {games: rec.games, late: rec.late, cur: rec.lostNow ? rec.cur : null} : null;
     const mark = () => (rec.cur ? rec.cur.id + ":" + rec.cur.hands.length : ""), was = mark();
-    loadRec();
-    if (rec.late.length && mine) keepGames();
+    loadRec({[GAMES_KEPT]: g, [NOW_KEPT]: n});
+    if (held) putBack(held);
+    if (mine && (held || rec.late.length)) { keepGames(); if (held) keepNow(); }
+    else if (held) behind = true;
     /* answers still owed go to the hands as they are held now */
     owed = owed.filter((o) => {
       const g = rec.cur && rec.cur.id === o.game.id ? rec.cur : gameOf(o.game.id), h = g && g.hands.find((x) => x.no === o.hand.no && x.t === o.hand.t);
@@ -729,8 +813,11 @@
      being recorded, the table too: the window that is used wrote it with its last tap.  0: nothing was taken;
      1: the kept games; 2: the game being recorded or its table, so the page is not the one that was looked at. */
   function catchUp() {
-    const moved = sync();
-    if (rec.cur && !rec.lostNow && stored(KEPT) !== tableSeen) { load(); state.drill = null; recUi.view = null; forget(); return 2; }
+    const moved = sync(), table = stored(KEPT);
+    if (moved === 2) tableTaken = true;
+    if (table === CLOSED || !rec.cur || rec.lostNow) return moved;
+    if (table == null && tableSeen != null) { save(); return moved; }                 // emptied with the page open (see sync): put back
+    if (table !== tableSeen) { load(); state.drill = null; recUi.view = null; forget(); tableTaken = true; return 2; }
     return moved;
   }
   /* the table a recorded hand was asked at, as this page asks; null where it cannot ask it in the same words */
@@ -745,13 +832,20 @@
   }
   /* Hands that are held without their answer: put away before it was worked out, and the page closed or loaded
      again before it came.  They are asked again from what the record says of them, the latest games first. */
+  /* A small raise first in is whole once it says whether it calls an all-in behind it (the game after the
+     raise, which is solved after the answer itself).  noPlan: hands for which this page could not say it, and
+     which it does not try again while it is open. */
+  const noPlan = new Set(), planKey = (g, hand) => g.id + ":" + hand.no;
+  const lacksPlan = (g, hand) => hand.line === "open" && !!hand.page && (hand.page.play === "RAISE" || hand.page.play === "RAISE_CALL") && hand.page.size != null &&
+                                 hand.page.calls == null && !noPlan.has(planKey(g, hand));
   function oweAgain() {
     for (const g of (rec.cur ? [rec.cur] : []).concat(rec.games.slice().reverse())) {
       for (const hand of g.hands) {
-        if (!hand.hand || hand.page || hand.none || owed.some((o) => o.hand === hand)) continue;
+        if (!hand.hand || hand.none || (hand.page && !lacksPlan(g, hand)) || owed.some((o) => o.hand === hand)) continue;
         let st = null;
         try { st = stateOf(hand); } catch (e) { /* not a hand this page can ask about: it stays as it is */ }
-        if (st) owed.push({game: g, hand, h: handIndex(st), st: tableState(st), calls: null, ask: null, plain: null});
+        if (st) owed.push({game: g, hand, h: handIndex(st), st: tableState(st), calls: null, ask: null, plain: null, callsOnly: !!hand.page});
+        else if (hand.page) noPlan.add(planKey(g, hand));
       }
     }
   }
@@ -783,21 +877,29 @@
     const st = state, cur = rec.cur, pend = cur.pending, h = handIndex(st), name = h == null ? null : handName(h), key = spotKey(st), did = saidOf(st);
     /* a play is kept where it is one of the spot's: the big blind's check is no play of another seat */
     const play = (p, line) => (R.options(line, st.seat === st.n - 1).includes(p) ? p : null);
-    /* the answer that was seen first in stays with a hand that went on, and with it the play that was said there */
-    const first = st.line === "re_allin" && pend.open && pend.open.at === key ? Object.assign({}, pend.open.page, play(did.open, "open") ? {did: did.open} : null) : null;
+    /* the answer that was seen first in stays with a hand that went on, and with it the play that was said
+       there.  Where it was seen at another table than the hand's (a stack, a kind of player or the wheel was
+       put right after the hand went on), that table goes with it. */
+    let first = null;
+    if (st.line === "re_allin" && pend.open && pend.open.at === key) {
+      const o = pend.open, kinds = st.prof.map((p, k) => (k === st.seat ? null : p));
+      first = Object.assign({}, o.page, play(did.open, "open") ? {did: did.open} : null);
+      if (o.stacks && (o.game !== st.game || JSON.stringify(o.stacks) !== JSON.stringify(st.stacks) || JSON.stringify(o.kinds) !== JSON.stringify(kinds))) first.at = {game: o.game, stacks: o.stacks, kinds: o.kinds};
+    }
     /* hands are put away in their order, whatever the clock of the device does meanwhile */
     const before = cur.hands.length ? cur.hands[cur.hands.length - 1].t : cur.started;
     return R.hand({no: cur.hands.length + 1, t: Math.max(Date.now(), before), game: st.game, n: st.n, seat: st.seat, stacks: st.stacks, kinds: st.prof, hand: name,
-                   line: st.line, who: st.who, size: st.size, set: pend.set, page: recAnswer(h), none: !!ask && ask.ready && !!ask.answer().none, first,
+                   line: st.line, who: st.who, size: st.size, set: !!pend.set && pend.set === sig(st), page: recAnswer(h), none: !!ask && ask.ready && !!ask.answer().none, first,
                    did: play(did[st.line], st.line)});
   }
   function recPut() {
     const hand = recHand(), h = handIndex(state);
     /* put away before the page had its answer, or before it knew what the kinds of player changed: the record
        gets that when it is worked out.  The one that is worked on next keeps what is solved of it already. */
-    if (hand.hand && !hand.none && ask && (!ask.ready || (plain && !plain.ready))) {
+    const planless = lacksPlan(rec.cur, hand);
+    if (hand.hand && !hand.none && ask && (!ask.ready || (plain && !plain.ready) || planless)) {
       const next = !owed.length;
-      owed.push({game: rec.cur, hand, h, st: tableState(state), calls: hand.page ? hand.page.calls : null, ask: next ? ask : null, plain: next ? plain : null});
+      owed.push({game: rec.cur, hand, h, st: tableState(state), calls: hand.page && hand.page.calls != null ? hand.page.calls : null, ask: next ? ask : null, plain: next ? plain : null});
     }
     rec.cur.hands.push(hand); rec.cur.pending = blank();
   }
@@ -809,16 +911,21 @@
   }
   /* the last hand that was put away comes back, to be put right and put away again */
   function recBack() {
-    const cur = rec.cur, h = cur && cur.hands.pop();
+    const cur = rec.cur, h = cur && cur.hands[cur.hands.length - 1];
     if (!h) return;
-    owed = owed.filter((o) => o.hand !== h);
     const wheel = state.game;
-    showHand(h);
+    showHand(h);                        // first of all: a hand the page cannot show stays in the record
+    cur.hands.pop();
+    owed = owed.filter((o) => o.hand !== h);
     state.game = wheel;                 // the wheel is the game's, as it is set now: a hand does not bring an earlier one back
     const did = h.did ? {[h.line]: h.did} : {}, key = spotKey(state);
-    let first = null;
-    if (h.first) { const {did: saidFirst, ...page} = h.first; first = page; if (saidFirst) did.open = saidFirst; }
-    cur.pending = {did, at: key, open: first ? {at: key, page: first} : null, set: !!h.set};
+    let open = null;
+    if (h.first) {
+      const {did: saidFirst, at: seenAt, ...page} = h.first, where = seenAt || {game: h.game, stacks: h.stacks, kinds: h.kinds};
+      open = {at: key, page, game: where.game, stacks: where.stacks.slice(), kinds: where.kinds.slice()};
+      if (saidFirst) did.open = saidFirst;
+    }
+    cur.pending = {did, at: key, open, set: h.set ? sig(state) : ""};
     keepNow();
   }
   /* the game is over: place 1 to 6, or 0 where it is kept without one.  The hand on the page is its last. */
@@ -828,11 +935,26 @@
     if (handIndex(state) != null) recPut();
     cur.pending = undefined;
     const before = cur.hands.length ? cur.hands[cur.hands.length - 1].t : cur.started;
-    R.finish(cur, {now: Math.max(Date.now(), before), place, game: state.game, prizes: GAMES[state.game].prizes, buyin: rec.buyin, note: recUi.note});
+    R.finish(cur, {now: Math.max(Date.now(), before), place, game: state.game, prizes: GAMES[state.game].prizes, buyin: rec.buyin, note: noteOf(cur)});
+    if (clockBack()) rec.outAt = 0;
     /* to the list first, then out of the game being recorded: it is in one of the two at every moment */
-    rec.games.push(cur); rec.late.push(cur); rec.cur = null; recUi = {done: cur.id};
+    rec.games.push(cur); rec.late.push(cur); rec.cur = null; recUi = {done: cur.id, doneAt: tick()};
     keepGames(); keepNow();
   }
+  /* The note of the game being recorded is the game's: it is held with the game it was typed for, and kept
+     with it when the field is left. */
+  const noteOf = (cur) => (recUi.note && recUi.note.id === cur.id ? recUi.note.text : cur.note || "");
+  function noteTyped(el, done) {
+    if (!rec.cur) return;
+    const id = rec.cur.id, text = el.value.slice(0, 200);
+    recUi.note = {id, text};
+    if (!done || drawing) return;       // (a field that goes because the page is drawn again was not left)
+    sync();
+    if (rec.cur && rec.cur.id === id && (rec.cur.note || "") !== text) { rec.cur.note = text; keepNow(); }
+  }
+  /* The time the file was last taken says which games are newer than the file.  Once the device's clock is
+     behind that time it says nothing: every game then counts as newer. */
+  const clockBack = () => rec.outAt > 0 && rec.outAt >= Date.now();
   /* Next hand: while a game is recorded, the hand on the page is put away first */
   function goNext() { if (rec.cur) recPut(); nextHand(); if (rec.cur) keepNow(); }
 
@@ -848,8 +970,9 @@
     } catch (e) { recUi.text = text; }               // no files from here: the text itself, to copy by hand
   }
   function recCopy() {
-    const text = recText(), byHand = () => { recUi.text = text; render(); };
-    try { navigator.clipboard.writeText(text).then(() => { recUi.copied = true; rec.outAt = Date.now(); keepNow(); render(); }, byHand); } catch (e) { recUi.text = text; }
+    /* (the browser answers later: the page is then drawn as for something that happened outside it) */
+    const text = recText(), draw = () => { if (!hold(drawQuiet)) drawQuiet(); }, byHand = () => { recUi.text = text; draw(); };
+    try { navigator.clipboard.writeText(text).then(() => { recUi.copied = true; rec.outAt = Date.now(); keepNow(); draw(); }, byHand); } catch (e) { recUi.text = text; }
   }
   /* the nearest hand with cards before or after one of a kept game */
   function near(g, no, step) {
@@ -864,13 +987,16 @@
      that comes at once after such a tap, in the same place, is left out, whatever it lands on.  The taps are
      timed as they reach the page: one that waited for the page counts as made when the page was drawn. */
   const TWICE = 350;
-  let tapped = {t: 0, x: 0, y: 0, key: false};
+  /* the page's own clock, which only goes forward: the device's may be set back while the page is open */
+  const tick = () => (window.performance && performance.now ? performance.now() : Date.now());
+  let tapped = {t: -1e9, x: 0, y: 0, key: false};
   const byKey = (event) => !(event.detail > 0);                 // made with a key: it has no place
   function doubled(event) {
     if (!event.isTrusted) return false;                         // a tap that a script made
-    return Date.now() - tapped.t < TWICE && (byKey(event) || tapped.key || (Math.abs(event.clientX - tapped.x) < 30 && Math.abs(event.clientY - tapped.y) < 30));
+    const since = tick() - tapped.t;
+    return since >= 0 && since < TWICE && (byKey(event) || tapped.key || (Math.abs(event.clientX - tapped.x) < 30 && Math.abs(event.clientY - tapped.y) < 30));
   }
-  const tapAt = (event) => { if (event.isTrusted) tapped = {t: Date.now(), x: event.clientX, y: event.clientY, key: byKey(event)}; };
+  const tapAt = (event) => { if (event.isTrusted) tapped = {t: tick(), x: event.clientX, y: event.clientY, key: byKey(event)}; };
 
   function recClick(what) {
     const [act, a, b] = what.split(":"), sure = recUi.sure;
@@ -880,13 +1006,18 @@
     /* a deed that cannot be taken back wants a second tap */
     const twice = (key, deed) => { if (sure === key) deed(); else recUi.sure = key; };
     /* a kept game that is put right says when: of two copies of a game the one that was changed later stays */
-    const edited = (g) => { g.edited = Math.max(Date.now(), g.ended || 0); keepGames(); };
+    const edited = (g) => { g.edited = Math.max(Date.now(), g.ended || 0); if (clockBack()) rec.outAt = 0; keepGames(); keepNow(); };
     if (act === "start") { if (!rec.cur) { recStart(); window.scrollTo({top: 0}); } }
     else if (act === "form") { if (rec.cur) { recUi.form = !recUi.form; if (recUi.form) window.scrollTo({top: 0}); } }
     else if (act === "back") recBack();
     else if (act === "place") { recFinish(+a); window.scrollTo({top: 0}); }
     else if (act === "drop") twice("drop", () => { owed = owed.filter((o) => o.game !== rec.cur); rec.cur = null; recUi = {}; keepNow(); });
-    else if (act === "fix") { const g = gameOf(a); if (g) { R.place(g, g.place === +b ? 0 : +b); edited(g); } }
+    else if (act === "fix") {
+      /* the same place again takes it away, but not at once after the game was kept: a slow second tap on the
+         place that was just chosen is the same tap */
+      const g = gameOf(a), same = !!g && g.place === +b, slow = same && recUi.done === a && recUi.doneAt != null && tick() - recUi.doneAt < 1000;
+      if (g && !slow) { R.place(g, same ? 0 : +b); edited(g); recUi.doneAt = null; }
+    }
     else if (act === "close") recUi.done = null;
     else if (act === "did") {
       if (rec.cur) {
@@ -930,7 +1061,7 @@
         <div class="head"><span class="eyebrow">How did the game end?</span><span class="hint">${g.label} pays ${prizeWords(g.prizes)} buy-ins</span></div>
         ${placesHtml(g.prizes, null, "place")}
         <p class="hint subhint">Tap your place and the game is kept: ${count(hands, "hand")}${last ? ", the one on the page as its last" : ""}.${st.n > 2 ? ` Out with ${st.n} at the table is ${R.ORDINAL[st.n - 1]}.` : ""}</p>
-        <input class="recnote" data-note type="text" maxlength="200" placeholder="A note (optional)" value="${esc(recUi.note || "")}" aria-label="A note on this game">
+        <input class="recnote" data-note type="text" maxlength="200" placeholder="A note (optional)" value="${esc(noteOf(cur))}" aria-label="A note on this game">
         <div class="recacts"><button class="mini" data-rec="form">Back to the game</button><button class="mini" data-rec="place:0">Keep it without a place</button>
           <button class="mini${recUi.sure === "drop" ? " hot" : ""}" data-rec="drop">${recUi.sure === "drop" ? "Tap again: the game is gone" : "Throw it away"}</button></div>${lostHtml()}</div>`;
     }
@@ -986,7 +1117,7 @@
       return `<div class="grow${open ? " open" : ""}"><button class="ghead" data-rec="open:${g.id}" aria-expanded="${open}"><span class="when">${esc(dayTime(g.started))}</span><span class="wheel">${esc(wheelOf(g))}</span>` +
         `<b class="${g.prize > 0 ? "paid" : ""}">${placed ? R.ORDINAL[g.place - 1] : "&ndash;"}</b><span class="net">${placed ? plus((g.prize || 0) - 1) : ""}</span><span class="hn">${count(g.hands.length, "hand")}</span></button>${open ? gameHtml(g) : ""}</div>`;
     }).join("");
-    const fresh = games.filter((g) => (g.ended || g.started) > rec.outAt).length;
+    const fresh = games.filter((g) => Math.max(g.ended || g.started, g.edited || 0) > rec.outAt).length;
     return `<div class="card games">${head}
       ${lines.map((t) => `<p class="recsum">${t}</p>`).join("")}
       <div class="glist">${rows}</div>${order.length > shown.length ? `<button class="more" data-rec="more">All ${order.length} games</button>` : ""}
@@ -1054,7 +1185,8 @@
        the window that is used: one that follows another may be between that one's two writes, with the new
        hand in the record and the earlier table still on the page.) */
     if (rec.cur && mine && !drill && st.line === "open") {
-      const page = recAnswer(handIndex(st)), first = page ? {at: spotKey(st), page} : null;
+      const page = recAnswer(handIndex(st));
+      const first = page ? {at: spotKey(st), page, game: st.game, stacks: st.stacks.slice(), kinds: st.prof.map((p, k) => (k === st.seat ? null : p))} : null;
       if (first && JSON.stringify(first) !== JSON.stringify(rec.cur.pending.open)) { rec.cur.pending.open = first; keepNow(); }
     }
     $("answer").innerHTML = open ? answerHtml(st) + playedHtml(st) : "";
@@ -1065,24 +1197,49 @@
     $("chart").innerHTML = open ? chartHtml(st) : "";
     think();
   }
-  /* A part of the page is drawn again: the field that had the keyboard there keeps it, and a note that is being
-     typed keeps its text and its caret. */
+  /* A press is not drawn over.  A button that is drawn again between the press and its release is another
+     button, and with a mouse the tap is then never counted; under a finger the row may have moved.  So while
+     the mouse button or the finger is down nothing is drawn that the press did not ask for: the solver waits,
+     and what else wants drawing (a stack that was typed just before the press, what another window wrote, an
+     undo that runs out) is drawn when the tap has been counted.  A press that is held, or not let go in the
+     page, counts as over after a moment. */
+  const PRESS = 1500;
+  let pressed = false, pressTimer = null, waits = [];
+  const hold = (draw) => { if (!pressed) return false; if (!waits.includes(draw)) waits.push(draw); return true; };
+  const flush = (draw) => { const i = waits.indexOf(draw); if (i >= 0) { waits.splice(i, 1); draw(); } };
+  function release() { clearTimeout(pressTimer); pressed = false; const w = waits; waits = []; for (const draw of w) draw(); }
+  const drawAll = () => render(), drawQuiet = () => render(false), drawOther = () => { if (catchUp()) render(false); };
+  /* drawing: a part of the page is being put in place (a field that goes with the old one may speak up, and
+     is not listened to); outside: the page is drawn for something the user did not do here; tableTaken: ...
+     and its table was taken from the store, so that it is not the page that was looked at */
+  let drawing = false, outside = false, tableTaken = false;
+  /* A part of the page is drawn again: the field that had the keyboard there keeps it, a note that is being
+     typed keeps its text and its caret, and so does a stack that is being typed when the page is drawn for
+     something else. */
   function redraw(box, html) {
     const el = document.activeElement;
-    let sel = null, note = null;
+    let sel = null, typed = null;
     if (el && el !== document.body && box.contains(el)) {
       for (const a of el.attributes) if (a.name.startsWith("data-")) { sel = `${el.tagName.toLowerCase()}[${a.name}="${a.value.replace(/["\\]/g, "\\$&")}"]`; break; }
-      if (sel && el.tagName === "INPUT" && el.type === "text") note = {value: el.value, from: el.selectionStart, to: el.selectionEnd};
+      if (sel && el.tagName === "INPUT") {
+        if (el.type === "text") typed = {value: el.value, from: el.selectionStart, to: el.selectionEnd};
+        else if (outside && !tableTaken && el.dataset.stack != null) typed = {value: el.value};
+      }
     }
-    box.innerHTML = html;
+    drawing = true;
+    try { box.innerHTML = html; } finally { drawing = false; }
     const again = sel ? box.querySelector(sel) : null;
     if (!again) return;
-    if (note && again.type === "text") { again.value = note.value; try { again.setSelectionRange(note.from, note.to); } catch (e) { /* no caret to set */ } }
+    if (typed && again.tagName === "INPUT" && again.type === el.type) {
+      again.value = typed.value;
+      if (typed.from != null) try { again.setSelectionRange(typed.from, typed.to); } catch (e) { /* no caret to set */ }
+    }
     again.focus({preventScroll: true});
   }
   /* keep === false: the page is drawn for what another window did, or for time that passed, and the choices in
      the store are left as they are (they are the other window's now) */
   function render(keep) {
+    outside = keep === false;
     normalize(state);
     think();
     drawTop(state);
@@ -1092,6 +1249,7 @@
     redraw($("games"), gamesHtml());
     drawAnswer();
     if (keep !== false) save();
+    outside = false; tableTaken = false;
   }
   function apply(patch) {
     forget();
@@ -1126,13 +1284,17 @@
     if (doubled(event)) return;
     mine = true;
     /* this window was behind another: the tap was for a page that is gone, and the page as it is now is drawn */
-    if (catchUp() === 2) { render(false); return; }
+    if (catchUp() === 2) { waits = waits.filter((w) => w !== drawAll); render(false); return; }
+    /* a stack that was typed just before this tap was held back for it: the page is drawn for it first */
+    flush(drawAll);
     if (d.rec) { tapAt(event); return recClick(d.rec); }
     /* any other tap: a deed that wanted a second tap is off, and the page is no longer the recorded hand */
     recUi.sure = null; recUi.copied = false; recUi.view = null;
-    /* what happened was chosen by hand: the record says so */
-    if (rec.cur && (d.who != null || d.caller != null || (d.set && /"(line|who)"/.test(d.set))) && !rec.cur.pending.set) { rec.cur.pending.set = true; keepNow(); }
-    if (d.set) return apply(JSON.parse(d.set));
+    /* what happened was chosen by hand: the record says so, for as long as the page shows what was chosen (a
+       line the page puts in its place, because the seat cannot have it, was not chosen) */
+    const chose = !!rec.cur && (d.who != null || d.caller != null || (!!d.set && /"(line|who)"/.test(d.set)));
+    const chosen = () => { const p = rec.cur && rec.cur.pending, s = sig(state); if (p && p.set !== s) { p.set = s; keepNow(); } };
+    if (d.set) { const patch = JSON.parse(d.set); apply(patch); if (chose && (!("line" in patch) || state.line === patch.line)) chosen(); return; }
     if (d.act !== "undo") forget();
     if (d.rank != null) {
       const i = +d.rank;
@@ -1171,7 +1333,7 @@
           state.game = JSON.parse(undo).game; if (!rec.cur.hands.length) state.stacks = state.stacks.map(() => startStack(state.game));
           undoHand = JSON.stringify(rec.cur.pending); rec.cur.pending = blank(); keepNow();
         } else undoHand = null;
-        undoTimer = setTimeout(() => { undo = null; render(false); }, 8000);
+        undoTimer = setTimeout(() => { undo = null; if (!hold(drawQuiet)) drawQuiet(); }, 8000);
       }
       else if (d.act === "undo" && undo) {
         state = JSON.parse(undo); undo = null; clearTimeout(undoTimer);
@@ -1179,19 +1341,29 @@
       }
     }
     render();
+    if (chose) chosen();
+  }
+  /* A stack that was typed is taken when its field is left or Enter is pressed: on the browser's word that it
+     changed, and by what the field holds (a field that was drawn again under the typing holds the text, and
+     the browser no longer knows that it changed).  Where a press on a button made the field lose the
+     keyboard, the page is drawn when the tap is counted: drawn at once, the button would be gone. */
+  function stackDone(el) {
+    if (drawing) return;                // the field goes because the page is drawn again: its text goes on to the new one
+    const k = +el.dataset.stack, v = parseFloat(el.value), fit = (x) => Math.min(300, Math.max(0.5, Math.round(x * 10) / 10));
+    if (!(k < state.n)) return;
+    if (!(v > 0) || fit(v) === state.stacks[k]) { if (el.isConnected && el.value !== String(state.stacks[k])) el.value = state.stacks[k]; return; }
+    mine = true;
+    if (catchUp() === 2) { render(false); return; }
+    if (!(k < state.n)) return;
+    state.stacks[k] = fit(v); recUi.view = null; forget();
+    if (!hold(drawAll)) render();
   }
   function onChange(event) {
     const el = event.target;
     if (!el.dataset) return;
-    if (el.dataset.stack != null) {
-      const k = +el.dataset.stack, v = parseFloat(el.value);
-      mine = true;
-      if (catchUp() === 2) { render(false); return; }
-      if (v > 0 && k < state.n) { state.stacks[k] = v; recUi.view = null; forget(); render(); }
-      else el.value = state.stacks[k];
-    }
+    if (el.dataset.stack != null) stackDone(el);
     /* a note is taken as it is typed, and the page is not drawn again for it: the tap that follows must land */
-    else if (el.dataset.note != null) recUi.note = el.value;
+    else if (el.dataset.note != null) { mine = true; noteTyped(el, true); }
     else if (el.dataset.gnote != null) noteDone(el);
   }
   /* A kept game's note is taken when its field is left: on the browser's word that it changed, and by what
@@ -1200,18 +1372,22 @@
   function noteDone(el) {
     sync();
     const g = gameOf(el.dataset.gnote), text = el.value.slice(0, 200);
-    if (g && (g.note || "") !== text) { g.note = text; g.edited = Math.max(Date.now(), g.ended || 0); keepGames(); }
+    if (g && (g.note || "") !== text) { g.note = text; g.edited = Math.max(Date.now(), g.ended || 0); if (clockBack()) rec.outAt = 0; keepGames(); keepNow(); }
   }
   const noteLeft = () => { const el = document.activeElement; if (el && el.dataset && el.dataset.gnote != null) noteDone(el); };
   function onKey(event) {
-    /* a key held down on a button of the record is one key: it does not tap the button again and again */
-    if (event.repeat && event.key === "Enter" && event.target.closest && event.target.closest("[data-rec]")) { event.preventDefault(); return; }
+    /* a key held down on a button of the record, or on Next hand, is one key: it does not tap the button again
+       and again */
+    if (event.repeat && event.key === "Enter" && event.target.closest && event.target.closest('[data-rec],[data-act="next"]')) { event.preventDefault(); return; }
+    /* Enter in a stack's field takes the stack, also where the browser no longer knows that it was typed */
+    if (event.key === "Enter" && event.target.dataset && event.target.dataset.stack != null) { stackDone(event.target); return; }
     if (/^(INPUT|TEXTAREA)$/.test(event.target.tagName) || event.metaKey || event.ctrlKey || event.altKey || state.drill || recUi.form) return;
     const k = event.key.toUpperCase(), i = RANKS.indexOf(k);
     if (!(k.length === 1 && (i >= 0 || k === "S" || k === "O" || k === "N")) && event.key !== "Backspace") return;
     if (k === "N" && event.repeat) return;                // a key held down is one key: it does not put hand after hand away
     mine = true;
-    if (catchUp() === 2) { render(false); return; }
+    if (catchUp() === 2) { waits = waits.filter((w) => w !== drawAll); render(false); return; }
+    flush(drawAll);
     if (k.length === 1 && i >= 0) { if (state.r1 == null || state.r2 != null) Object.assign(state, {r1: i, r2: null, suited: false}); else state.r2 = i; }
     else if (k === "S") state.suited = true;
     else if (k === "O") state.suited = false;
@@ -1245,13 +1421,25 @@
       <p class="foot">Menlo.bet quick guide &middot; Spin &amp; Gold 6-max &middot; a study aid &middot; page ${PAGE}${CLASSIC ? `<br><a href="${CLASSIC}">Tournaments and three-player spins: the earlier guide</a>` : ""}</p>`;
     root.addEventListener("click", onClick);
     root.addEventListener("change", onChange);
-    root.addEventListener("input", (e) => { mine = true; if (e.target.dataset && e.target.dataset.note != null) recUi.note = e.target.value; });
-    root.addEventListener("focusout", (e) => { if (e.target.dataset && e.target.dataset.gnote != null) noteDone(e.target); });
+    root.addEventListener("input", (e) => { mine = true; if (e.target.dataset && e.target.dataset.note != null) noteTyped(e.target); });
+    root.addEventListener("focusout", (e) => {
+      const d = e.target.dataset;
+      if (!d) return;
+      if (d.gnote != null) noteDone(e.target); else if (d.note != null) noteTyped(e.target, true); else if (d.stack != null) stackDone(e.target);
+    });
+    /* a press, from the moment the finger or the mouse button goes down to the tap that is counted (see hold):
+       the tap follows the release at once with a mouse, and a moment later under a finger */
+    const over = (ms) => () => { if (pressed) { clearTimeout(pressTimer); pressTimer = setTimeout(release, ms); } };
+    const by = window.PointerEvent ? "pointer" : "mouse";
+    document.addEventListener(by + "down", (e) => { if (e.button > 0 || e.isPrimary === false) return; pressed = true; clearTimeout(pressTimer); pressTimer = setTimeout(release, PRESS); }, true);
+    document.addEventListener(by + "up", over(120), true);
+    document.addEventListener("pointercancel", over(0), true);
+    document.addEventListener("click", over(0), true);
     /* The same page open in another window: what it keeps shows here too, and while it is the one that is used
        this window writes nothing on its own (an answer that is owed, the answer first in). */
     const other = (e) => {
       if (e && e.type === "storage") { if (e.key != null && e.key !== GAMES_KEPT && e.key !== NOW_KEPT && e.key !== KEPT) return; mine = false; }
-      if (catchUp()) render(false);
+      if (!hold(drawOther)) drawOther();
     };
     window.addEventListener("storage", other);
     window.addEventListener("pageshow", other);
@@ -1270,7 +1458,7 @@
     render();
   }
   window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C,
-                     set(patch) { Object.assign(state, patch); render(); }, handIndex, record: () => rec, text: recText,
+                     set(patch) { Object.assign(state, patch); render(); }, handIndex, record: () => rec, text: recText, calls: () => planCalls(),
                      owed: () => owed.map((o) => o.game.id + ":" + o.hand.no)};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

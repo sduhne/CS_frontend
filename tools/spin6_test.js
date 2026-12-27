@@ -448,12 +448,29 @@ test("a record: nothing to decide is said of a hand, and a game is sound where e
     ["prizes", (c) => { c.prizes = 2.5; }], ["a place", (c) => { c.place = "2nd"; }], ["a prize", (c) => { c.prize = "1.5"; }], ["a note", (c) => { c.note = 5; }],
     ["an end", (c) => { c.ended = "then"; }], ["a buy-in", (c) => { c.buyin = "$5"; }], ["players", (c) => { c.hands[1].n = 7; }], ["a seat", (c) => { c.hands[1].seat = 6; }],
     ["no list of hands", (c) => { c.hands = 3; }], ["no id", (c) => { c.id = 5; }], ["the answer first in", (c) => { c.hands[0].first = 3; }],
+    /* text that was changed by hand, which the page took once and then tripped over */
+    ["no name of the seat", (c) => { delete c.hands[0].pos; }], ["a seat's name that is no word", (c) => { c.hands[0].pos = {}; }],
+    ["a start no calendar has", (c) => { c.started = 1e21; }], ["an end no calendar has", (c) => { c.ended = 8.7e15; }], ["a hand's time no calendar has", (c) => { c.hands[2].t = 8.7e15; }],
+    ["a time zone that is a word", (c) => { c.zone = "x"; }], ["a time zone no place has", (c) => { c.zone = 1e21; }],
+    ["first in, and the seats it names are a number", (c) => { c.hands[0].who = 5; }], ["a hand numbered with a thing", (c) => { c.hands[1].no = {}; }],
+    ["a raise's size that is no number", (c) => { c.hands[0].page.size = "2"; }], ["calls that are no count", (c) => { c.hands[0].page.calls = 5; }],
+    ["an answer against solid players that is no play", (c) => { c.hands[0].page.solid = 7; }], ["an answer's worth that is no number", (c) => { c.hands[0].page.delta = "1"; }],
+    ["a prize no game pays", (c) => { c.prizes = [1e300, 1.5]; }], ["a stack no table has", (c) => { c.hands[0].stacks[0] = 1e300; }], ["an answer worth more than any game", (c) => { c.hands[0].page.delta = 1e300; }],
+    ["a stack that is no number", (c) => { c.hands[0].stacks[0] = "15"; }], ["a kind that is no word", (c) => { c.hands[0].kinds[0] = 7; }], ["a page that is no number", (c) => { c.page = "eleven"; }],
+    ["the table an answer first in was seen at", (c) => { c.hands[0].first = {play: "RAISE", delta: 0, close: false, at: {game: "x4", stacks: [15], kinds: [null]}}; }],
+    ["a change that no calendar has", (c) => { c.edited = 1e21; }],
   ]) assert.strictEqual(broken(change), false, what);
   for (const [what, change] of [
     ["a wheel this page does not know", (c) => { c.game = "constructor"; c.hands[0].game = "x5"; }], ["a kind it does not know", (c) => { c.hands[0].kinds[0] = "shark"; }],
     ["hands out of their order", (c) => { c.hands[1].no = 5; c.hands[2].t = 0; }], ["a prize that is not the place's", (c) => { c.prize = 9; }],
     ["a seat's other name", (c) => { c.hands[0].pos = "CO"; }], ["a play without cards", (c) => { c.hands[1].did = "FOLD"; }],
+    ["first in, and seats are named", (c) => { c.hands[0].who = [1]; }], ["a mark that is no mark", (c) => { c.hands[2].set = "yes"; }],
+    ["a time before 1970", (c) => { c.started = -5; }],
   ]) assert.strictEqual(broken(change), true, what);
+  /* a hand in words names the seat by where it is, whatever the text calls it */
+  const odd = JSON.parse(JSON.stringify(aGame().hands[0]));
+  delete odd.pos;
+  assert.match(R.words(odd), /^BTN of 6 /);
 });
 
 test("a record: a place that is put right, and what is wrong with a file is said", () => {
@@ -520,6 +537,43 @@ test("a record: lists of games are put together by id; the fuller copy stays, an
   assert.strictEqual(R.merge([[cleared], [half]])[0].hands.length, 3, "more hands still come first");
 });
 
+test("a record: an answer that only one copy of a game has goes over to the copy that stays", () => {
+  const copy = (g) => JSON.parse(JSON.stringify(g));
+  const whole = aGame(), early = copy(whole), later = copy(whole);
+  early.hands[0].page = null;                         // the file was taken while this answer was still owed
+  later.edited = later.ended + 5000;                  // (as the page stamps the game when the answer comes)
+  for (const lists of [[[early], [later]], [[later], [early]], [[early], [whole]], [[whole], [early]]]) assert.deepStrictEqual(R.merge(lists)[0].hands[0].page, whole.hands[0].page);
+  /* the copy that stays is the later one in everything else, and the lists that were given are left as they are */
+  const placed = R.place(copy(early), 3);
+  placed.edited = placed.ended + 90000;
+  const m = R.merge([[whole], [placed]])[0];
+  assert.deepStrictEqual([m.place, m.prize, m.hands[0].page, m.hands.length], [3, 0, whole.hands[0].page, 3], "the place of the later copy, the answer of the other");
+  assert.deepStrictEqual([placed.hands[0].page, whole.place], [null, 2]);
+  assert.deepStrictEqual(R.problems([m], {kinds: KINDS, wheels: WHEELS}), []);
+  /* not from a hand that is another hand */
+  const other = copy(whole), stale = copy(early);
+  other.hands[0].hand = "A8o";
+  stale.edited = stale.ended + 1;
+  assert.strictEqual(R.merge([[other], [stale]])[0].hands[0].page, null);
+  const moved = copy(whole);
+  moved.hands[0].stacks[0] = 14;
+  assert.strictEqual(R.merge([[moved], [stale]])[0].hands[0].page, null, "nor from the same cards at another table");
+  /* whether a small raise calls an all-in behind it goes over too, where the play is the same */
+  const bare = copy(whole);
+  delete bare.hands[0].page.calls;
+  bare.edited = bare.ended + 1;
+  assert.strictEqual(R.merge([[whole], [bare]])[0].hands[0].page.calls, 0);
+  assert.strictEqual(R.merge([[bare], [whole]])[0].hands[0].page.calls, 0);
+  const folds = copy(bare);
+  folds.hands[0].page = {play: "FOLD", delta: 0, close: false};
+  assert.ok(!("calls" in R.merge([[whole], [folds]])[0].hands[0].page), "(another play: it stays as it is)");
+  /* nothing to decide is an answer too */
+  const none = copy(whole), asked = copy(whole);
+  none.hands[2].page = null; none.hands[2].none = true;
+  asked.hands[2].page = null; asked.edited = asked.ended + 1;
+  assert.strictEqual(R.merge([[none], [asked]])[0].hands[2].none, true);
+});
+
 test("the reader of the page's files: what the games came to, and every hand on a line", () => {
   const games = [aGame(), R.place(aGame({later: 3600000, rnd: 0.1}), 5)], text = Games.sum(games).join("\n");
   assert.match(text, /^2 games, 2026-12-27 \(x4 2\)/);
@@ -547,6 +601,29 @@ test("the reader of the page's files: what the games came to, and every hand on 
   assert.match(lines[3], /^ {3}3 {2}09:05 {2}BB of 6/);
   assert.strictEqual(Games.hands(games, {other: true}).length, 2 * 3, "only the hands played another way than the page said");
   assert.strictEqual(Games.hands(games, {game: games[1].id}).length, 4);
+});
+
+test("the reader of the page's files: the answer first in of a hand that went on is asked at the table it was seen at", () => {
+  /* the button of three raises small; the big blind moves in; then the small blind's stack is put right */
+  const seen = {game: "x4", n: 3, seat: 0, stacks: [15, 15, 15], kinds: [null, U, U], hand: "AJo"};
+  const hand = Object.assign({}, seen, {stacks: [15, 6, 15], line: "re_allin", who: [2], size: 2});
+  const first = Games.askAgain(Object.assign({line: "open"}, seen)), main = Games.askAgain(hand), elsewhere = Games.askAgain(Object.assign({}, hand, {line: "open"}));
+  assert.match(first.play, /^RAISE/, "(first in it is a small raise)");
+  assert.notStrictEqual(R.said(elsewhere.play, "open"), R.said(first.play, "open"), "(and another play first in with the small blind at 6bb)");
+  const g = R.newGame({now: 1000, zone: 0, page: 11, game: "x4", prizes: X4, rnd: 0.3});
+  g.hands.push(R.hand(Object.assign({}, hand, {no: 1, t: 2000, kinds: [U, U, U], page: main, did: "CALL",
+                                               first: Object.assign({}, first, {did: "RAISE", at: {game: "x4", stacks: [15, 15, 15], kinds: [null, U, U]}})})));
+  R.finish(g, {now: 5000, place: 1});
+  assert.deepStrictEqual(R.problems([g], {kinds: KINDS, wheels: WHEELS}), []);
+  const a = Games.again([g]);
+  assert.deepStrictEqual([a.asked, a.same, a.firsts, a.moved], [1, 1, {asked: 1, same: 1}, []]);
+  assert.deepStrictEqual(Games.firstOf(g.hands[0]).stacks, [15, 15, 15]);
+  /* without the table it was seen at it is asked at the hand's own, as a hand that kept its table is */
+  delete g.hands[0].first.at;
+  assert.deepStrictEqual(Games.firstOf(g.hands[0]).stacks, [15, 6, 15]);
+  const b = Games.again([g]);
+  assert.deepStrictEqual([b.same, b.firsts, b.moved.length], [1, {asked: 1, same: 0}, 1]);
+  assert.match(b.moved[0], /hand 1: .*, first in: then raise/);
 });
 
 test("the reader of the page's files: a hand asked again is the coach's answer today", () => {

@@ -10,7 +10,8 @@
      started, ended  milliseconds since 1970 (UTC); zone: the browser's minutes behind UTC when it started
      game, prizes    the wheel as it was set when the game ended, and what it pays in buy-ins
      place           1 to 6, or null: kept without a place; prize: what that place paid, in buy-ins
-     edited          when its place, buy-in or note was last put right after it ended; left out: never
+     edited          when it last changed after it ended: its place, buy-in or note put right, or an answer
+                     worked out that was still owed; left out: never
    A hand:  {no, t, game, n, seat, pos, stacks, kinds, hand, line, who, size, page, none, first, did}
      t               when it was put away (the next hand asked for, or the game ended)
      n, seat, pos    players at the table, your turn in the order of play (0 acts first) and its name
@@ -28,7 +29,8 @@
                      cards, the answer was not worked out yet, or there was nothing to decide
      none            true where there was nothing to decide (all-in by the blind); left out otherwise
      first           with re_allin: the answer the page gave first in, where it was seen, and (did) the play
-                     you said there
+                     you said there; at: {game, stacks, kinds}, the table it was seen at, where that is not
+                     the hand's (a stack, a kind of player or the wheel was put right after the hand went on)
      did             what you said you played (FOLD, CHECK, CALL, RAISE, ALLIN), or null: not said */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -188,16 +190,35 @@
   /* several lists into one: a game is known by its id.  Of two with the same id the one with more hands
      stays; with as many, the one that was changed later (its end, or the last time its place, buy-in or note
      was put right: a place that was taken away counts too); and where that says nothing, the one from the
-     later list. */
+     later list.  An answer that only the other copy has goes over to the one that stays: a file taken while
+     an answer was still owed does not take that answer away again. */
   function merge(lists) {
     const by = new Map();
     const hands = (g) => (g.hands ? g.hands.length : 0), stamp = (g) => Math.max(Number(g.edited) || 0, Number(g.ended) || 0);
     for (const list of lists) for (const g of list) {
       if (!whole(g)) continue;
       const old = by.get(g.id);
-      if (!old || hands(g) > hands(old) || (hands(g) === hands(old) && stamp(g) >= stamp(old))) by.set(g.id, g);
+      if (!old) by.set(g.id, g);
+      else if (hands(g) > hands(old) || (hands(g) === hands(old) && stamp(g) >= stamp(old))) by.set(g.id, filled(g, old));
+      else by.set(g.id, filled(old, g));
     }
     return Array.from(by.values()).sort((a, b) => a.started - b.started || (a.id < b.id ? -1 : 1));
+  }
+  /* a game with the answers that only another copy of it has: the game itself where there are none */
+  function filled(g, other) {
+    let out = g;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const lacks = (h) => !h.page && !h.none, plan = (h) => !!h.page && h.page.calls != null;
+    (Array.isArray(g.hands) ? g.hands : []).forEach((h, j) => {
+      const o = Array.isArray(other.hands) ? other.hands[j] : null;
+      if (!h || !o || typeof h !== "object" || typeof o !== "object") return;
+      if (h.no !== o.no || h.t !== o.t || h.hand !== o.hand || h.line !== o.line || h.seat !== o.seat || !same(h.stacks, o.stacks) || !same(h.kinds, o.kinds) || !same(h.who, o.who)) return;
+      const whole = lacks(h) && !lacks(o), planned = !!h.page && !!o.page && !plan(h) && plan(o) && h.page.play === o.page.play;
+      if (!whole && !planned) return;
+      if (out === g) out = Object.assign({}, g, {hands: g.hands.slice()});
+      out.hands[j] = Object.assign({}, h, o.page ? {page: o.page} : {none: true});
+    });
+    return out;
   }
 
   /* ---------- reading ---------- */
@@ -215,23 +236,35 @@
       if (data.what !== WHAT) out.push({text: `what: ${JSON.stringify(data.what)}, not "${WHAT}"`, hard: true});
       if (data.version !== VERSION) out.push({text: `version ${JSON.stringify(data.version)}: this reader knows version ${VERSION}`, hard: true});
     }
-    const seen = new Set(), count = (x) => x == null || typeof x === "number";
+    /* a number of the game: big blinds, buy-ins, a page (none of them comes near a million) */
+    const seen = new Set(), num = (x) => typeof x === "number" && Math.abs(x) <= 1e6, count = (x) => x == null || num(x);
+    const time = (x) => typeof x === "number" && Math.abs(x) <= 8.6e15;     // a time a calendar can show, in any time zone
+    const kind = (k) => k === null || typeof k === "string";
+    /* an answer as the page writes it, and the table an answer first in was seen at */
+    const answerOk = (a) => !!a && typeof a === "object" && CODES.includes(a.play) && num(a.delta) && typeof a.close === "boolean" &&
+                            (a.size == null || (num(a.size) && a.size > 0)) && (a.calls == null || a.calls === 0 || a.calls === 1 || a.calls === 2) &&
+                            (a.solid == null || CODES.includes(a.solid)) && (a.near == null || Array.isArray(a.near));
+    const tableOk = (t, n) => t == null || (typeof t === "object" && typeof t.game === "string" && Array.isArray(t.stacks) && t.stacks.length === n && t.stacks.every((v) => num(v) && v > 0) &&
+                                            Array.isArray(t.kinds) && t.kinds.length === n && t.kinds.every(kind));
     games.forEach((g, i) => {
       const at = `game ${i + 1}` + (g && typeof g.id === "string" ? ` (${g.id})` : "");
       const say = (text, hard) => out.push({text: `${at}: ${text}`, hard: !!hard});
       if (!whole(g)) { say("no id, start or list of hands", true); return; }
       if (seen.has(g.id)) say("the same id twice");
       seen.add(g.id);
+      if (!time(g.started)) say(`started ${JSON.stringify(g.started)}`, true);
+      if (!(g.zone == null || (num(g.zone) && Math.abs(g.zone) <= 1440))) say(`a time zone of ${JSON.stringify(g.zone)}`, true);
+      if (!count(g.page)) say(`page ${JSON.stringify(g.page)}`, true);
       if (typeof g.game !== "string") say(`wheel ${JSON.stringify(g.game)}`, true);
       else if (wheels && !wheels.includes(g.game)) say(`wheel ${JSON.stringify(g.game)}`);
-      if (!Array.isArray(g.prizes) || g.prizes.some((p) => !(p > 0))) say("prizes", true);
+      if (!Array.isArray(g.prizes) || g.prizes.some((p) => !(num(p) && p > 0))) say("prizes", true);
       if (!(g.place === null || (Number.isInteger(g.place) && g.place >= 1 && g.place <= 6))) say(`place ${JSON.stringify(g.place)}`, true);
       if (!count(g.prize)) say(`a prize of ${JSON.stringify(g.prize)}`, true);
       else if (g.place && Array.isArray(g.prizes) && g.prize !== prizeOf(g.prizes, g.place)) say(`place ${g.place} is paid ${prizeOf(g.prizes, g.place)}, not ${JSON.stringify(g.prize)}`);
       else if (!g.place && g.prize != null) say("a prize without a place");
-      if (!count(g.ended)) say(`ended ${JSON.stringify(g.ended)}`, true);
+      if (!(g.ended == null || time(g.ended))) say(`ended ${JSON.stringify(g.ended)}`, true);
       else if (g.ended != null && !(g.ended >= g.started)) say("ended before it started");
-      if (!count(g.edited)) say(`edited ${JSON.stringify(g.edited)}`, true);
+      if (!(g.edited == null || time(g.edited))) say(`edited ${JSON.stringify(g.edited)}`, true);
       else if (g.edited != null && !(g.ended != null && g.edited >= g.ended)) say("put right before it ended");
       if (!count(g.buyin)) say(`a buy-in of ${JSON.stringify(g.buyin)}`, true);
       if (!(g.note == null || typeof g.note === "string")) say("a note that is no text", true);
@@ -239,19 +272,24 @@
       g.hands.forEach((h, j) => {
         const bad = (text, hard) => out.push({text: `${at}, hand ${j + 1}: ${text}`, hard: !!hard});
         if (!h || typeof h !== "object") { bad("not a hand", true); return; }
-        if (h.no !== j + 1) bad(`numbered ${JSON.stringify(h.no)}`);
-        if (!(h.t >= last)) bad("put away before the one before it"); else last = h.t;
+        if (!Number.isInteger(h.no)) bad(`numbered ${JSON.stringify(h.no)}`, true);
+        else if (h.no !== j + 1) bad(`numbered ${JSON.stringify(h.no)}`);
+        if (!time(h.t)) bad(`put away at ${JSON.stringify(h.t)}`, true);
+        else if (!(h.t >= last)) bad("put away before the one before it"); else last = h.t;
         if (!(Number.isInteger(h.n) && h.n >= 2 && h.n <= 6)) { bad(`${JSON.stringify(h.n)} players`, true); return; }
         if (!(Number.isInteger(h.seat) && h.seat >= 0 && h.seat < h.n)) { bad(`seat ${JSON.stringify(h.seat)} of ${h.n}`, true); return; }
-        if (h.pos !== seatNames(h.n)[h.seat]) bad(`seat ${h.seat} of ${h.n} is ${seatNames(h.n)[h.seat]}, not ${JSON.stringify(h.pos)}`);
-        if (!Array.isArray(h.stacks) || h.stacks.length !== h.n || h.stacks.some((v) => !(v > 0))) bad("stacks", true);
-        if (!Array.isArray(h.kinds) || h.kinds.length !== h.n) bad("kinds of player", true);
+        if (h.pos !== seatNames(h.n)[h.seat]) bad(`seat ${h.seat} of ${h.n} is ${seatNames(h.n)[h.seat]}, not ${JSON.stringify(h.pos)}`, typeof h.pos !== "string");
+        if (!Array.isArray(h.stacks) || h.stacks.length !== h.n || h.stacks.some((v) => !(num(v) && v > 0))) bad("stacks", true);
+        if (!Array.isArray(h.kinds) || h.kinds.length !== h.n || !h.kinds.every(kind)) bad("kinds of player", true);
         else if (h.kinds[h.seat] !== null) bad("kinds of player");
         else if (kinds && h.kinds.some((k, s) => s !== h.seat && !kinds.includes(k))) bad(`a kind of player this page does not know: ${h.kinds.filter((k) => k !== null && !kinds.includes(k)).join(", ")}`);
         if (typeof h.game !== "string") bad(`wheel ${JSON.stringify(h.game)}`, true);
         else if (wheels && !wheels.includes(h.game)) bad(`wheel ${JSON.stringify(h.game)}`);
         if (!(h.hand === null || isHand(h.hand))) bad(`cards ${JSON.stringify(h.hand)}`, true);
         if (!LINES.includes(h.line)) { bad(`line ${JSON.stringify(h.line)}`, true); return; }
+        if (h.who != null && !Array.isArray(h.who)) bad("the seats it names", true);
+        else if (h.line === "open" && h.who && h.who.length) bad("first in, and seats are named");
+        if (!(h.set == null || h.set === true)) bad("the mark that what happened was chosen by hand");
         if (h.line === "open" || h.line === "re_allin" ? h.seat === h.n - 1 : h.seat === 0) bad(`${h.line} from the ${h.pos} seat`);
         if (h.line !== "open") {
           const seat = (k) => Number.isInteger(k) && k >= 0 && k < h.n, ok = (k) => (h.line === "re_allin" ? k > h.seat : k < h.seat);
@@ -259,16 +297,16 @@
           else if (!h.who.every(ok) || new Set(h.who).size !== h.who.length) bad(`${h.line}: the seats it names`);
         }
         if (h.line === "raise" || h.line === "re_allin") {
-          if (typeof h.size !== "number") bad(`a raise to ${JSON.stringify(h.size)}`, true);
+          if (!num(h.size)) bad(`a raise to ${JSON.stringify(h.size)}`, true);
           else if (!(h.size > 1)) bad(`a raise to ${JSON.stringify(h.size)}`);
         }
         if (!(h.did === null || PLAYS.includes(h.did))) bad(`played ${JSON.stringify(h.did)}`, true);
         else if (h.did && !h.hand) bad("a play without cards");
-        if (h.page !== null && !(h.page && typeof h.page === "object" && CODES.includes(h.page.play) && typeof h.page.delta === "number" && typeof h.page.close === "boolean")) bad("the page's answer", true);
+        if (h.page !== null && !answerOk(h.page)) bad("the page's answer", true);
         else if (h.page && !h.hand) bad("an answer without cards");
         else if (h.page && h.page.near != null && !(Array.isArray(h.page.near) && h.page.near.length && h.page.near.every((c) => CODES.includes(c)) && h.page.close)) bad("the plays the answer is close to");
         if (h.none != null && !(h.none === true && h.hand && !h.page)) bad("nothing to decide, and an answer or no cards");
-        if (h.first != null && !(h.first && typeof h.first === "object" && CODES.includes(h.first.play) && (h.first.did == null || PLAYS.includes(h.first.did)))) bad("the answer first in", true);
+        if (h.first != null && !(answerOk(h.first) && (h.first.did == null || PLAYS.includes(h.first.did)) && tableOk(h.first.at, h.n))) bad("the answer first in", true);
         else if (h.first != null && h.line !== "re_allin") bad("the answer first in");
       });
     });
@@ -295,7 +333,7 @@
   const playWord = (code, line) => WORD[said(code, line)] || String(code).toLowerCase();
   /* a hand on one line, for a list */
   function words(h) {
-    const parts = [`${h.pos} of ${h.n}`, `${round(h.stacks[h.seat], 1)}bb`];
+    const parts = [`${seatNames(h.n)[h.seat]} of ${h.n}`, `${round(h.stacks[h.seat], 1)}bb`];
     if (!h.hand) { parts.push("no cards"); return parts.join(" \u00b7 "); }
     parts.push(h.hand, spot(h));
     let text = parts.join(" \u00b7 ") + (h.none ? " (nothing to decide)" : "");
