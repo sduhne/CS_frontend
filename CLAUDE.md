@@ -420,7 +420,7 @@ node tools/build_spin6_three.js three.bin        # ... -> guide/six/three.js
 python3 tools/build_six_page.py <folder>         # one HTML file, to publish as an Artifact
 node tools/spin6_sim.js check                    # the simulator of whole games, tested (half a minute; tests/test_six.py runs it)
 node tools/spin6_sim.js bank --wheel x4 --field chips --at 4 --games 400 --out DIR/bank   # games against a table that plays for chips, to four players left; the tables saved (20 minutes on four processors with --shard k/4)
-node tools/spin6_sim.js run --bank DIR/bank --hero icm,unknown,vs:chips --out DIR/from4   # ... played on from there with each answer in each seat (a stopped run carries on with --resume 1)
+node tools/spin6_sim.js run --bank DIR/bank --hero icm,unknown,vs:chips --out DIR/from4   # ... played on from there with each answer in each seat (a stopped run carries on with --resume 1; vs:chips:0.5 is page 9's Unknown)
 node tools/spin6_sim.js sum DIR/from4            # what each answer won, in % of a buy-in a game
 # one answer, as the page works it out (stacks in the order of play: ... BTN, SB, BB; profiles: the other players' kinds, null for solid)
 node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.js'),E=S.create(require('./guide/six/eq.js'),require('./guide/six/three.js')),C=K.create(E),U=K.PROFILES.unknown,a=C.table({stacks:[9,6,5],prizes:[2.5,1.5],profiles:[null,U,U]}).ask({hero:0,line:'open'});while(!a.step(1000));const o=a.answer(),h=E.HAND_INDEX['K7o'];console.log(o.code[h],o.delta[h].toFixed(2))"
@@ -439,8 +439,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **Players who do not fold for the prizes** change that, and the page does not assume the table is solid
   (the playbook, "Players who do not fold for the prizes", has the tables). The wide all-ins near the money
   only work against players who fold for the prizes: three left with 10bb each, x4, the small blind moves in
-  first with 83% of hands against a solid big blind, 27% against an unknown one and 20% against one who
-  plays for chips; the button with 13%, 3% and 3%. The answer is tighter than a chart for chips, not wider:
+  first with 83% of hands against a solid big blind, 32% against an unknown one and 20% against one who
+  plays for chips; the button with 13%, 5% and 3%. The answer is tighter than a chart for chips, not wider:
   the user still plays for the prizes and is called more often. Their own calls move little. At the start
   of a game the kinds differ less: the same hands, more of them as a small raise.
 - **What the user sets**, one tap each: the wheel (x4 to x100+: the prizes and how fast the blinds go up),
@@ -475,8 +475,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **Kinds of player**, the word beside each stack; a tap moves it on (Unknown, Solid, For chips, Tight,
   Calls wide, Wild, Passive) and "Everybody" sets all of them. The answer is the best reply to the ranges
   the kinds stand for.
-  - Unknown, what every player starts as: the solved ranges one time in two, the ranges of the same table
-    solved for chips alone the other. The one in two is an assumption, not a measurement.
+  - Unknown, what every player starts as: the solved ranges seven times in ten, the ranges of the same
+    table solved for chips alone the other three. The three in ten is a choice, not a count of players: of
+    the four shares played in whole games (never, three in ten, one in two, always) it gave up least over
+    solid, mixed and chips-playing tables. Page 9 had one in two.
   - Solid: the solved ranges, so folds for the prizes. Page 8 called it Standard and started every player
     there; the page's answers against a table of solid players are page 8's.
   - For chips: takes no account of the prizes. Calls an all-in with about one and a half times the solved
@@ -493,16 +495,22 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   against players who fold more than the solved ranges nearly any two cards move in first, and the answer
   for unknown players gives that up.
 - **What a wrong kind costs** (the playbook has both tables). By the decision, x4, in % of a buy-in: the
-  answer for unknown players gives up 0.03 when the table is solid and 0.02 when it plays for chips; the
+  answer for unknown players gives up 0.02 when the table is solid and 0.03 when it plays for chips; the
   answer for solid players gives up 0.17 when the table plays for chips (1.7 in single spots on the
-  bubble); against tight players the unknown answer gives up 0.23. In whole games (the simulator: real
-  cards, everybody all-in or fold; % of a buy-in a game): on x4, against five players who play for chips
-  the answer for unknown players won 6.0 ± 1.0 more than the answer for solid players, and against five
-  solid players it gave up 2.7 ± 0.7; on x6 it won 3.8 ± 1.6 more and gave up 4.9 ± 1.2. So Unknown is the
-  better start only if about four tables in ten or more ignore the prizes (three in ten on x4, half on
-  x6), and nobody has counted them: tell the user that a table which shows what it is is worth the tap
-  ("Everybody": Solid, or For chips), 3 to 6% of a buy-in a game either way. Model figures: they say which
-  answer is better against which players, never what the user will win.
+  bubble); against tight players the unknown answer gives up 0.21. In whole games (the simulator: real
+  cards, everybody all-in or fold; % of a buy-in a game, set against the answer for solid players, x4 and
+  x6): the answer for unknown players gave up 1.8 ± 0.8 and 1.3 ± 1.2 at a table of solid players, and won
+  2.2 ± 1.1 and 2.8 ± 1.0 at a table that was half of each and 4.1 ± 0.9 and 3.1 ± 1.4 where all five play
+  for chips. So Unknown is the better start once about one player in five ignores the prizes, and nobody
+  has counted them: tell the user that a table which shows what it is is worth the tap ("Everybody":
+  Solid, or For chips), 1 to 2.5% of a buy-in a game either way. Model figures: they say which answer is
+  better against which players, never what the user will win.
+- **Why three in ten** (page 10; page 9 said one in two). One in two gave up 5.0 ± 1.2 at a solid x6
+  table and won nothing at a mixed one (+0.5 ± 1.1 over 400 games), where three in ten gives up 1.3 and
+  wins 2.8. On x4 the two are close, and one in two is the better where players do ignore the prizes (by
+  1.9 ± 0.6 where all five do). Over both wheels three in ten is the better guess unless about seven
+  players in ten ignore the prizes, and the most it gives up at any table played is 2.4, against 5.0. If
+  the user asks why the page's first answers got a little wider between page 9 and page 10, this is why.
 - **The numbers** are big blinds' worth of prize money. "A call needs 52%, by chips alone 38%" is the cost
   of going out: quote both when the user doubts a fold. Heads-up the numbers are small (in a x4 game a big
   blind of chips is worth a quarter of one: three of the four buy-ins are paid whatever happens), and the
@@ -537,19 +545,22 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   just before its big blind (button of three with 2.5bb: 15% of hands): say so when the user finds such a
   fold tight. Small raises and calls are rules on top of the solved game, not solved, and nothing after the
   flop. The kinds of player are assumptions (fixed multiples of the solved ranges, the ranges of the game
-  for chips, or half of each), and so is the one in two of Unknown: nobody counted how many players ignore
-  the prizes. Whole games were simulated only in a model in which every player moves all-in or folds and
+  for chips, or a mix of the two), and so is the three in ten of Unknown: it was chosen from simulated
+  games of two wheels, and nobody counted how many players ignore the prizes. Whole games were simulated only in a model in which every player moves all-in or folds and
   holds exactly the ranges of a kind; nothing was measured against results: do not quote a win rate, and
   do not give the simulator's figures as a forecast. An even player loses the 7% fee. Checked in headless
   Chromium on Linux only: never on the user's phone or on Windows. Say so.
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 9, this
-  page (commit fc691e3: the kinds Unknown, Solid and For chips, the drill's "Against"), is live there since
-  26 December 2026, 22:25 UTC, on the owner's word in the Menlo Gaming session; page 8 (commit 0b21d89)
-  went up that day at 18:51 UTC and is kept on the server for a swap back. The foot of the page gives its
-  number: if the user's page shows no Unknown it is page 8, from a swap back or a copy the browser kept.
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 9 (commit
+  fc691e3: the kinds Unknown, Solid and For chips, the drill's "Against"; its Unknown is one in two) is
+  live there since 26 December 2026, 22:25 UTC, on the owner's word in the Menlo Gaming session; page 8
+  (commit 0b21d89) went up that day at 18:51 UTC and is kept on the server for a swap back. Page 10, this
+  page (Unknown as three in ten), was asked for there on 27 December 2026 and goes up when the owner says
+  so in that session: until `deploy/README.md` says it is up, the site's answers against unknown players
+  are page 9's, a little tighter near the money. The foot of the page gives its number: if the user's page
+  shows no Unknown it is page 8, from a swap back or a copy the browser kept.
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session, which asks
   the owner. Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the

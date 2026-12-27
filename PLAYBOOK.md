@@ -1637,10 +1637,11 @@ on the page has a kind, one tap to change:
 - **For chips** takes no account of the prizes. The ranges are those of the same table solved for chips alone
   (the right-hand column above): an all-in is called with about one and a half times the solved hands at the
   start of a game, and with up to five times as many when three players are left.
-- **Unknown**, the kind every player starts as, is one or the other, evenly: half the time the solved range,
-  half the time the range for chips. A player decides once in a hand, so that mix is all there is to believe
-  about that player, and the answer is the best play against it. The one in two is an assumption, not a
-  measurement.
+- **Unknown**, the kind every player starts as, is one or the other: seven times in ten the solved range,
+  three times in ten the range for chips. A player decides once in a hand, so that mix is all there is to
+  believe about that player, and the answer is the best play against it. The three in ten is a choice, not a
+  count of players: of the shares played in whole games it gave up least whichever kind the table turned out
+  to be ("Whole games", below). Page 9 took one in two.
 - Tight, Calls wide, Wild and Passive are the solved ranges made narrower or wider ("How the answers are
   made").
 
@@ -1649,12 +1650,12 @@ chips players.
 
 | Table | Button | Small blind |
 |---|---|---|
-| Three left, 5bb each | 26% / 3% / 1% | 85% / 38% / 31% |
-| Three left, 9/6/5bb | 35% / 9% / 8% | 80% / 52% / 45% |
-| Three left, 10bb each | 13% / 3% / 3% | 83% / 27% / 20% |
-| Four left, 6bb each | 38% / 15% / 11% | 73% / 46% / 39% |
-| Five left, 8bb each | 35% / 19% / 15% | 66% / 43% / 37% |
-| Six players, 12bb each | 28% / 15% / 10% | 52% / 33% / 28% |
+| Three left, 5bb each | 26% / 5% / 1% | 85% / 46% / 31% |
+| Three left, 9/6/5bb | 35% / 10% / 8% | 80% / 60% / 45% |
+| Three left, 10bb each | 13% / 5% / 3% | 83% / 32% / 20% |
+| Four left, 6bb each | 38% / 18% / 11% | 73% / 52% / 39% |
+| Five left, 8bb each | 35% / 23% / 15% | 66% / 49% / 37% |
+| Six players, 12bb each | 28% / 17% / 10% | 52% / 39% / 28% |
 
 - **The wide all-ins near the money only work against players who fold for the prizes.** The small blind's
   four hands in five against one big blind become one in three when the big blind may call for chips.
@@ -1667,7 +1668,7 @@ chips players.
   (one who plays for chips moves in with 58%).
 - **At the start of a game the kinds differ less.** With six players and 15bb the same hands are played, more
   of them as a small raise: the button moves in with 24% and raises 16% against solid players, and moves in
-  with 13% and raises 27% against unknown ones.
+  with 16% and raises 23% against unknown ones.
 - **Where the kinds change a play the page says so**: under the answer, what it would be against solid
   players; in the chart, a dot on every hand that is played another way against them.
 
@@ -1680,10 +1681,10 @@ of a buy-in a decision, x4.
 |---|---|---|---|---|
 | Solid players | 0 | 0.17 | 0.10 | 0.13 |
 | Players who play for chips | 0.06 | 0 | 0.03 | 0.27 |
-| Unknown players | 0.03 | 0.02 | 0.01 | 0.23 |
+| Unknown players | 0.02 | 0.03 | 0.01 | 0.21 |
 
 With x6 prizes every number is about twice as large (the answer for solid players: 0.30, 0.20 and 0.30; the
-answer for unknown players: 0.05, 0.03, 0.02 and 0.50).
+answer for unknown players: 0.03, 0.06, 0.03 and 0.45).
 
 - **The answer for unknown players gives up little against three of the four.** The answer for solid players
   gives up 0.17 when the table plays for chips, and in single spots far more: three left with 5bb each, the
@@ -1698,45 +1699,63 @@ answer for unknown players: 0.05, 0.03, 0.02 and 0.50).
 
 Whole games. `tools/spin6_sim.js` plays the game out with real cards, every player moving all-in or folding,
 with the blinds going up and the prizes paid as GGPoker pays them. One seat plays an answer and the five
-others a kind of player; the same shuffles are then played again with that seat playing as the others do,
-and so for each of the six seats. The difference is what the answer is worth to a player in one game: here
-in % of a buy-in, give or take one standard error (x4 and x6 games, 15bb to start).
+others play as their kind does; the same shuffles are then played again with that seat playing each of the
+other answers, and so for each of the six seats. The answers differ in one thing: how often a player of whom
+nothing is known is taken to ignore the prizes. Never is the answer for solid players (page 8's answer, and
+a solid player's own play); always is the answer for a table set to For chips. What each won a game over
+the answer for solid players, in % of a buy-in, give or take one standard error (x4 and x6 games, 15bb to
+start):
 
-| Wheel | Played | The five others | Answer for solid players | For unknown players | For players who play for chips |
+| Wheel | The other players | Games | Three times in ten (Unknown) | One time in two (page 9's Unknown) | Always (For chips) |
 |---|---|---|---|---|---|
-| x4 | Whole games (200) | play for chips | +8.1 ± 0.9 | +14.1 ± 1.2 | +14.6 ± 1.2 |
-| x4 | Whole games (400) | are solid | 0: their own play | -2.7 ± 0.7 | not played |
-| x6 | Whole games (200) | play for chips | +8.4 ± 1.4 | +12.2 ± 1.5 | +13.9 ± 1.6 |
-| x6 | Whole games (237) | are solid | 0: their own play | -4.9 ± 1.2 | not played |
-| x4 | From four players left (200 tables) | play for chips | +6.2 ± 0.8 | +10.3 ± 0.9 | +11.1 ± 0.9 |
-| x4 | From four players left (200 tables) | are solid | 0: their own play | -1.2 ± 0.7 | -2.9 ± 0.8 |
+| x4 | are solid | 240 | -1.8 ± 0.8 | -3.2 ± 0.9 | not played |
+| x4 | solid and for chips, by turns | 160 | +2.2 ± 1.1 | +2.9 ± 1.1 | +3.2 ± 1.3 |
+| x4 | play for chips | 200 | +4.1 ± 0.9 | +6.0 ± 1.0 | +6.5 ± 1.1 |
+| x6 | are solid | 235 | -1.3 ± 1.2 | -5.0 ± 1.2 | not played |
+| x6 | solid and for chips, by turns | 400 | +2.8 ± 1.0 | +0.5 ± 1.1 | -0.4 ± 1.9 (160 of them) |
+| x6 | play for chips | 200 | +3.1 ± 1.4 | +3.8 ± 1.6 | +5.4 ± 1.8 |
 
-Each number is set against playing as the others do: where they play for chips, against playing for chips
-oneself. "From four players left" counts a game from that hand on, and as nothing for a seat that is out
-by then. The luck of the boards is taken out (for every all-in pot, what the board that fell was worth in
-prize money, less the average over 200 boards drawn afresh); as they fell, the numbers are the same within
-their larger noise.
+"By turns" is a table of three solid players and three who play for chips, seated one after the other; the
+seat that plays the answer takes the place of each in turn. The luck of the boards is taken out (for every
+all-in pot, what the board that fell was worth in prize money, less the average over 200 boards drawn
+afresh); as they fell, the numbers are the same within their larger noise. Over all 400 games played with
+it at the solid x4 table, one in two gave up 2.7 ± 0.7.
 
-- **x4: at a table that plays for chips the answer for unknown players wins 6.0 ± 1.0 more a game than the
-  answer for solid players**, and as much as the answer made for exactly that table, within the noise
-  (0.5 ± 0.6 less). At a solid table it gives up 2.7 ± 0.7. So on this wheel starting every player as
-  Unknown pays once about three tables in ten play for chips.
-- **x6: the gain is smaller and the cost larger.** 3.8 ± 1.6 more than the answer for solid players at a
-  table that plays for chips (1.7 ± 1.1 less than the answer made for that table), and 4.9 ± 1.2 given up
-  at a solid table. On this wheel the default pays only once about half the tables play for chips.
-- **Over the two wheels**, which are 48% and 45% of all games: about 4.9 gained at the one kind of table
-  and 3.8 given up at the other. Unknown is a guess that about half the players ignore the prizes, and
-  it is the better start only if four tables in ten or more do. Nobody has counted them.
-- **So a table that shows what it is is worth the tap.** Left on Unknown, a solid table costs 3 to 5% of a
-  buy-in a game; set to Solid, a table that plays for chips costs 4 to 6%. "Everybody" sets all five.
-- Taking every unknown player to play for chips would pay only once two tables in three do (x4, from four
-  players left: it gains 0.8 ± 0.4 on the unknown answer at the one table and loses 1.7 ± 0.5 at the other).
+- **One in two, page 9's guess, was too strong.** On x6 it gave up 5.0 ± 1.2 at a solid table and won
+  nothing at a table that was half of each (+0.5 ± 1.1), where three in ten gives up 1.3 ± 1.2 and wins
+  2.8 ± 1.0. Set against each other on the same games, three in ten is ahead by 3.7 ± 0.9 at the solid
+  table and by 2.4 ± 0.7 at the mixed one, and behind by 0.7 ± 0.9 where everybody plays for chips. The
+  mixed table is the one a guess of one in two describes, so three in ten ahead there was not expected:
+  the first 160 games had it ahead by 3.6 ± 1.0, and 240 more with other cards by 1.5 ± 0.9.
+- **On x4 the two are close**, and one in two is the better where players do ignore the prizes: three in
+  ten is ahead by 1.4 ± 0.6 at a solid table, and behind by 0.7 ± 0.6 at the mixed one and by 1.9 ± 0.6
+  where everybody plays for chips.
+- **Over both wheels** (48% and 45% of all games) three in ten is ahead of one in two by 2.5 at solid
+  tables and by 0.8 at mixed ones, and behind by 1.3 where everybody plays for chips: over the three kinds
+  of table together, ahead by 0.7 ± 0.3. It is the better start unless about seven players in ten ignore
+  the prizes.
+- **Against the answer for solid players** it gives up 1.6 at a solid table and wins 2.5 and 3.6 at the
+  other two: the better start once about one player in five ignores the prizes (one in two needed one in
+  three). The most it gives up at any of these tables to the best answer played there is 2.4, where
+  everybody plays for chips; one in two gave up 5.0, at the solid x6 table.
+- **The share is a choice, not a count.** Nobody has counted how many players ignore the prizes. Four
+  shares were played (never, three in ten, one in two, always), nothing between them, and these two wheels
+  only.
+- **A table that shows what it is is still worth the tap.** Left on Unknown, a solid table costs 1 to 2% of
+  a buy-in a game, and a table that plays for chips about 2.5% against the answer made for it; set to
+  Solid, a table that plays for chips costs 5.5 to 6.5%. "Everybody" sets all five.
+- **From four players left** (x4, 200 saved tables, each played on once; a game counts from that hand on,
+  and as nothing for a seat that is out by then) the order is the same. Where the others play for chips,
+  three in ten wins 3.6 ± 0.6 over the answer for solid players, one in two 4.1 ± 0.7 and the answer for
+  chips 4.9 ± 0.8; where they are solid the three give up 0.2 ± 0.7, 1.2 ± 0.7 and 2.9 ± 0.8.
+- **Any of these answers beats playing for chips oneself.** At a table that plays for chips the answer for
+  solid players won 8.1 ± 0.9 a game (x4) and 8.4 ± 1.4 (x6) more than a sixth player who plays for chips.
 - **The start of a game is all-in or fold here too.** The page raises small with part of its hands from
   13bb; the simulator moves in or folds from the first hand, for every player and every answer.
-- **These are not win rates.** Five players of one kind are the model's table, they hold exactly the ranges
-  of their kind, and nobody raises small or sees a flop. The numbers say which answer is better against
-  which players, and by about how much in this model. They do not say the fee is beaten at a real table: an
-  even player loses 7% a game.
+- **These are not win rates.** The other players are the model's: they hold exactly the ranges of their
+  kind, and nobody raises small or sees a flop. The numbers say which answer is better against which
+  players, and by about how much in this model. They do not say the fee is beaten at a real table: an even
+  player loses 7% a game.
 
 ### How the answers are made
 
@@ -1761,7 +1780,7 @@ their larger noise.
   them. Solid: the solved ranges. Tight 0.7 times the solved hands, Calls wide: calls 1.6 times, Wild: moves
   in 1.6 and calls 1.5 times, Passive: moves in 0.6 and calls 1.3 times. For chips: every game the answer
   needs is solved a second time for chips alone (one prize), and the player holds that game's ranges;
-  Unknown holds them half the time and the solved ones the other half. The second solve gets 30 passes with
+  Unknown holds them three times in ten and the solved ones the rest. The second solve gets 30 passes with
   five or six players (against 150 passes the answers differ on two hands in a thousand) and as many as the
   game itself with three or four. Heads-up the two games are one.
 - **The numbers** are in big blinds' worth of prize money: what a play adds to the share of the prizes,
@@ -1831,7 +1850,7 @@ tournament rows, which count a big blind ante):
   answers on the page are compared with the coach asked directly.
   `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver and the coach to seventeen properties,
   among them that a player who plays for chips holds the ranges of the game solved for chips, and that the
-  answer against an unknown player is the best reply to the two solutions mixed evenly.
+  answer against an unknown player is the best reply to the two solutions mixed three parts to seven.
 - **The simulator of whole games** (`tools/spin6_sim.js`) shares the solver with the page and nothing else:
   it has its own deck, hand evaluator, pots and side pots, order of finish and blinds clock. `node
   tools/spin6_sim.js check` (run by the tests) holds it to hands ranked by rule, 8,000 pairs of hands against
@@ -1859,8 +1878,9 @@ tournament rows, which count a big blind ante):
   and play after the flop is not covered. Where the page raises small and the all-in earns as well, it
   cannot price the one against the other.
 - **The kinds of player are assumptions**: fixed multiples of the solved ranges, the ranges of the game for
-  chips, or half of each. That one unknown player in two plays for chips is a guess: nobody counted. A
-  player's real ranges can be any shape.
+  chips, or a mix of the two. That three unknown players in ten play for chips is a choice made from
+  simulated games, not a count: nobody counted, and only four shares and two wheels were played. A player's
+  real ranges can be any shape.
 - **It takes a moment.** About a second for six players on a desktop, and about half as long again while
   any player is unknown or plays for chips (the table is solved a second time, for chips); fewer players are
   much faster. On a phone it was not timed.
