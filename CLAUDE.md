@@ -567,8 +567,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   the owner. Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
   server (page 10: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
-  phone: say so, and treat what they report from the phone as the evidence. What the browser kept from
-  page 8 is taken over once, its Standard players as Unknown; what it kept under page 9 stays as it is.
+  phone: say so, and treat what they report from the phone as the evidence (27 December: "it shows page
+  10"; the device was not said, and nothing else was reported). What the browser kept from page 8 is taken
+  over once, its Standard players as Unknown; what it kept under page 9 stays as it is.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

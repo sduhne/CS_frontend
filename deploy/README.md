@@ -205,5 +205,7 @@ tables v3". From outside, after the swap (from that session and from this
 repository's): `/poker` redirects, and the page, `six/six.js`,
 `six/coach.js`, `six/engine.js` and `classic.html` answer 401 without a
 login. Not checked by anybody but the owner: the page signed in on the live
-address, and on a phone. A swap back to page 9 is the two folders moved, on
-the owner's word.
+address, and on a phone. The owner reported the same day that the live page
+shows "page 10" (on which device was not said; nothing else about it was
+reported). A swap back to page 9 is the two folders moved, on the owner's
+word.
