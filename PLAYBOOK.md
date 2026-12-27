@@ -2045,7 +2045,7 @@ the other players did. It keeps what is tapped on the page and nothing else.
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 363 checks); at seventeen of them all
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 365 checks); at seventeen of them all
   169 answers on the page are compared with the coach asked directly.
   `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver, the coach and the record to
   thirty-two properties, among them that a player who plays for chips holds the ranges of the game solved
@@ -2073,9 +2073,12 @@ the other players did. It keeps what is tapped on the page and nothing else.
   other site's table of today (both are pictures). The tests take a starting stack through twelve levels
   to the tenth of a big blind, every wheel's first level, stacks between two levels, deeper than a game
   starts and past the end of the list, and the clock by the list against arithmetic done by hand. In the
-  browser: the line and its two buttons at each of those tables, a step back to the tenth, the answer
-  after a step against the coach asked directly, a recorded game that keeps the stacks as the blinds left
-  them, a window 320 wide, and that the row "You played" stays where it is while an answer is worked out.
+  browser: the line and its two buttons at each of those tables, a step back to the tenth, a step back
+  after a stack was changed in between (it counts from the stacks as they are), the answer after a step
+  against the coach asked directly, a recorded game that keeps the stacks as the blinds left them, a
+  window 320 wide, and that the row "You played" stays where it is while an answer is worked out. Each
+  rule of the blinds was then bent once in a copy, twenty ways: the tests and checks stopped at nineteen,
+  and a check was added for the twentieth (the step back after a stack was changed).
 - **The simulator of whole games** (`tools/spin6_sim.js`) shares the solver with the page and nothing else:
   it has its own deck, hand evaluator, pots and side pots, order of finish and blinds clock. `node
   tools/spin6_sim.js check` (run by the tests) holds it to hands ranked by rule, 8,000 pairs of hands against

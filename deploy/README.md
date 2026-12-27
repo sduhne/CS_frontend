@@ -220,4 +220,21 @@ and waits for the owner's word there. Against page 10 four files change
 (`index.html`, `six/six.js`, `six/six.css`, `six/coach.js`) and one is new
 (`six/record.js`), 23 files in all. The server needs nothing else: no
 program, no storage, no new header. The page asks only for its own files,
-with the `?v=11` marks.
+with the `?v=11` marks. That session reports the same day: 23 of 23 files by
+sha256 against the list sent; the folder put beside the live one at 21:22
+UTC, the live page untouched; and from a local preview at phone width: no
+message in the console, requests only for the page's own files, the foot
+"page 11", the table saved under page 10 kept, "10/20 level 1" after Reset,
+10bb each and "15/30 level 2" after Blinds up and 15bb again after the
+minus, a game recorded from "Record a game" to its place and listed in the
+card; `classic.html` opens as before. It did not tap "Download the file" or
+"Copy it". Not checked by anybody: the page signed in on the live address,
+and on a phone.
+
+Two small things that session noticed, for the next page (neither holds
+this one back). The list of recorded games writes the day in the browser's
+language ("27 dic, 15:19") on a page that is otherwise in English (`dayTime`
+in `six/six.js`). And a game's id read back from the browser's store goes
+into two attributes as it is (`data-rec="open:..."` and `data-gnote`), where
+the record's own check asks only that it is text; only this page writes
+those ids.

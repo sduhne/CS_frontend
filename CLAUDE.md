@@ -607,7 +607,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 363 checks, seventeen of them all 169 answers against the
+  buttons in a browser (`tools/spin6_page_check.js`, 365 checks, seventeen of them all 169 answers against the
   coach asked directly; two games are recorded through the buttons, and every answer in their file is asked
   again in Node; `--third` and `--levels` run the recorder's later checks and the blinds' alone) and by
   random taps while games are recorded (`tools/spin6_page_fuzz.js`; the playbook has the runs); the simulator by its own check (its hand evaluator against a slow one, dealt
@@ -644,9 +644,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   (commit 4233171: Unknown as three in ten) is live there since 27 December 2026, 13:40 UTC, on the
   owner's word in the Menlo Gaming session. Page 11, this page (commit 5a7998b: a game can be recorded, and
   the blinds; 23 files, `six/record.js` is new), is in the repository and
-  was asked for there on 27 December 2026; it is not on the site until the owner says so in that
-  session. Until then the user's page says page 10 and has no "Record a game" and no "Blinds up": say so
-  if they look for the buttons. Page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
+  was asked for there on 27 December 2026; that session compared the files (23 of 23), looked at the page
+  in a preview and put the folder beside the live one the same day. It is not on the site until the owner
+  says so in that session. Until then the user's page says page 10 and has no "Record a game" and no
+  "Blinds up": say so if they look for the buttons. Page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
   the drill's "Against"; its Unknown was one in two) went up on 26 December at 22:25 UTC and is kept on the
   server for a swap back. The foot of the page gives its number: if the user's page says page 9, its
   answers against unknown players are a little tighter near the money (a swap back, or a copy the browser

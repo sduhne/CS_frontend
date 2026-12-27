@@ -1472,6 +1472,16 @@ function directCalls(st, size) {
       await down(p);
       st = await table(p);
       ok(st.stacks.every((v) => v === 5) && /^30\/60 level 4$/.test(await says(p, ".blinds .lvl")), "... and by the proportion of the levels where the table was changed in between: " + JSON.stringify(st.stacks));
+      /* a stack changed after a step: the step back counts from the stacks as they are, not from the ones it remembers
+         (61bb on the table are 29.5 chips a big blind; at 10/20 that is 1.475 times each stack) */
+      await put(p, {n: 6, seat: 5, stacks: [15, 15, 15, 15, 15, 15], game: "x4", line: "open", who: []});
+      await up(p);
+      await p.click('[data-more="0"]'); await calm(p);
+      await down(p);
+      st = await table(p);
+      ok(JSON.stringify(st.stacks) === "[16.2,14.8,14.8,14.8,14.8,14.8]" && (await says(p, ".blinds .lvl")) === "10/20 level 1", "a step back after one stack was changed counts from the stacks as they are: " + JSON.stringify(st.stacks));
+      await up(p);
+      ok(JSON.stringify((await table(p)).stacks) === "[11,10,10,10,10,10]", "... and the step up over it puts those back to the tenth: " + JSON.stringify((await table(p)).stacks));
 
       /* stacks between two levels: the page says so, and a step lands on a level of the list */
       await put(p, {n: 3, seat: 0, stacks: [9, 6, 5], game: "x4", line: "open", who: []});
