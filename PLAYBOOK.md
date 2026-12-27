@@ -1742,7 +1742,7 @@ it at the solid x4 table, one in two gave up 2.7 ± 0.7.
   shares were played (never, three in ten, one in two, always), nothing between them, and these two wheels
   only.
 - **A table that shows what it is is still worth the tap.** Left on Unknown, a solid table costs 1 to 2% of
-  a buy-in a game, and a table that plays for chips about 2.5% against the answer made for it; set to
+  a buy-in a game, and a table that plays for chips about 2.4% against the answer made for it; set to
   Solid, a table that plays for chips costs 5.5 to 6.5%. "Everybody" sets all five.
 - **From four players left** (x4, 200 saved tables, each played on once; a game counts from that hand on,
   and as nothing for a seat that is out by then) the order is the same. Where the others play for chips,
