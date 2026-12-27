@@ -138,6 +138,15 @@ function sum(games) {
 
 /* ---------- every hand on a line ---------- */
 
+/* The blinds a hand was played at, read off its stacks: the chips in play never change, so the big blind is
+   those chips over the big blinds on the table.  " (15/30)"; " (~50/100)" where the stacks are between two
+   levels (the nearer one); nothing for a wheel that is not known. */
+function blindsAt(h) {
+  const K = require(path.join(six, "coach.js"));
+  if (typeof h.game !== "string" || !Object.prototype.hasOwnProperty.call(K.GAMES, h.game) || !Array.isArray(h.stacks)) return "";
+  const lv = K.blindsOf(h.game, h.stacks), bb = K.BLINDS[lv.level];
+  return `  (${lv.exact ? "" : "~"}${bb / 2}/${bb})`;
+}
 function hands(games, opt) {
   const out = [];
   for (const g of games) {
@@ -146,7 +155,7 @@ function hands(games, opt) {
     if (opt.other && !rows.length) continue;
     const how = g.place ? `${R.ORDINAL[g.place - 1]}${g.prize ? `, ${g.prize} buy-ins` : ", no prize"}` : "no place said";
     out.push(`${g.id}  ${day(g)} ${clock(g, g.started)}  ${g.game}  ${how}  ${g.hands.length} hand${g.hands.length === 1 ? "" : "s"}${g.buyin ? `  $${g.buyin}` : ""}${g.note ? `  "${g.note}"` : ""}`);
-    for (const h of rows) out.push(`  ${lead(h.no, 2)}  ${clock(g, h.t)}  ${R.words(h)}`);
+    for (const h of rows) out.push(`  ${lead(h.no, 2)}  ${clock(g, h.t)}  ${R.words(h)}${blindsAt(h)}`);
   }
   return out.length ? out : ["No hands."];
 }
@@ -292,7 +301,7 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {load, collect, sum, hands, askAgain, firstOf, again, add, KEPT};
+module.exports = {load, collect, sum, hands, blindsAt, askAgain, firstOf, again, add, KEPT};
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

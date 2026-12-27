@@ -166,7 +166,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     else if (r < 0.72) done = await tap('button[data-set*="game"]', "wheel");
     else if (r < 0.76) done = await tap('.seats button[data-set*="seat"]', "seat");
     else if (r < 0.80) done = await tap('button[data-prof], button[data-all]', "kind");
-    else if (r < 0.84) done = await tap('button[data-less], button[data-more], button[data-preset]', "stack");
+    else if (r < 0.84) done = await tap('button[data-less], button[data-more], button[data-preset], button[data-act^="blinds-"]', "stack");
     else if (r < 0.87 && !s.cur) done = await tap('#games .ghead, #games button.hrow, .played.view .mini, #games [data-rec^="paid:"], #games [data-rec^="buyin:"], #rec [data-rec^="fix:"]', "kept games");
     else if (r < 0.88 && !s.cur && s.games > 3) done = await tap('#games [data-rec^="del:"]', "delete a game");
     else if (r < 0.90 && !s.cur) done = await tap("#btn-drill", "drill");

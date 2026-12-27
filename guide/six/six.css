@@ -7,6 +7,16 @@
 /* six wheels and six seats in one row each, down to the narrowest phone */
 .field.game .chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
 .field.game .chip{min-width:0;padding:0 2px}
+/* the blinds, as the stacks give them, and the button that puts them up */
+.blinds{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:10px}
+.blinds .eyebrow{flex:none}
+.blinds .lvl{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;white-space:nowrap}
+.blinds .lvl b{font:800 18px/1 var(--display);color:var(--white)}
+.blinds .lvl i{font-style:normal;font-size:12.5px;color:var(--grey)}
+.blinds .stepper button{width:36px;height:36px}
+.blinds .stepper .up{width:auto;padding:0 14px;font:700 13px/1 var(--body);white-space:nowrap}
+.blinds .stepper button:disabled{opacity:.35}
+.blinds + .subhint{margin-top:6px}
 .seats .chip{min-width:0}
 
 /* a stack row: the seat, the kind of player, the stack, out of the game */

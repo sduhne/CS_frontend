@@ -266,6 +266,66 @@ test("the blinds clock: the big blind comes round, and a faster game costs more"
   assert.strictEqual(Coach.clock(10, 2, 0, "x4").hands, 1);
 });
 
+test("the blinds are read off the stacks, and a step goes to the next level of GGPoker's list", () => {
+  const six = (v) => Array(6).fill(v), tenth = (x) => Math.round(x * 10) / 10;
+  assert.strictEqual(Coach.BLINDS.length, 26);
+  assert.deepStrictEqual([Coach.BLINDS[0], Coach.BLINDS[11], Coach.BLINDS[12], Coach.BLINDS[25]], [20, 300, 350, 3000]);
+  let b = Coach.blindsOf("x4", six(15));
+  assert.deepStrictEqual([b.bb, b.level, b.at, b.exact, b.under, b.over, b.up, b.down, b.chips], [20, 0, 0, true, false, false, 30, 0, 1800]);
+  /* a starting stack of 300 chips through twelve levels, typed to the tenth of a big blind as the page keeps it */
+  const seen = [];
+  let st = six(15);
+  for (let i = 0; i < 12; i++) {
+    b = Coach.blindsOf("x4", st);
+    assert.ok(b.exact && b.level === i, `level ${i + 1}: ${JSON.stringify([b.bb, b.level, b.exact])}`);
+    seen.push(st[0]);
+    st = st.map((v) => tenth(v * b.bb / b.up));
+  }
+  assert.deepStrictEqual(seen, [15, 10, 7.5, 5, 3.8, 3, 2.5, 2, 1.7, 1.5, 1.2, 1]);
+  /* the other wheels start at the first level too, with their own chips */
+  for (const [game, bbs, chips] of [["x6", 15, 1800], ["x8", 25, 3000], ["x10", 25, 3000], ["x20", 25, 3000], ["x100", 40, 4800]]) {
+    b = Coach.blindsOf(game, six(bbs));
+    assert.deepStrictEqual([b.bb, b.level, b.exact, b.chips], [20, 0, true, chips], game);
+  }
+  assert.strictEqual(Coach.blindsOf("no such wheel", six(15)).bb, 20);
+  /* three players near the money: 20bb on the table are 90 chips a big blind, between 40/80 and 50/100 */
+  b = Coach.blindsOf("x4", [9, 6, 5]);
+  assert.deepStrictEqual([b.bb, b.level, b.at, b.exact, b.up, b.down], [90, 5, 4.5, false, 100, 80]);
+  /* a step lands on the list: the stacks are those of a real level afterwards */
+  const after = Coach.blindsOf("x4", [9, 6, 5].map((v) => tenth(v * b.bb / b.up)));
+  assert.deepStrictEqual([after.bb, after.level, after.exact], [100, 5, true]);
+  /* deeper than the game starts with: up by the list's first step until 10/20 is reached, and no step back */
+  b = Coach.blindsOf("x4", six(40));
+  assert.deepStrictEqual([b.under, b.exact, b.level, b.down, b.up], [true, false, 0, 0, 11.25]);
+  st = six(40);
+  for (let i = 0; i < 3; i++) { b = Coach.blindsOf("x4", st); st = st.map((v) => tenth(v * b.bb / b.up)); }
+  assert.deepStrictEqual([st[0], Coach.blindsOf("x4", st).exact], [15, true]);
+  /* the end of the list */
+  b = Coach.blindsOf("x100", [0.8, 0.8]);
+  assert.deepStrictEqual([b.bb, b.level, b.exact, b.up, b.down, b.over], [3000, 25, true, 0, 2500, false]);
+  b = Coach.blindsOf("x100", [0.5, 0.5]);
+  assert.deepStrictEqual([b.over, b.up, b.down, b.at], [true, 0, 3000, 25]);
+  assert.strictEqual(Coach.blindAt(0), 20);
+  assert.strictEqual(Coach.blindAt(4.5), 90);
+  assert.ok(Math.abs(Coach.blindAt(26) - 3600) < 1e-9, "past the list, which no game reaches: a fifth more a level");
+});
+
+test("the blinds clock with the game's own levels: steep at the start of a game, flatter later", () => {
+  /* the button of six at the start of a x4 game: a level is a minute, about a hand and a half */
+  const real = Coach.clock(15, 6, 3, "x4", 0), flat = Coach.clock(15, 6, 3, "x4");
+  assert.ok(Math.abs(real.atBlind - 5.625) < 1e-9 && Math.abs(real.round - 8 / 3) < 1e-9, JSON.stringify(real));
+  assert.ok(real.round < flat.round - 1.5 && real.atBlind < flat.atBlind - 1.5, "10/20 to 40/80 is four times, not 1.28 three times over");
+  /* from 100/200 the levels are a fifth to a quarter more each: folding costs less than the average says */
+  const late = Coach.clock(12, 6, 3, "x4", 9), lateFlat = Coach.clock(12, 6, 3, "x4");
+  assert.ok(late.round > lateFlat.round + 1 && late.hands === 4);
+  /* levels counted in hands: ten hands a level in a x20 game */
+  const slow = Coach.clock(25, 6, 3, "x20", 0);
+  assert.ok(Math.abs(slow.round - (25 - 1.2 - 0.625) / 1.3) < 1e-9, JSON.stringify(slow));
+  /* between two levels the clock starts from where the stacks put the blinds */
+  const mid = Coach.clock(5, 3, 0, "x4", Coach.blindsOf("x4", [9, 6, 5]).at);
+  assert.ok(mid.round > 0 && mid.round < 5 && mid.hands === 1);
+});
+
 /* ---------- the record of a game (guide/six/record.js) and the reader of the page's files (tools/spin6_games.js) ---------- */
 
 const R = require(path.join(six, "record.js")), Games = require(path.join(__dirname, "spin6_games.js"));
@@ -600,6 +660,11 @@ test("the reader of the page's files: what the games came to, and every hand on 
   assert.match(lines[0], /^20261227-150405-i000 {2}2026-12-27 09:04 {2}x4 {2}2nd, 1\.5 buy-ins {2}3 hands {2}\$5 {2}"a note"$/, "the day and the hour are the player's own: six hours behind UTC");
   assert.match(lines[3], /^ {3}3 {2}09:05 {2}BB of 6/);
   assert.strictEqual(Games.hands(games, {other: true}).length, 2 * 3, "only the hands played another way than the page said");
+  /* the blinds of a hand are read off its stacks */
+  assert.match(lines[1], / {2}\(10\/20\)$/);
+  assert.strictEqual(Games.blindsAt({game: "x4", stacks: [9, 6, 5]}), "  (~50/100)");
+  assert.strictEqual(Games.blindsAt({game: "x6", stacks: [7.5, 7.5, 7.5, 7.5, 7.5, 7.5]}), "  (20/40)");
+  assert.strictEqual(Games.blindsAt({game: "x5", stacks: [9, 6, 5]}), "", "a wheel that is not known has no chips to count");
   assert.strictEqual(Games.hands(games, {game: games[1].id}).length, 4);
 });
 

@@ -45,8 +45,11 @@ const six = process.env.SPIN6_DIR || path.join(__dirname, "..", "guide", "six");
 const Spin6 = require(path.join(six, "engine.js")), Coach = require(path.join(six, "coach.js"));
 const E = Spin6.create(require(path.join(six, "eq.js")), require(path.join(six, "three.js")));
 const NH = 169, RANKS = "23456789TJQKA", GAMES = Coach.GAMES, KINDS = Coach.PROFILES;
-/* the big blind of each level (GGPoker's schedule to 150/300; the levels after it are taken to go on alike) */
-const BLINDS = [20, 30, 40, 60, 80, 100, 120, 150, 180, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1600, 2000, 3000, 4000, 6000, 8000];
+/* the big blind of each level: GGPoker's 26 (its own table of August 2022; the network's page shows the same
+   today).  The games in the playbook were played before the levels after 150/300 were known, with a steeper
+   guess there (200/400, 250/500, 300/600, 400/800 ...): few games get that far, since all the chips of a x4
+   or x6 game are six big blinds at 150/300. */
+const BLINDS = [20, 30, 40, 60, 80, 100, 120, 150, 180, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 1000, 1200, 1500, 1800, 2000, 2500, 3000];
 const GROWTH = 1.28;                      // a level against the one before, as the page's clock takes it
 
 /* ---------- cards ---------- */
@@ -493,6 +496,8 @@ function cmdSum(argv) {
 /* ---------- checks ---------- */
 function cmdCheck() {
   const assert = require("assert");
+  /* 0. the levels are the page's */
+  assert.deepStrictEqual(BLINDS, Coach.BLINDS, "the simulator's blind levels are the coach's");
   const card = (t) => RANKS.indexOf(t[0]) * 4 + "cdhs".indexOf(t[1]), hand = (text) => Int8Array.from(text.split(" ").map(card));
   /* 1. the nine kinds of hand, in order, and the kickers */
   const ladder = ["2c 3d 5h 7s 9c Jd Kh", "2c 2d 5h 7s 9c Jd Kh", "2c 2d 5h 5s 9c Jd Kh", "2c 2d 2h 7s 9c Jd Kh", "2c 3d 4h 5s 9c Jd Ah",

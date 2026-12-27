@@ -378,6 +378,7 @@
         <div class="head"><span class="eyebrow">The wheel</span><span class="hint">what the game pays</span></div>
         <div class="chips">${chipRow(Object.keys(GAMES).map((k) => [k, GAMES[k].label]), st.game, "game")}</div>
         <p class="hint subhint">${g.label} pays ${prizeWords(g.prizes)} buy-ins &middot; blinds up every ${g.level}</p>
+        ${blindsHtml(st)}
         ${rec.cur ? "" : '<button class="recstart" data-rec="start"><i class="dot"></i><b>Record a game</b><span>keeps every hand you enter, and how the game ended</span></button>'}
       </div>
       <div class="field">
@@ -405,6 +406,52 @@
         <button class="resetall${undo ? " undo" : ""}" data-act="${undo ? "undo" : "reset"}">${undo ? "Undo the reset" : "Reset everything"}</button>
       </div>
     </div>`;
+  }
+
+  /* The blinds, and the button that puts them up.  The page keeps no level: it reads the blinds off the stacks
+     (G.blindsOf), so what it says is right for the table as it stands, whoever typed it.  Blinds up counts
+     every stack in the big blinds of the next level. */
+  const thousands = (x) => String(Math.round(x)).replace(/\B(?=(\d{3})+$)/g, ",");
+  const blindsName = (level) => `${G.BLINDS[level] / 2}/${G.BLINDS[level]}`;
+  function levelLasts(st) {
+    const g = GAMES[st.game], per = G.handsALevel(st.game, st.n);
+    if (g.hands) return `${g.hands} hands`;
+    const lo = Math.floor(per + 0.2), about = Math.abs(per - Math.round(per)) <= 0.2 ? `about ${Math.round(per)} hand${Math.round(per) === 1 ? "" : "s"}` : `${lo} or ${lo + 1} hands`;
+    return `${g.level}: ${about} with ${st.n === 2 ? "two" : st.n} players`;
+  }
+  /* the blinds in words: a level of the list, or where between two the stacks put them */
+  function blindsWords(st, lv) {
+    const top = G.BLINDS.length - 1, lo = Math.min(top - 1, Math.floor(lv.at));
+    if (lv.exact) return [blindsName(lv.level), `level ${lv.level + 1}`];
+    if (lv.under) return ["under 10/20", `deeper than a ${GAMES[st.game].label} game starts`];
+    if (lv.over) return [`over ${blindsName(top)}`, ""];
+    return [`${blindsName(lo)} to ${blindsName(lo + 1)}`, `between levels ${lo + 1} and ${lo + 2}`];
+  }
+  function blindsHtml(st) {
+    const lv = G.blindsOf(st.game, st.stacks), mine = st.stacks[st.seat] * lv.bb, words = blindsWords(st, lv);
+    const own = mine >= 100 ? Math.round(mine / 10) * 10 : Math.round(mine);
+    const next = lv.up ? ` Blinds up counts every stack ${G.BLINDS.includes(lv.up) ? `at ${lv.up / 2}/${lv.up} ` : ""}(&times;${(lv.bb / lv.up).toFixed(2)}).` : "";
+    return `<div class="blinds"><span class="eyebrow">Blinds</span>
+        <span class="lvl"><b>${words[0]}</b><i>${words[1]}</i></span>
+        <span class="stepper small" role="group" aria-label="The blinds"><button data-act="blinds-down" aria-label="Blinds down one level: every stack is counted in the smaller blinds"${lv.down ? "" : " disabled"}>&minus;</button><button class="up" data-act="blinds-up" aria-label="Blinds up one level: every stack is counted in the bigger blinds"${lv.up ? "" : " disabled"}>Blinds up</button></span></div>
+      <p class="hint subhint">Read off the stacks: ${thousands(lv.chips)} chips in play, yours about ${thousands(own)}.${next} A level lasts ${levelLasts(st)}.</p>`;
+  }
+  /* One level up or down: every stack times the big blind it is counted in, over the big blind of the level it
+     goes to (G.blindsOf says which).  A step back over a step just made puts the stacks back as they were, to
+     the tenth (3.8bb that came from 5bb go back to 5bb, not to 5.1bb). */
+  let trail = [];
+  function blindsStep(dir) {
+    const lv = G.blindsOf(state.game, state.stacks), to = dir > 0 ? lv.up : lv.down;
+    if (!to) return;
+    const was = state.stacks.slice(), last = trail[trail.length - 1];
+    if (last && last.dir === -dir && last.game === state.game && last.now.length === was.length && last.now.every((v, k) => v === was[k])) {
+      trail.pop(); state.stacks = last.was.slice();
+      return;
+    }
+    const f = lv.bb / to;
+    state.stacks = was.map((v) => Math.min(300, Math.max(0.5, Math.round(v * f * 10) / 10)));
+    trail.push({dir, game: state.game, was, now: state.stacks.slice()});
+    if (trail.length > 40) trail.shift();
   }
 
   function factsHtml(st, out, h, f) {
@@ -497,7 +544,7 @@
   }
 
   function clockHtml(st) {
-    const n = st.n, mine = st.stacks[st.seat], c = G.clock(mine, n, st.seat, st.game), g = GAMES[st.game];
+    const n = st.n, mine = st.stacks[st.seat], lv = G.blindsOf(st.game, st.stacks), c = G.clock(mine, n, st.seat, st.game, lv.at), g = GAMES[st.game];
     const one = (x) => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + "bb";
     const steps = [`<span class="step"><b>${one(mine)}</b><i>now</i></span>`];
     if (c.hands > 0) steps.push(`<span class="step${c.atBlind < 6 ? " low" : ""}"><b>${one(c.atBlind)}</b><i>at your big blind, ${c.hands === 1 ? "next hand" : "in " + c.hands + " hands"}</i></span>`);
@@ -505,7 +552,7 @@
     const say = c.gone || c.round < 1.5 ? "The blinds take this stack within a round: whatever the chart plays before the big blind reaches you, play it."
       : c.round < 6 ? `A round of folding leaves ${one(c.round)}: a stack that nearly any hand calls. Do not pass a play the chart gives you.`
       : `A round of folding costs ${one(mine - c.round)} of what you count your stack in.`;
-    return `<div class="card clock"><span class="eyebrow">Blinds clock &middot; ${g.label} &middot; a level every ${g.level}</span>
+    return `<div class="card clock"><span class="eyebrow">Blinds clock &middot; ${g.label} &middot; ${lv.exact ? "" : "about "}${blindsName(lv.level)} now &middot; a level every ${g.level}</span>
       <div class="steps">${steps.join('<span class="to" aria-hidden="true"></span>')}</div><p class="rule">${say}</p></div>`;
   }
 
@@ -515,6 +562,7 @@
         <p><b>The game</b> is GGPoker's Spin &amp; Gold with six players. Unlike the three-player game, it pays second place in almost every game: x4 pays 2.5 and 1.5 buy-ins, x6 pays 4 and 2, x8 pays 5 and 3; x10 and x20 pay three places. So chips are not money: going out costs more than doubling up wins, and every answer here counts the prizes (the ICM model, with GGPoker's rule that of two players out in the same hand the one who had more chips finishes higher).</p>
         <p><b>What that does to the play</b>: among players who all count the prizes, calls of an all-in get much tighter as the money gets near, most of all with three players left, and the player who moves in first gets through: the small blind against one big blind then moves in with most hands. Many players do not fold that way: they call as they would for chips. Against them those all-ins lose, and what is left is tighter than a chart for chips, not wider. With six players and 15 big blinds it is close to ordinary short-stack play.</p>
         <p><b>Stacks</b>: every player's, in big blinds, as the table shows them. Tap a seat's name and the number buttons set that seat. Next hand moves the button on, and every stack and kind of player with its player. When a player is out, tap the &times; on his row.</p>
+        <p><b>The blinds</b> (the line under the wheel): the page reads them off the stacks, because the chips in play never change, and <b>Blinds up</b> counts every stack in the big blinds of the next level, as the game does when a level ends. The levels are GGPoker's: ${G.BLINDS.slice(0, 12).map((x) => `${x / 2}/${x}`).join(", ")} and on to ${blindsName(G.BLINDS.length - 1)}, one list for every wheel, and no ante. The wheel sets the chips a player starts with and how long a level lasts: ${Object.keys(GAMES).map((k) => `${GAMES[k].label} ${GAMES[k].chips} chips and ${GAMES[k].level}`).join(", ")}. How many hands a level of a minute or two lasts is not published: the page takes one and a half hands a minute with six players and more with fewer. There are 12 seconds to act, and then a short time bank.</p>
         <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds, for these stacks and prizes, ranges for every player that are best replies to one another (every player moving all-in or folding), and reads your hand off them. It takes a moment with six players. The numbers are in big blinds' worth of prize money: what the play adds to your share of the prizes, counted as chips. Heads-up they are small: most of the prize money is already won.</p>
         <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as: taken to play the solved ranges seven times in ten and to play for chips the other three. Of the guesses tried in simulated games, that one gave up least whichever kind the table turned out to be. Solid: plays the solved ranges, and so folds for the prizes. For chips: takes no account of the prizes; the ranges are those of this table solved for chips alone, which call an all-in with about one and a half times the solved hands at the start of a game and with up to five times as many when three players are left. Tight: moves in and calls with 0.7 times the solved hands. Calls wide: calls an all-in with 1.6 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Where the kinds change a play, the answer says what it would be against solid players, and the chart marks those hands with a dot.</p>
         <p><b>Which kind a player is</b>, once you have seen it twice. For chips: near the money, called an all-in with a hand that is a call for the chips in the pot and not for the prizes (under a call the page gives both: what it needs, and what it would need by chips alone). Solid: near the money, folded hands like that, round after round. Tight: folds round after round from the first hand and shows only strong hands. Calls wide: showed a weak hand after calling an all-in early in the game too. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Unknown.</p>
@@ -622,7 +670,7 @@
     return `<div class="card drill"><div class="head"><span class="eyebrow">Drill</span><span class="hint">${score}</span></div>
       <div class="sub against"><span class="eyebrow">Against</span><div class="chips">${tables}</div></div>
       ${mapHtml(st, true)}
-      <p class="hint center">${GAMES[st.game].label} pays ${prizeWords(GAMES[st.game].prizes)} buy-ins &middot; you are ${nm[st.seat]} with ${bbText(st.stacks[st.seat])}</p>
+      <p class="hint center">${GAMES[st.game].label} pays ${prizeWords(GAMES[st.game].prizes)} buy-ins &middot; blinds ${blindsName(G.blindsOf(st.game, st.stacks).level)} &middot; you are ${nm[st.seat]} with ${bbText(st.stacks[st.seat])}</p>
       ${body}</div>`;
   }
   function drillSay(said) {
@@ -1190,12 +1238,30 @@
       if (first && JSON.stringify(first) !== JSON.stringify(rec.cur.pending.open)) { rec.cur.pending.open = first; keepNow(); }
     }
     $("answer").innerHTML = open ? answerHtml(st) + playedHtml(st) : "";
+    if (open && !drill) steady(st);
     $("mini").innerHTML = miniHtml(st);
     drawBar();
     $("clock").innerHTML = drill ? "" : clockHtml(st);
     $("plan").innerHTML = drill ? "" : planHtml(st);
     $("chart").innerHTML = open ? chartHtml(st) : "";
     think();
+  }
+  /* The answer's box keeps its height while the answer is worked out.  What is under it (the row "You played",
+     and on a phone every button of the page) would otherwise jump twice: up when the page starts to work,
+     and down when the answer comes, a moment after the last tap and with the next tap on its way.  So a box
+     that is being worked on is as high as the last answer of its kind was (with cards, without), and the
+     answer that comes into it is no lower than the box it comes into.  What is remembered of an answer is
+     its own height, not the height it was held to, so one long answer does not make every later box long.
+     Heights are those of this window's width: after a turn of the phone nothing is known. */
+  let boxes = {}, box = {key: "", min: 0};
+  function steady(st) {
+    const slab = $("answer").querySelector(".slab");
+    if (!slab) return;
+    const h = handIndex(st), kind = h == null ? "bare" : "hand", wide = window.innerWidth, ready = !!(ask && ask.ready);
+    const key = askKey + "|" + h, known = boxes[kind];
+    if (box.key !== key) box = {key, min: !ready && known && known.w === wide ? known.h : 0, w: wide};
+    if (ready) boxes[kind] = {w: wide, h: slab.offsetHeight};          // measured before it is held to the box
+    if (box.min && box.w === wide) slab.style.minHeight = box.min + "px";
   }
   /* A press is not drawn over.  A button that is drawn again between the press and its release is another
      button, and with a mouse the tap is then never counted; under a finger the row may have moved.  So while
@@ -1323,6 +1389,8 @@
       else if (d.act === "next") { if (state.drill) drillDeal(); else goNext(); }
       else if (d.act === "deal") drillDeal();
       else if (d.act === "drill") { if (state.drill) { state.drill = null; Object.assign(state, {r1: null, r2: null, suited: false}); } else drillDeal(); }
+      else if (d.act === "blinds-up") blindsStep(1);
+      else if (d.act === "blinds-down") blindsStep(-1);
       else if (d.act === "fewer") { let k = -1; for (let j = 0; j < state.n; j++) if (j !== state.seat && (k < 0 || state.stacks[j] < state.stacks[k])) k = j; removePlayer(k); }
       else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift(NOBODY); state.seat++; state.n++; state.who = []; state.edit = null; }
       else if (d.act === "reset") {
@@ -1459,6 +1527,6 @@
   }
   window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C,
                      set(patch) { Object.assign(state, patch); render(); }, handIndex, record: () => rec, text: recText, calls: () => planCalls(),
-                     owed: () => owed.map((o) => o.game.id + ":" + o.hand.no)};
+                     owed: () => owed.map((o) => o.game.id + ":" + o.hand.no), boxes: () => boxes};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

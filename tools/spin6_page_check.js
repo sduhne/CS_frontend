@@ -15,9 +15,11 @@ const Record = require(path.join(__dirname, "..", "guide", "six", "record.js")),
 const args = process.argv.slice(2);
 let shots = null;
 if (args.includes("--shots")) { shots = args[args.indexOf("--shots") + 1]; args.splice(args.indexOf("--shots"), 2); }
-/* --third: only the checks of the third look at the recorder, which need nothing of the others (three minutes) */
-const onlyThird = args.includes("--third");
+/* --third: only the checks of the third look at the recorder, which need nothing of the others (three minutes);
+   --levels: only those of the blinds and of the answer's box (a minute) */
+const onlyThird = args.includes("--third"), onlyLevels = args.includes("--levels");
 if (onlyThird) args.splice(args.indexOf("--third"), 1);
+if (onlyLevels) args.splice(args.indexOf("--levels"), 1);
 const page0 = "file://" + path.resolve(args[0] || path.join(__dirname, "..", "guide", "index.html"));
 let checks = 0;
 const fails = [];
@@ -73,8 +75,9 @@ function directCalls(st, size) {
     await page.goto(page0);
     return page;
   };
-  if (onlyThird) {
-    await third();
+  if (onlyThird || onlyLevels) {
+    if (onlyThird) await third();
+    if (onlyLevels) await levels();
     ok(errors.length === 0, "the page raised no errors: " + errors.join("; "));
     await browser.close();
     console.log(`${checks} checks, ${fails.length} failed`);
@@ -1015,6 +1018,19 @@ function directCalls(st, size) {
       };
       return {ctx, make, first: await make()};
     };
+    /* the games taken out of a page: by its file, or as text where the page hands out no files (the one-file page) */
+    const TAKEN = /since (the file was last taken|they were last copied)/;
+    const take = async (p) => {
+      if (await p.evaluate(() => !window.MENLO_NO_FILES)) {
+        const dl = p.waitForEvent("download", {timeout: 10000}).catch(() => null);
+        await p.click('#games [data-rec="file"]');
+        return !!(await dl);
+      }
+      await p.evaluate(() => { Object.defineProperty(navigator, "clipboard", {configurable: true, value: {writeText: () => Promise.resolve()}}); });
+      await p.click('#games [data-rec="copy"]');
+      await p.waitForFunction(() => /Copied/.test(document.querySelector('#games [data-rec="copy"]').innerText), null, {timeout: 10000});
+      return true;
+    };
     const calm = (p) => p.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
     const idle = (p) => p.waitForFunction(() => window.MenloSix && window.MenloSix.settled() && window.MenloSix.owed().length === 0, null, {timeout: 120000});
     const held = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.record())));
@@ -1053,15 +1069,15 @@ function directCalls(st, size) {
       await p.click("#btn-next");
       w = await held(p);
       let now = await inStore(p, "menlo.six.game.v1");
-      ok(w.cur.hands.length === 4 && !w.lostNow && !w.lostGames && !!now && now.cur.hands.length === 4 && (await inStore(p, "menlo.six.games.v1")).length === 1 && !/not keeping/.test(await says(p, "#rec")),
+      ok(!!w.cur && w.cur.hands.length === 4 && !w.lostNow && !w.lostGames && !!now && !!now.cur && now.cur.hands.length === 4 && ((await inStore(p, "menlo.six.games.v1")) || []).length === 1 && !/not keeping/.test(await says(p, "#rec")),
          "... and once it opens again the record is written, and the page says no more of it: " + JSON.stringify([w.cur.hands.length, w.lostNow, w.lostGames, now && now.cur.hands.length]));
       /* ... and a store that is emptied with the page open gets the window's record back */
       await p.evaluate(() => localStorage.clear());
       await p.click("#btn-next");
       w = await held(p); now = await inStore(p, "menlo.six.game.v1");
       const list = await inStore(p, "menlo.six.games.v1");
-      ok(w.games.length === 1 && w.cur.hands.length === 5 && !!list && list.length === 1 && !!now && now.cur.hands.length === 5 && !!(await inStore(p, "menlo.six.v2")),
-         "a store that is emptied with the page open: the next tap puts the record back: " + JSON.stringify([w.games.length, w.cur.hands.length, list && list.length, now && now.cur.hands.length]));
+      ok(w.games.length === 1 && !!w.cur && w.cur.hands.length === 5 && !!list && list.length === 1 && !!now && !!now.cur && now.cur.hands.length === 5 && !!(await inStore(p, "menlo.six.v2")),
+         "a store that is emptied with the page open: the next tap puts the record back: " + JSON.stringify([w.games.length, w.cur && w.cur.hands.length, list && list.length, now && now.cur && now.cur.hands.length]));
       await ctx.close();
     }
 
@@ -1102,9 +1118,7 @@ function directCalls(st, size) {
       wa = await held(a);
       ok(!!wa.cur && wa.cur.id === theirs && wa.cur.hands.length === 1 && wa.games.length === 2 && wa.games.some((g) => g.id === own),
          "a window whose writes the store refused still hears the other window: it shows the game that is recorded there, and keeps its own: " + JSON.stringify([wa.cur && wa.cur.hands.length, wa.games.length]));
-      const dl = a.waitForEvent("download", {timeout: 10000}).catch(() => null);
-      await a.click('#games [data-rec="file"]');
-      const file = await dl;
+      const file = await take(a);
       await b.waitForTimeout(400);
       let now = await inStore(a, "menlo.six.game.v1"), wb = await held(b);
       ok(!!file && !!now.cur && now.cur.id === theirs && now.cur.hands.length === 1 && !!wb.cur && wb.cur.id === theirs && wb.games.some((g) => g.id === own),
@@ -1177,14 +1191,18 @@ function directCalls(st, size) {
       await p.click("#btn-next");
       await p.click("#btn-drill"); await p.click('#rec [data-rec="place:2"]'); await p.click('#rec [data-rec="close"]');
       await p.evaluate(() => window.__clock(1200000 + 3600000));          // an hour ahead of the time
-      const dl = p.waitForEvent("download", {timeout: 10000}).catch(() => null);
-      await p.click('#games [data-rec="file"]');
-      const file = await dl;
-      ok(!!file && !/since the file was last taken/.test(await says(p, "#games")), "(the file is taken while the clock is an hour ahead: no game is newer than it)");
+      const file = await take(p);
+      ok(!!file && !TAKEN.test(await says(p, "#games")), "(the file is taken while the clock is an hour ahead: no game is newer than it)");
       await p.evaluate(() => window.__clock(-3600000));
       await p.click(".recstart"); await hand(p, 3, 4);
       await p.click("#btn-drill"); await p.click('#rec [data-rec="place:1"]');
-      ok(/2 games since the file was last taken/.test(await says(p, "#games")), "a file taken while the clock was ahead does not hide the games kept after the clock was put right: " + (await says(p, "#games")).slice(0, 160));
+      ok(/2 games since (the file was last taken|they were last copied)/.test(await says(p, "#games")), "a file taken while the clock was ahead does not hide the games kept after the clock was put right: " + (await says(p, "#games")).slice(0, 160));
+      /* ... and a clock that goes back just after a game was kept does not hold its place fast */
+      await p.evaluate(() => window.__clock(-600000));
+      await p.waitForTimeout(1200);
+      await p.click('#rec [data-rec^="fix:"][data-rec$=":1"]');
+      const kept = (await held(p)).games.slice(-1)[0];
+      ok(kept.place === null, "the place of the game just kept can be taken away again after the clock went back: " + JSON.stringify(kept.place));
       await ctx.close();
     }
 
@@ -1368,10 +1386,8 @@ function directCalls(st, size) {
 
       /* an answer that comes to a game that is over: the game says that it changed, and a file taken before is behind */
       await p.click("#btn-drill"); await p.click('#rec [data-rec="place:2"]');
-      const dl = p.waitForEvent("download", {timeout: 10000}).catch(() => null);
-      await p.click('#games [data-rec="file"]');
-      await dl;
-      ok(!/since the file was last taken/.test(await says(p, "#games")), "(the file is taken: no game is newer than it)");
+      await take(p);
+      ok(!TAKEN.test(await says(p, "#games")), "(the file is taken: no game is newer than it)");
       await p.evaluate(() => {
         const list = JSON.parse(localStorage.getItem("menlo.six.games.v1")), q = list[list.length - 1].hands.find((x) => x.hand && x.page);
         q.page = null;
@@ -1380,7 +1396,7 @@ function directCalls(st, size) {
       await p.reload();
       await calm(p); await idle(p);
       const late = (await held(p)).games.slice(-1)[0];
-      ok(late.hands.every((x) => !x.hand || x.page) && late.edited >= late.ended && /1 game since the file was last taken/.test(await says(p, "#games")),
+      ok(late.hands.every((x) => !x.hand || x.page) && late.edited >= late.ended && /1 game since (the file was last taken|they were last copied)/.test(await says(p, "#games")),
          "an answer that comes to a game that is over: the game says when it changed, and the page says that the file is behind: " + JSON.stringify([late.edited >= late.ended, (await says(p, "#games")).match(/\d+ games? since[^.]*\./)]));
       await ctx.close();
     }
@@ -1405,6 +1421,188 @@ function directCalls(st, size) {
     }
   }
   await third();
+
+  /* ---------- the blinds: read off the stacks, put up with a button; the answer's box keeps its height ---------- */
+  async function levels() {
+    const room = async (o) => {
+      const ctx = await browser.newContext(Object.assign({viewport: {width: 1280, height: 900}}, o));
+      const p = paced(await ctx.newPage());
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+      await p.goto(page0);
+      await p.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+      return {ctx, p};
+    };
+    const calm = (p) => p.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+    const table = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.state())));
+    const says = (p, sel) => p.evaluate((q) => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, sel);
+    const off = (p, act) => p.evaluate((a) => document.querySelector(`[data-act="${a}"]`).disabled, act);
+    const up = async (p) => { await p.click('[data-act="blinds-up"]'); await calm(p); };
+    const down = async (p) => { await p.click('[data-act="blinds-down"]'); await calm(p); };
+    const put = async (p, patch) => { await p.evaluate((x) => window.MenloSix.set(x), patch); await calm(p); };
+
+    {
+      const {ctx, p} = await room();
+      let row = await says(p, ".blinds"), hint = await says(p, ".blinds + .subhint");
+      ok(/^BLINDS 10\/20 level 1\b/i.test(row) && (await off(p, "blinds-down")) && !(await off(p, "blinds-up")), "six stacks of 15bb in a x4 game are the first level, and there is no step back from it: " + row);
+      ok(/1,800 chips in play, yours about 300\. Blinds up counts every stack at 15\/30 \(\u00d70\.67\)\. A level lasts 1 minute: 1 or 2 hands with 6 players\./.test(hint), "... and the line under it says what is in play and what the button does: " + hint);
+      /* a starting stack through the levels, as the game counts it, and back to the tenth */
+      const seen = [], names = [];
+      for (let i = 0; i < 7; i++) { await up(p); seen.push((await table(p)).stacks[0]); names.push((await says(p, ".blinds .lvl")).replace(/ level \d+$/, "")); }
+      ok(JSON.stringify(seen) === "[10,7.5,5,3.8,3,2.5,2]" && names.join(" ") === "15/30 20/40 30/60 40/80 50/100 60/120 75/150", "Blinds up counts every stack in the next level of GGPoker's list: " + JSON.stringify(seen) + " " + names.join(" "));
+      let st = await table(p);
+      ok(st.stacks.every((v) => v === 2) && /level 8$/.test(await says(p, ".blinds .lvl")), "... every stack, and the page says the level: " + (await says(p, ".blinds .lvl")));
+      /* the answer is the coach's for the table as it is now */
+      await put(p, {r1: 0, r2: 8, suited: false});
+      const now = await p.evaluate(() => Array.from(window.MenloSix.ask().answer().code)), want = Array.from(direct(await table(p)).code);
+      ok(JSON.stringify(now) === JSON.stringify(want), "... and the answer is the coach's for those stacks");
+      /* the clock goes by the levels that follow */
+      st = await table(p);
+      const lv = Coach.blindsOf(st.game, st.stacks), c = Coach.clock(st.stacks[st.seat], st.n, st.seat, st.game, lv.at), old = Coach.clock(st.stacks[st.seat], st.n, st.seat, st.game);
+      const one = (x) => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + "bb";
+      const text = await says(p, "#clock");
+      ok(/75\/150 now/i.test(text) && text.includes(`${c.gone ? "0" : one(c.round)} after a round of folding`) && text.includes(`${one(c.atBlind)} at your big blind`) && c.atBlind !== old.atBlind,
+         "the blinds clock names the blinds and counts the levels that follow them: " + text.slice(0, 150));
+      const back = [];
+      for (let i = 0; i < 7; i++) { await down(p); back.push((await table(p)).stacks[0]); }
+      ok(JSON.stringify(back) === "[2.5,3,3.8,5,7.5,10,15]" && (await off(p, "blinds-down")), "a step back puts the stacks back as they were, to the tenth: " + JSON.stringify(back));
+      /* after other changes a step goes by the proportion of the two levels */
+      await up(p); await up(p); await up(p); await up(p);
+      await p.click("#btn-next"); await calm(p);
+      await down(p);
+      st = await table(p);
+      ok(st.stacks.every((v) => v === 5) && /^30\/60 level 4$/.test(await says(p, ".blinds .lvl")), "... and by the proportion of the levels where the table was changed in between: " + JSON.stringify(st.stacks));
+
+      /* stacks between two levels: the page says so, and a step lands on a level of the list */
+      await put(p, {n: 3, seat: 0, stacks: [9, 6, 5], game: "x4", line: "open", who: []});
+      row = await says(p, ".blinds .lvl"); hint = await says(p, ".blinds + .subhint");
+      ok(row === "40/80 to 50/100 between levels 5 and 6" && /yours about 810\. Blinds up counts every stack at 50\/100 \(\u00d70\.90\)\. A level lasts 1 minute: 2 or 3 hands with 3 players\./.test(hint), "three players with 9, 6 and 5bb are between two levels: " + row + " | " + hint);
+      await up(p);
+      st = await table(p);
+      ok(JSON.stringify(st.stacks) === "[8.1,5.4,4.5]" && (await says(p, ".blinds .lvl")) === "50/100 level 6", "... and Blinds up puts them at the next one: " + JSON.stringify(st.stacks));
+      await down(p);
+      ok(JSON.stringify((await table(p)).stacks) === "[9,6,5]", "... and back");
+      await down(p);
+      st = await table(p);
+      ok(JSON.stringify(st.stacks) === "[10.1,6.8,5.6]" && (await says(p, ".blinds .lvl")) === "40/80 level 5", "... or down to the level before: " + JSON.stringify(st.stacks));
+      /* the wheel says how many chips are in play, and how long a level lasts */
+      await put(p, {n: 6, seat: 3, stacks: [25, 25, 25, 25, 25, 25], game: "x20"});
+      hint = await says(p, ".blinds + .subhint");
+      ok((await says(p, ".blinds .lvl")) === "10/20 level 1" && /3,000 chips in play, yours about 500\..*A level lasts 10 hands\./.test(hint), "a x20 game starts with 500 chips and its levels are counted in hands: " + hint);
+      await put(p, {game: "x4"});
+      row = await says(p, ".blinds .lvl");
+      ok(/^under 10\/20 deeper than a x4 game starts$/.test(row) && (await off(p, "blinds-down")), "stacks deeper than the game starts with are said to be: " + row);
+      const deep = [];
+      for (let i = 0; i < 2; i++) { await up(p); deep.push((await table(p)).stacks[0]); }
+      ok(JSON.stringify(deep) === "[16.7,15]" && (await says(p, ".blinds .lvl")) === "10/20 level 1", "... and Blinds up brings them to the first level: " + JSON.stringify(deep));
+      /* past the list's last level there is no step: two players with half a big blind each in a x100 game */
+      await put(p, {n: 2, seat: 0, stacks: [0.5, 0.5], game: "x100", line: "open", who: []});
+      const high = [await says(p, ".blinds .lvl"), await off(p, "blinds-up")];
+      await down(p);
+      high.push(await says(p, ".blinds .lvl"), await off(p, "blinds-up"), JSON.stringify((await table(p)).stacks));
+      ok(JSON.stringify(high) === '["over 1500/3000",true,"1500/3000 level 26",true,"[0.8,0.8]"]', "past the last level there is no step up: " + JSON.stringify(high));
+      await put(p, {n: 6, seat: 3, stacks: [15, 15, 15, 15, 15, 15], game: "x4"});
+      /* the notes say the structure in words, from the same numbers */
+      const notes = await p.evaluate(() => document.querySelector("#notes-box .body").textContent.replace(/\s+/g, " "));
+      ok(notes.includes("10/20, 15/30, 20/40, 30/60, 40/80, 50/100, 60/120, 75/150, 90/180, 100/200, 125/250, 150/300 and on to 1500/3000") &&
+         notes.includes("x4 300 chips and 1 minute, x6 300 chips and 2 minutes, x8 500 chips and 2 minutes, x10 500 chips and 3 minutes, x20 500 chips and 10 hands, x100+ 800 chips and 15 hands"),
+         "the notes name GGPoker's levels and what each wheel starts with: " + (notes.match(/The blinds.{0,420}/) || [""])[0]);
+      /* the drill has its own table: no blinds there */
+      await p.click("#btn-drill"); await calm(p);
+      ok(!(await p.$(".blinds")), "the drill deals its own tables: no button for the blinds there");
+      const dealt = await table(p), at = Coach.blindsOf(dealt.game, dealt.stacks), line = await says(p, ".drill .hint.center");
+      ok(line.includes(`blinds ${Coach.BLINDS[at.level] / 2}/${Coach.BLINDS[at.level]} `) && at.level >= 5 - dealt.n && at.level <= 10 - dealt.n,
+         "... and its question names the blinds, a level that fits the players left: " + line);
+      await p.click("#btn-drill"); await calm(p);
+      await ctx.close();
+    }
+
+    /* a game that is recorded: the hands keep the stacks, and the reader reads the blinds off them */
+    {
+      const {ctx, p} = await room({acceptDownloads: true});
+      await p.click(".recstart");
+      await p.click('button.key[data-rank="0"]'); await p.click('button.key[data-rank="1"]'); await calm(p);
+      await p.click("#btn-next"); await calm(p);
+      await up(p);
+      await p.click('button.key[data-rank="2"]'); await p.click('button.key[data-rank="3"]'); await calm(p);
+      await p.click("#btn-next"); await calm(p);
+      await up(p); await up(p);
+      await p.click('button.key[data-rank="4"]'); await p.click('button.key[data-rank="4"]'); await calm(p);
+      await p.click("#btn-drill"); await p.click('#rec [data-rec="place:3"]');
+      await p.waitForFunction(() => window.MenloSix.owed().length === 0, null, {timeout: 120000});
+      const g = (await p.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.record())))).games[0];
+      ok(g.hands.length === 3 && g.hands.map((h) => h.stacks[0]).join() === "15,10,5", "a recorded game keeps every hand's stacks as the blinds left them: " + g.hands.map((h) => h.stacks[0]).join());
+      ok(Record.problems([g], {kinds: Object.keys(Coach.PROFILES), wheels: Object.keys(Coach.GAMES)}).length === 0, "... and its file is sound");
+      const lines = Games.hands([g], {});
+      ok(/\(10\/20\)$/.test(lines[1]) && /\(15\/30\)$/.test(lines[2]) && /\(30\/60\)$/.test(lines[3]), "... and the reader of the files says the blinds of every hand: " + lines.slice(1).map((l) => l.slice(-9)).join(" "));
+      await ctx.close();
+    }
+
+    /* a phone: the row fits, also where it has the most to say; and the answer's box keeps its height while the page works */
+    {
+      const {ctx, p} = await room({viewport: {width: 320, height: 640}, hasTouch: true, isMobile: true});
+      await put(p, {n: 2, seat: 0, stacks: [0.5, 0.6], line: "open", who: []});
+      /* nothing of the line reaches past the box it is in (its two parts go under each other where they must) */
+      const fits = () => p.evaluate(() => {
+        const box = document.querySelector(".field.game").getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.querySelector(".field.game")).paddingRight) || 0;
+        const right = Math.max(...Array.from(document.querySelectorAll(".blinds .lvl b, .blinds .lvl i, .blinds .stepper")).map((e) => e.getBoundingClientRect().right));
+        return {over: document.documentElement.scrollWidth - window.innerWidth, past: Math.round(right - (box.right - pad)), text: document.querySelector(".blinds .lvl").innerText.replace(/\s+/g, " ")};
+      });
+      const wide = await fits();
+      ok(wide.over <= 0 && wide.past <= 0 && /between levels 22 and 23/.test(wide.text), "in a window 320 wide the blinds fit where they have the most to say: " + JSON.stringify(wide));
+      await put(p, {n: 3, seat: 0, stacks: [9, 6, 5], line: "open", who: []});
+      const mid = await fits();
+      await put(p, {n: 6, seat: 3, stacks: [25, 25, 25, 25, 25, 25]});
+      const deepest = await fits();
+      ok(mid.past <= 0 && deepest.past <= 0 && mid.over <= 0 && deepest.over <= 0, "... and between two early levels, and under the first: " + JSON.stringify([mid, deepest]));
+      await ctx.close();
+    }
+    {
+      const {ctx, p} = await room(Object.assign({}, devices["Pixel 7"]));
+      await p.evaluate(() => document.querySelector(".recstart").click());
+      await put(p, {r1: 0, r2: 1, suited: false});
+      const at = () => p.evaluate(() => { const r = document.querySelector(".played"), s = document.querySelector("#answer .slab"); return {row: Math.round(r.getBoundingClientRect().top + window.scrollY), slab: Math.round(s.getBoundingClientRect().height), ready: window.MenloSix.ready()}; });
+      const first = await at();
+      /* one big blind more for a player: the table is another, and the page works on it */
+      const mid = await p.evaluate(() => {
+        document.querySelector('button[data-more="0"]').click();
+        const r = document.querySelector(".played"), s = document.querySelector("#answer .slab");
+        return {row: Math.round(r.getBoundingClientRect().top + window.scrollY), slab: Math.round(s.getBoundingClientRect().height), ready: window.MenloSix.ready()};
+      });
+      await calm(p);
+      const last = await at();
+      ok(first.ready && !mid.ready && mid.row === first.row && mid.slab === first.slab, "while the page works on a hand, the answer's box keeps the height the last answer had, and the row \"You played\" stays where it was: " + JSON.stringify([first, mid]));
+      ok(last.ready && last.row >= mid.row && last.row - mid.row < 60, "... and when the answer comes the row does not jump up: " + JSON.stringify(last));
+      /* what the page remembers of an answer is its own height, not the height it was held to: after a long
+         answer the next box is as high as that answer, and the one after it is the usual height again */
+      await p.evaluate((h) => { window.MenloSix.boxes().hand.h = h; }, last.slab + 150);
+      const tall = await p.evaluate(() => {
+        document.querySelector('button[data-more="0"]').click();
+        return Math.round(document.querySelector("#answer .slab").getBoundingClientRect().height);
+      });
+      await calm(p);
+      const came = await p.evaluate(() => {
+        const s = document.querySelector("#answer .slab"), held = Math.round(s.getBoundingClientRect().height), min = s.style.minHeight;
+        s.style.minHeight = "";
+        const own = s.offsetHeight;
+        s.style.minHeight = min;
+        return {held, own, kept: window.MenloSix.boxes().hand.h};
+      });
+      const next = await p.evaluate(() => {
+        document.querySelector('button[data-more="0"]').click();
+        return Math.round(document.querySelector("#answer .slab").getBoundingClientRect().height);
+      });
+      await calm(p);
+      ok(tall === last.slab + 150 && came.held === tall && came.own < tall && came.kept === came.own && next === came.own,
+         "... and one long answer does not make every later box long: " + JSON.stringify({tall, came, next}));
+      /* with the next question that is answered at once, the box has its own height again */
+      await put(p, {r1: 5, r2: 12, suited: false});
+      const own = await p.evaluate(() => { const s = document.querySelector("#answer .slab"); return {min: s.style.minHeight, ready: window.MenloSix.ready()}; });
+      ok(own.ready && own.min === "", "... and an answer that is there at once has its own height: " + JSON.stringify(own));
+      await ctx.close();
+    }
+  }
+  await levels();
 
   /* nothing odd on the page, nothing overflowing */
   await page.evaluate(() => window.MenloSix.set({n: 6, stacks: [15, 15, 15, 15, 15, 15], prof: ["chips", "tight", "station", "std", "wild", "passive"], seat: 3, line: "open", who: [], r1: 1, r2: 5, suited: false, game: "x4"}));

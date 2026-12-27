@@ -29,7 +29,13 @@
 
   /* GGPoker's Spin & Gold with six players (ggpoker.com/poker-games/spin-gold, December 2026): the prizes in
      buy-ins by multiplier and how often each comes in 100 million games (the $1 table: the biggest prize and
-     its odds differ a little by buy-in).  Stacks, level lengths and the time to act: two 2026 guides. */
+     its odds differ a little by buy-in).
+     The structure is not on that page today ("The starting chip, blind structure, and time bank are applied
+     differently according to the Spin Multiplier" is all it says).  The 26 levels, and for x4, x6 and x10 the
+     starting chips and the length of a level, are GGPoker's own table as its page showed it on 1 August 2022;
+     the page of Natural8, which runs the same games on the same network, shows the same today, and with it the
+     x8 game and the levels that are counted in hands (x20: 10, x100 and x200: 15).  No ante.  The jackpot game
+     (1,000 chips, levels of 20 hands; 40 games in 100 million) is counted with x100. */
   const GAMES = {
     x4: {label: "x4", prizes: [2.5, 1.5], games: 47863880, chips: 300, level: "1 minute", minutes: 1},
     x6: {label: "x6", prizes: [4, 2], games: 44624080, chips: 300, level: "2 minutes", minutes: 2},
@@ -540,25 +546,68 @@
     return {table: (input) => new Table(input), parseRange, openRow, widthOf, realised, seatNames, HANDS, rows};
   }
 
+  /* The blinds of a table are read off its stacks.  The chips in play never change (six starting stacks: 1,800
+     in x4 and x6), so the big blind is those chips over the big blinds on the table: three players with 9, 6
+     and 5bb in a x4 game are playing 90 chips a big blind, between the levels 40/80 and 50/100.
+     bb: that big blind in chips; level: the level it is nearest to (from 0; by ratio); at: where it is in the
+     list of levels, with a fraction (4.5: half way from the fifth level to the sixth); exact: within 4% of
+     the level (stacks are typed to a tenth of a big blind).  Stacks that are not those of one game (a table
+     set up by hand) are read the same way: the blinds at which a game would have them.
+     up, down: the big blind one step on and one step back, 0 where there is none.  A step goes to the next
+     level of the list and lands on it, so stacks that were between two levels, or a little off after a few
+     steps, are those of a real level afterwards.  Stacks deeper than the game starts with (under 10/20) go
+     up by the list's first step, half as much again, until they reach 10/20; there is no step back there. */
+  const NEAR = 1.04;
+  function blindsOf(game, stacks) {
+    const g = GAMES[game] || GAMES.x4, top = BLINDS.length - 1;
+    let total = 0;
+    for (const v of stacks) total += v > 0 ? v : 0;
+    const bb = total > 0 ? 6 * g.chips / total : BLINDS[0];
+    let level = 0;
+    for (let k = 1; k <= top; k++) if (Math.abs(Math.log(BLINDS[k] / bb)) < Math.abs(Math.log(BLINDS[level] / bb))) level = k;
+    let at = 0;
+    if (bb >= BLINDS[top]) at = top;
+    else if (bb > BLINDS[0]) { let k = 0; while (BLINDS[k + 1] <= bb) k++; at = k + (bb - BLINDS[k]) / (BLINDS[k + 1] - BLINDS[k]); }
+    let up = 0, down = 0;
+    for (let k = 0; k <= top; k++) { if (!up && BLINDS[k] > bb * NEAR) up = BLINDS[k]; if (BLINDS[k] < bb / NEAR) down = BLINDS[k]; }
+    const under = bb * NEAR < BLINDS[0];
+    if (under && bb * 1.5 * NEAR < BLINDS[0]) up = bb * 1.5;
+    return {bb, level, at, exact: Math.abs(Math.log(BLINDS[level] / bb)) < Math.log(NEAR), under, over: bb > BLINDS[top] * NEAR, chips: 6 * g.chips, up, down};
+  }
+  /* the big blind at a place in the list of levels (a fraction: on the way to the next); past the last level,
+     which no game reaches, a fifth more with each */
+  function blindAt(x) {
+    const top = BLINDS.length - 1;
+    if (x >= top) return BLINDS[top] * Math.pow(1.2, x - top);
+    const k = Math.max(0, Math.floor(x));
+    return BLINDS[k] + (BLINDS[k + 1] - BLINDS[k]) * (Math.max(0, x) - k);
+  }
+
   /* What a round of folding costs: the stack when the big blind reaches the seat, and back in the same seat a
      round later, in the big blinds of that moment.  place: the seat's turn in the order of play (n - 1 the big
      blind, n - 2 the small blind); every hand it moves one turn earlier, and the first seat becomes the big
      blind.  A level lasts so many hands (timed levels: about 1.5 hands a minute with six players, more with
-     fewer) and is about 1.28 times the one before (GGPoker's schedule: 10/20, 15/30, 20/40, 30/60 ...). */
+     fewer; nobody publishes how many hands a minute are dealt).
+     at: where the blinds are in the list of levels (blindsOf).  The levels that follow are then the game's
+     own: from 10/20 the next four are 1.5, 1.33, 1.5 and 1.33 times the one before, from 40/80 on a quarter
+     more at most.  How far into its level the game is, is not known: every hand to come is counted at the
+     blinds it has on average.  Without at, every level is taken as 1.28 times the one before, the average of
+     the list's first twelve levels. */
   const GROWTH = 1.28;
   const handsALevel = (game, n) => { const g = GAMES[game] || GAMES.x4; return g.hands || g.minutes * (1.5 + 0.35 * (6 - n)); };
-  function clock(stack, n, place, game) {
+  function clock(stack, n, place, game, at) {
     const per = handsALevel(game, n);
-    const level = (j) => { const k = Math.floor(j / per); return Math.pow(GROWTH, k) * (1 + (GROWTH - 1) * (j / per - k)); };
+    const level = at == null ? (j) => { const k = Math.floor(j / per); return Math.pow(GROWTH, k) * (1 + (GROWTH - 1) * (j / per - k)); }
+                             : (j) => blindAt(at + j / per) / blindAt(at);
     const toBlind = (place + 1) % n;
     let chips = stack, atBlind = stack;
     for (let j = 0; j < n; j++) {
-      const at = ((place - j) % n + n) % n;
+      const seat = ((place - j) % n + n) % n;
       if (j === toBlind) atBlind = chips / level(j);
-      chips -= (at === n - 1 ? 1 : at === n - 2 ? 0.5 : 0) * level(j);
+      chips -= (seat === n - 1 ? 1 : seat === n - 2 ? 0.5 : 0) * level(j);
     }
     return {hands: toBlind, atBlind: Math.max(0, atBlind), round: Math.max(0, chips / level(n)), gone: chips <= 0, per};
   }
 
-  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, NAMES};
+  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, blindsOf, blindAt, NAMES};
 });
