@@ -1461,6 +1461,91 @@ function directCalls(st, size) {
       await ctx.close();
     }
 
+    /* A player taken off the table while a line is on the page (out of the order the page gives: Next hand,
+       then the x).  What was said of the seats stays said only where they are still seats the line can mean.
+       Seen in a preview of page 12 before it went up: the page compared how many seats there were, not which,
+       so its own guess stood as said and was answered */
+    {
+      const asking = (p) => p.evaluate(() => window.MenloSix.asks());
+      const tap = async (p, sel) => { await p.click(sel); await calm(p); };
+      const bigBlind = async () => { const r = await room(); await cards(r.first, 0, 1); await tap(r.first, chip({seat: 5})); return r; };
+      /* the player who moved in ends up behind you: the page asks again */
+      {
+        const {ctx, first: p} = await bigBlind();
+        await tap(p, '#answer .whom button[data-who="0"]');
+        let x = await table(p), a = await says(p, "#answer");
+        ok(x.named === "allin:0" && !(await asking(p)) && /BB against a UTG all-in/.test(a), "the big blind against an all-in said to be the first seat's: " + JSON.stringify([x.who, x.named]) + " " + a.slice(0, 50));
+        await tap(p, 'button[data-out="4"]');
+        x = await table(p); a = await says(p, "#answer");
+        ok(x.n === 5 && x.seat === 3 && x.line === "allin" && x.named == null && (await asking(p)) && /WHO MOVED ALL-IN\?/i.test(a) && !/against an? /.test(a) && /HJ CO BTN/.test(a),
+           "the small blind taken off: you are the small blind, the player who moved in sits behind you, and the page asks who it was instead of answering its own guess: " + JSON.stringify([x.n, x.seat, x.line, x.who, x.named]) + " " + a.slice(0, 60));
+        if (await asking(p)) await tap(p, '#answer .whom button[data-who="1"]');
+        x = await table(p); a = await says(p, "#answer");
+        ok(x.named === "allin:1" && !(await asking(p)) && /SB against a CO all-in/.test(a), "... and answers once it is told: " + a.slice(0, 50));
+        await ctx.close();
+      }
+      /* the player who moved in is still before you: what was said stays said, with the player */
+      {
+        const {ctx, first: p} = await bigBlind();
+        await tap(p, '#answer .whom button[data-who="2"]');
+        await tap(p, 'button[data-out="0"]');
+        const x = await table(p), a = await says(p, "#answer");
+        ok(x.n === 5 && x.seat === 4 && JSON.stringify(x.who) === "[1]" && x.named === "allin:1" && !(await asking(p)) && /BB against a CO all-in/.test(a),
+           "the first seat taken off: the all-in stays with the player who made it, and nothing is asked: " + JSON.stringify([x.seat, x.who, x.named]) + " " + a.slice(0, 50));
+        await ctx.close();
+      }
+      /* the player who moved in is the one taken off: nobody is named any more */
+      {
+        const {ctx, first: p} = await bigBlind();
+        await tap(p, '#answer .whom button[data-who="0"]');
+        await tap(p, 'button[data-out="0"]');
+        const x = await table(p), a = await says(p, "#answer");
+        ok(x.n === 5 && x.seat === 4 && x.named == null && (await asking(p)) && /WHO MOVED ALL-IN\?/i.test(a), "the player who moved in taken off: the page asks: " + JSON.stringify([x.seat, x.who, x.named]));
+        await ctx.close();
+      }
+      /* two all-ins, one of them now behind you: the count is another, and the page asks */
+      {
+        const {ctx, first: p} = await bigBlind();
+        await tap(p, '#answer .whom button[data-who="0"]');
+        await tap(p, '.map button.pod[data-who="2"]');
+        let x = await table(p);
+        ok(x.named === "allin:0,2" && !(await asking(p)), "two all-ins said: " + JSON.stringify([x.who, x.named]));
+        await tap(p, 'button[data-out="4"]');
+        x = await table(p);
+        ok(x.seat === 3 && x.named == null && (await asking(p)), "... and with one of the two behind you the page asks: " + JSON.stringify([x.seat, x.who, x.named]));
+        await ctx.close();
+      }
+      /* a raise and its caller, both still before you: they stay, in their new seats */
+      {
+        const {ctx, first: p} = await bigBlind();
+        await tap(p, chip({line: "raise"}));
+        await tap(p, '#answer .whom button[data-who="1"]');
+        await tap(p, 'button[data-caller="2"]');
+        let x = await table(p);
+        ok(x.named === "raise:1,2" && !(await asking(p)), "a raise and a caller said: " + JSON.stringify([x.who, x.named]));
+        await tap(p, 'button[data-out="4"]');
+        x = await table(p);
+        const a = await says(p, "#answer");
+        ok(x.seat === 3 && JSON.stringify(x.who) === "[0,1]" && x.named === "raise:0,1" && !(await asking(p)) && /SB against a HJ raise to 2bb, CO called/.test(a), "... and they are still the raiser and the caller after the small blind is taken off: " + JSON.stringify([x.seat, x.who, x.named]) + " " + a.slice(0, 60));
+        await ctx.close();
+      }
+      /* only one seat could be meant and none was tapped: that is not your word, before or after */
+      {
+        const {ctx, first: p} = await room();
+        await cards(p, 0, 1);
+        await tap(p, chip({seat: 1})); await tap(p, chip({line: "allin"}));
+        let x = await table(p);
+        ok(x.named == null && !(await asking(p)) && JSON.stringify(x.who) === "[0]", "second to act against an all-in: only the first seat can be meant, and nothing is asked: " + JSON.stringify([x.who, x.named]));
+        await tap(p, 'button[data-out="2"]');
+        x = await table(p);
+        ok(x.n === 5 && x.seat === 1 && x.named == null && !(await asking(p)), "... a player behind taken off: still the only seat, still not said: " + JSON.stringify([x.seat, x.who, x.named]));
+        await tap(p, chip({seat: 4}));
+        x = await table(p);
+        ok(x.named == null && (await asking(p)), "... and in the big blind, where five seats can be meant, the page asks: " + JSON.stringify([x.seat, x.line, x.who, x.named]));
+        await ctx.close();
+      }
+    }
+
     /* the day of a kept game is written in the page's own language, whatever the browser's */
     {
       const {ctx, first: p} = await room(null, {locale: "de-DE", timezoneId: "Europe/Berlin"});

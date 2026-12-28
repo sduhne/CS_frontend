@@ -1396,14 +1396,19 @@
     for (let i = 0; i < n; i++) if (i !== k) left.push(i);                  // the players still in, in the order of play
     const m = n - 1, turn = left.indexOf(holder) - (m === 2 ? 0 : m - 3);   // how far the order turns to seat the button
     const order = left.map((_, i) => left[((i + turn) % m + m) % m]);
-    const told = state.line !== "open" && !asks(state), line = state.line, who = state.who.filter((i) => i !== k).map((i) => order.indexOf(i));
+    const told = state.line !== "open" && !asks(state), said = told && state.named === sig(state);
+    const line = state.line, who = state.who.filter((i) => i !== k).map((i) => order.indexOf(i));
     state.seat = order.indexOf(state.seat);
     state.stacks = order.map((i) => state.stacks[i]); state.prof = order.map((i) => state.prof[i]);
     state.n = m; state.edit = null; state.named = null;
     /* a line that was the page's own guess goes with the seat it was guessed for */
     if (told) state.who = who; else { state.line = "open"; state.who = []; }
     normalize(state);
-    if (told && state.line === line && who.length && state.who.length === who.length) state.named = sig(state);
+    /* What was said of the seats stays said only where every one of them is still a seat the line can mean.
+       A player who now sits behind you cannot have moved in before you: the page drops him and puts its own
+       guess in his place, and a guess is never your word.  The page then asks again. */
+    const kept = state.who.length === who.length && who.every((i) => state.who.includes(i)) && (line !== "raise" || state.who[0] === who[0]);
+    if (said && state.line === line && who.length && kept) state.named = sig(state);
   }
   function onClick(event) {
     const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say],[data-table],[data-rec]");

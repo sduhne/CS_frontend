@@ -5,7 +5,9 @@
 // back, Finish and a place, a reload in the middle, kept games opened and deleted) and after every tap holds
 // the record to its rules: the store holds what the window holds, the game being recorded and the file are
 // what guide/six/record.js says they are, the line under the bar counts the hands, nothing odd is on the
-// page.  At the end every recorded answer is asked again of the coach in Node.  A seed gives the same taps
+// page; and when a player is taken off the table, what was said of the seats has gone with the players and
+// only with them (the page's own guess is never the user's word).  At the end every recorded answer is asked
+// again of the coach in Node.  A seed gives the same taps
 // again; 400 taps take about four minutes.  It needs Playwright with Chromium, like the page check.
 // With "two" the page is open in two windows and the taps go to one of them, now and then to the other: the
 // window that is not used must show the same games and, while a game is recorded, the same table.
@@ -62,6 +64,23 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     if (s.asking && s.whom < 2) fail("the page asks who it was, and offers " + s.whom + " seats");
     if (s.asking && s.played) fail("the page asks who it was, and asks what was played as well");
     if (s.asking && (state.line === "open" || state.drill)) fail("the page asks who it was " + (state.drill ? "in the drill" : "where nobody is in"));
+    /* A player taken off the table (page 12).  The players keep their order round the table, so where each
+       of them sits now follows from where the user sits now.  What was said of the seats before must be said
+       of the same players now, where they can still have done it; and nothing is said now that was not said
+       before: a seat the page puts in by itself is its guess */
+    if (out && state.n === out.before.n - 1 && !state.drill && !out.before.drill) {
+      const b = out.before, k = out.k, m = state.n, left = [];
+      for (let i = 0; i < b.n; i++) if (i !== k) left.push(i);
+      const turn = state.seat - left.indexOf(b.seat), now = (i) => ((left.indexOf(i) + turn) % m + m) % m;
+      const sig = (q) => q.line + ":" + q.who.join(","), said = (q) => q.line !== "open" && q.named === sig(q);
+      const moved = b.who.filter((i) => i !== k).map(now), can = (i) => (b.line === "re_allin" ? i > state.seat : i < state.seat);
+      const same = (x, y) => x.length === y.length && x.every((i) => y.includes(i));
+      const tell = () => `\n      before ${JSON.stringify([b.n, b.seat, b.line, b.who, b.named])}, player ${k} taken off, now ${JSON.stringify([state.n, state.seat, state.line, state.who, state.named])}`;
+      if (said(state) && !(said(b) && state.line === b.line && same(state.who, moved))) fail("a player was taken off, and the page takes as said what was not said of these players" + tell());
+      else if (said(b) && moved.length === b.who.length && moved.every(can) && !(said(state) && state.line === b.line && same(state.who, moved))) fail("a player was taken off, and what was said of the seats is gone though every one of them can still be meant" + tell());
+      else outs++;
+    }
+    out = null;
     /* the store holds what the window holds, and what is known of the hand on the page with it */
     const bare = (g) => { if (!g) return g; const c = Object.assign({}, g); delete c.pending; return c; };
     const stored = s.now === null ? null : s.now && s.now.cur;
@@ -133,6 +152,8 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
   }
   const looked = new Set();
   let nothing = 0;
+  /* the player a tap took off and the table as it stood before the tap; how often that came to be looked at */
+  let out = null, outs = 0, swapped = false;
   const table = (q) => [q.game, q.n, q.seat, q.stacks, q.prof, q.line, q.who, q.size, q.r1, q.r2, q.suited];
 
   /* one of the elements that can be tapped, tapped in the page itself: the page may draw itself again at any moment */
@@ -140,27 +161,40 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     const hit = await page.evaluate(([q, x]) => {
       const els = Array.from(document.querySelectorAll(q)).filter((e) => e.offsetParent !== null && !e.disabled);
       if (!els.length) return null;
-      const el = els[Math.floor(x * els.length)];
+      const el = els[Math.floor(x * els.length)], gone = el.dataset.out != null || el.dataset.act === "fewer";
+      const table = gone ? JSON.parse(JSON.stringify(window.MenloSix.state())) : null;       // the table as it stands, before the tap
       el.click();
-      return el.dataset.rec || el.dataset.set || el.innerText.trim().slice(0, 12);
+      return {text: el.dataset.rec || el.dataset.set || el.innerText.trim().slice(0, 12), out: el.dataset.out, table};
     }, [sel, rnd()]);
     if (hit == null) return false;
-    log.push((what || sel) + " (" + hit + ")");
+    log.push((what || sel) + " (" + hit.text + ")");
+    /* a player taken off: by his row, or the shortest stack by the minus beside "players".  Not looked at
+       right after a change of window: a window that was behind draws the other one's table instead */
+    const b = hit.table;
+    if (b && !swapped && hit.out != null) out = {k: +hit.out, before: b};
+    else if (b && !swapped) { let k = -1; for (let j = 0; j < b.n; j++) if (j !== b.seat && (k < 0 || b.stacks[j] < b.stacks[k])) k = j; out = {k, before: b}; }
+    else out = null;
     return true;
   };
   let started = 0, finished = 0, put = 0, switched = 0;
   for (let k = 0; k < TAPS && fails.length < 5; k++) {
     const s = await page.evaluate(() => ({cur: !!window.MenloSix.record().cur, hands: window.MenloSix.record().cur ? window.MenloSix.record().cur.hands.length : 0, games: window.MenloSix.record().games.length,
-                                          form: !!document.querySelector(".recform:not(.done)"), cards: window.MenloSix.handIndex(window.MenloSix.state()) != null}));
-    const r = rnd();
+                                          form: !!document.querySelector(".recform:not(.done)"), cards: window.MenloSix.handIndex(window.MenloSix.state()) != null,
+                                          line: window.MenloSix.state().line, asking: window.MenloSix.asks()}));
+    const r = rnd(), r2 = rnd();
     let done = false;
-    if (TWO && rnd() < 0.12) { used = 1 - used; switched++; log.push("the other window"); }
+    swapped = false;
+    if (TWO && rnd() < 0.12) { used = 1 - used; switched++; swapped = true; log.push("the other window"); }
     if (!s.cur && r < 0.25) { done = await tap('[data-rec="start"]', "start"); if (done) started++; }
     else if (s.form) {
       if (r < 0.55) { done = await tap(`#rec [data-rec="place:${Math.floor(rnd() * 7)}"]`, "place"); if (done) finished++; }
       else if (r < 0.65) done = await tap('#rec [data-rec="drop"]', "drop");
       else if (r < 0.8) done = await tap('#rec [data-rec="form"]', "back to the game");
     }
+    /* a question is often answered, and a player is often taken off while a line is on the page: the seats
+       that were said then have to go with their players */
+    else if (s.asking && r2 < 0.35) done = await tap('#answer .whom button[data-who], .map button.pod[data-who]', "who it was");
+    else if (s.line !== "open" && r2 < 0.55) done = await tap('button[data-out], button[data-act="fewer"]', "a player out, a line on the page");
     else if (s.cur && r < 0.07 && s.hands >= 3) done = await tap('#btn-drill', "finish");
     else if (s.cur && r < 0.30) { if (!s.cards) { await tap("button.key[data-rank]", "rank"); await tap("button.key[data-rank]", "rank"); } done = await tap("#btn-next", "next"); if (done) put++; }
     else if (s.cur && r < 0.40) done = await tap(".played .chip", "you played");
@@ -192,7 +226,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
   if (again.moved.length) fail(`${again.moved.length} recorded answers are not the coach's: ` + JSON.stringify(again.moved.slice(0, 3)));
   if (again.filled.length) fail(`${again.filled.length} hands with cards have no answer in the file: ` + JSON.stringify(again.filled.slice(0, 3)));
   console.log(`seed ${seed0}${TWO ? ", two windows (" + switched + " changes of window)" : ""}: ${log.length} taps, ${started} games started, ${finished} finished, ${put} hands put away; kept ${file.games.length} games with ${hands} hands with cards` +
-              `${nothing ? " (" + nothing + " times nothing to decide)" : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer${again.unsaid ? ", " + again.unsaid + " where the page had asked who it was" : ""} (${Date.now() - t} ms); ${fails.length} failed`);
+              `${nothing ? " (" + nothing + " times nothing to decide)" : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer${outs ? ", " + outs + " players taken off with the seats held to their players" : ""}${again.unsaid ? ", " + again.unsaid + " where the page had asked who it was" : ""} (${Date.now() - t} ms); ${fails.length} failed`);
   await browser.close();
   process.exit(fails.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });
