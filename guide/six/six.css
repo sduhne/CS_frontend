@@ -124,11 +124,21 @@ button.hrow{background:var(--ink)}
 .played .hint{flex:1 1 150px;min-width:0;font-size:12.5px;color:var(--soft)}
 .played.view{border-color:var(--line-strong)}
 
+/* the page asks who it was: the question in the answer's place, a button a seat; on the map the seats that can
+   be tapped are ringed */
+.slab.asking{border-color:var(--yellow)}
+.slab.asking .verb{color:var(--white)}
+.slab.asking .whom{margin-top:8px}
+.slab.asking .whom .chip{flex:1 1 52px;min-height:44px;font:800 15px/1 var(--display);letter-spacing:.01em}
+button.pod.can.ask{border-color:var(--yellow);border-style:dashed;opacity:1}
+.minibar.asking .verb{font-size:19px;color:var(--yellow)}
+
 @media (hover:hover){
   .prof:hover,.out:hover{border-color:var(--white);color:var(--white)}
   .mini:hover,.recstart:hover,.place:hover{border-color:var(--white)}
   .mini:hover,.more:hover{color:var(--white)}
   .mini.go:hover{border-color:var(--yellow);color:var(--yellow)}
+  .slab.asking .whom .chip:hover{border-color:var(--yellow);color:var(--yellow)}
   .place.on:hover{border-color:var(--yellow)}
   .ghead:hover .when,button.hrow:hover span{color:var(--white)}
 }

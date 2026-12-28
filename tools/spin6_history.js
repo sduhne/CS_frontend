@@ -215,15 +215,18 @@ function settle(h, problems) {
   for (const nm of h.play) bet[nm] = 0;
   for (const p of h.posts) { h.put[p.name] += p.amount; bet[p.name] += p.amount; }
   const top = () => Math.max.apply(null, Object.values(bet));
+  /* before the flop the bet is the level's big blind, also where the big blind had fewer chips than that to post
+     (seen in a real file: the big blind posts 29 at 30/60, and an all-in of 573 "raises 513 to 573") */
+  let pre = true;
   for (const e of h.events) {
-    if (e.type === "street") { for (const nm of h.play) bet[nm] = 0; continue; }
+    if (e.type === "street") { for (const nm of h.play) bet[nm] = 0; pre = false; continue; }
     if (e.type === "back") {
       const sorted = Object.values(bet).sort((a, b) => b - a);
       if (bet[e.name] !== sorted[0] || e.amount !== sorted[0] - sorted[1]) say(`${e.amount} returned to ${e.name}: not the part of the highest bet that nobody matched`);
       h.put[e.name] -= e.amount; bet[e.name] -= e.amount;
       continue;
     }
-    const faced = top();
+    const faced = pre ? Math.max(top(), h.bb) : top();
     if (e.act === "call") {
       bet[e.name] += e.amount; h.put[e.name] += e.amount;
       if (bet[e.name] > faced || (bet[e.name] < faced && !e.allin)) say(`line ${e.line}: a call of ${e.amount} that does not match the bet of ${faced}`);
@@ -756,7 +759,8 @@ function showRecord(g, found, rows) {
     const off = rec.n === s.n ? Math.max.apply(null, rec.stacks.map((v, k) => (k === rec.seat ? 0 : Math.abs(v - s.stacks[k])))) : null;
     if (Math.abs(mine) >= 0.5 || (off != null && off >= 1)) diff.push(`stacks typed ${list(rec.stacks)}, they were ${list(s.stacks)}`);
     const typed = R.spot(rec), real = d ? before(s, d) : "no decision";
-    if (rec.hand && typed !== real) diff.push(`typed "${typed}", it was "${real}"`);
+    if (rec.hand && rec.asked) diff.push(`${typed} (the page had asked, and gave no answer); it was "${real}"`);
+    else if (rec.hand && typed !== real) diff.push(`typed "${typed}", it was "${real}"`);
     const now = row && row.decisions[0] && row.decisions[0].page;
     if (rec.page && now && R.said(rec.page.play, rec.line) !== R.said(now.play, d.line)) diff.push(`the page said ${R.playWord(rec.page.play, rec.line)} then; at the real table it says ${R.playWord(now.play, d.line)}`);
     if (!diff.length) exact++;

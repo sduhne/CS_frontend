@@ -12,7 +12,7 @@
      place           1 to 6, or null: kept without a place; prize: what that place paid, in buy-ins
      edited          when it last changed after it ended: its place, buy-in or note put right, or an answer
                      worked out that was still owed; left out: never
-   A hand:  {no, t, game, n, seat, pos, stacks, kinds, hand, line, who, size, page, none, first, did}
+   A hand:  {no, t, game, n, seat, pos, stacks, kinds, hand, line, who, size, set, asked, page, none, first, did}
      t               when it was put away (the next hand asked for, or the game ended)
      n, seat, pos    players at the table, your turn in the order of play (0 acts first) and its name
      stacks, kinds   every player's stack in big blinds at the start of the hand and the kind of player he
@@ -23,10 +23,15 @@
      set             true where you chose what happened in this hand; left out where the page's own first
                      guess stood (nobody in; in the big blind an all-in from the seat before it), which says
                      nothing about what the table did
+     asked           true where the page asked who it was (who moved all-in, raised or called: more than one
+                     seat could be meant, and none was tapped) and the hand was put away before it was told.
+                     The page gave no answer then, and who holds only its guess.  From page 12; before it the
+                     page answered that guess, and such a hand has an answer and no mark
      page            the page's answer when the hand was put away: {play, delta, close} and with a small raise
                      {size, calls}; near: for a close hand, the plays it is close to (one or two, never every
                      other play); solid: the play against solid players where the kinds changed it.  null: no
-                     cards, the answer was not worked out yet, or there was nothing to decide
+                     cards, the answer was not worked out yet, there was nothing to decide, or the page had
+                     asked who it was
      none            true where there was nothing to decide (all-in by the blind); left out otherwise
      first           with re_allin: the answer the page gave first in, where it was seen, and (did) the play
                      you said there; at: {game, stacks, kinds}, the table it was seen at, where that is not
@@ -127,11 +132,13 @@
     const h = {no: o.no, t: o.t, game: o.game, n: o.n, seat: o.seat, pos: seatNames(o.n)[o.seat],
                stacks: o.stacks.map((v) => round(Number(v), 1)), kinds: o.kinds.map((k, i) => (i === o.seat ? null : k)),
                hand: isHand(o.hand) ? o.hand : null, line: o.line};
+    const asked = !!o.asked && o.line !== "open";
     if (o.line !== "open") h.who = (o.who || []).slice();
     if (o.line === "raise" || o.line === "re_allin") h.size = o.size;
-    if (o.set) h.set = true;
-    h.page = h.hand && o.page ? o.page : null;
-    if (h.hand && !h.page && o.none) h.none = true;
+    if (o.set && !asked) h.set = true;
+    if (asked) h.asked = true;
+    h.page = h.hand && o.page && !asked ? o.page : null;
+    if (h.hand && !h.page && o.none && !asked) h.none = true;
     if (o.line === "re_allin" && o.first) h.first = o.first;
     h.did = h.hand && PLAYS.includes(o.did) ? o.did : null;
     return h;
@@ -208,7 +215,7 @@
   function filled(g, other) {
     let out = g;
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const lacks = (h) => !h.page && !h.none, plan = (h) => !!h.page && h.page.calls != null;
+    const lacks = (h) => !h.page && !h.none && !h.asked, plan = (h) => !!h.page && h.page.calls != null;
     (Array.isArray(g.hands) ? g.hands : []).forEach((h, j) => {
       const o = Array.isArray(other.hands) ? other.hands[j] : null;
       if (!h || !o || typeof h !== "object" || typeof o !== "object") return;
@@ -290,6 +297,8 @@
         if (h.who != null && !Array.isArray(h.who)) bad("the seats it names", true);
         else if (h.line === "open" && h.who && h.who.length) bad("first in, and seats are named");
         if (!(h.set == null || h.set === true)) bad("the mark that what happened was chosen by hand");
+        if (!(h.asked == null || h.asked === true)) bad("the mark that the page asked who it was");
+        else if (h.asked && (h.line === "open" || h.set || h.page || h.none)) bad("the page asked who it was, and nobody was in, or the seats were chosen, or there is an answer");
         if (h.line === "open" || h.line === "re_allin" ? h.seat === h.n - 1 : h.seat === 0) bad(`${h.line} from the ${h.pos} seat`);
         if (h.line !== "open") {
           const seat = (k) => Number.isInteger(k) && k >= 0 && k < h.n, ok = (k) => (h.line === "re_allin" ? k > h.seat : k < h.seat);
@@ -320,6 +329,14 @@
   /* what happened, in words: "first in", "BTN all-in", "CO raised to 2bb, BTN called" */
   function spot(h) {
     const nm = seatNames(h.n), list = (a) => (a || []).map((k) => nm[k]).join(" and ");
+    /* the page asked who it was and was not told: the seats it holds are not said.  In the big blind the
+       all-in itself is the page's own first guess */
+    if (h.asked) switch (h.line) {
+      case "allin": return h.seat === h.n - 1 ? "not said what happened" : "an all-in, not said whose";
+      case "raise": return `a raise to ${h.size}bb, not said whose`;
+      case "limp": return "callers, not said who";
+      case "re_allin": return `you raised to ${h.size}bb, an all-in, not said whose`;
+    }
     switch (h.line) {
       case "open": return "first in";
       case "allin": return `${list(h.who)} all-in`;

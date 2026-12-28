@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  const PAGE = 11;
+  const PAGE = 12;
   const CLASSIC = window.MENLO_CLASSIC == null ? "classic.html" : window.MENLO_CLASSIC;      // the earlier guide, where there is one beside this page
   const FILES = !window.MENLO_NO_FILES;        // where the page is shown in a frame that hands out no files, the games are copied as text
   const RANKS = "AKQJT98765432";
@@ -83,6 +83,16 @@
     else if (line !== "open") for (let k = 0; k < st.seat; k++) out.push(k);
     return out;
   }
+  /* What a line says of the seats is the user's word once a seat was tapped (named: the line and its seats
+     as they stood then).  Until then the seats are the page's own guess: the seat before yours, or behind
+     your raise the big blind.  Page 11 answered that guess, and an all-in from an early seat was read as the
+     small blind's, which is a far wider range.  Where more than one seat can be meant the page now asks, and
+     answers when it is told. */
+  const sig = (st) => st.line + ":" + st.who.join(",");
+  const asks = (st) => !st.drill && st.line !== "open" && seatsFor(st.line, st).length > 1 && st.named !== sig(st);
+  /* the seats as they are shown: none while the page asks */
+  const whoOf = (st) => (asks(st) ? [] : st.who);
+  const nameSeats = (st) => { normalize(st); st.named = sig(st); };
   function normalize(st) {
     st.n = Math.min(6, Math.max(2, st.n | 0));
     if (!Array.isArray(st.stacks)) st.stacks = [];
@@ -96,6 +106,8 @@
     if (!LINES.some((l) => l.id === st.line) || !can(st.line, st)) st.line = st.seat < st.n - 1 ? "open" : "allin";
     const ok = seatsFor(st.line, st);
     st.who = (Array.isArray(st.who) ? st.who : []).filter((k, i, a) => ok.includes(k) && a.indexOf(k) === i);
+    /* where no seat is named the page puts its own guess, and a guess is never the user's word */
+    if (typeof st.named !== "string" || !st.who.length) st.named = null;
     if (st.line === "raise") {
       /* the raiser first, then the players between him and you who called */
       const raiser = st.who.length ? st.who[0] : ok[ok.length - 1];
@@ -310,7 +322,7 @@
   /* ---------- drawing ---------- */
 
   function mapHtml(st, readOnly) {
-    const n = st.n, h = st.seat, nm = names(st), ok = readOnly ? [] : seatsFor(st.line, st);
+    const n = st.n, h = st.seat, nm = names(st), ok = readOnly ? [] : seatsFor(st.line, st), who = whoOf(st), asking = !readOnly && asks(st);
     const dealer = n === 2 ? 0 : n - 3;
     const at = (k, reach) => {
       const a = (90 + 360 * k / n) * Math.PI / 180;
@@ -318,10 +330,10 @@
     };
     const role = (k) => {
       if (k === h) return st.line === "re_allin" ? "raised" : "you";
-      if (st.line === "allin" && st.who.includes(k)) return "allin";
-      if (st.line === "re_allin") return st.who.includes(k) ? "allin" : k < h ? "fold" : "wait";
-      if (st.line === "raise" && st.who.includes(k)) return k === st.who[0] ? "raise" : "call";
-      if (st.line === "limp" && st.who.includes(k)) return "limp";
+      if (st.line === "allin" && who.includes(k)) return "allin";
+      if (st.line === "re_allin") return who.includes(k) ? "allin" : k < h ? "fold" : "wait";
+      if (st.line === "raise" && who.includes(k)) return k === who[0] ? "raise" : "call";
+      if (st.line === "limp" && who.includes(k)) return "limp";
       return k < h ? "fold" : "wait";
     };
     const TAG = {you: "You", raised: "You raised", allin: "All-in", raise: "Raise", call: "Call", limp: "Call"};
@@ -329,7 +341,7 @@
     for (let j = 0; j < n; j++) {
       const k = (h + j) % n, r = role(k), tag = TAG[r] || (st.prof[k] !== NOBODY && k !== h ? PROFILES[st.prof[k]].label : "");
       const inner = `<b>${nm[k]}</b><u>${bbText(st.stacks[k])}</u>${tag ? `<i>${tag}</i>` : ""}`;
-      if (ok.includes(k)) pods += `<button class="pod ${r} can" data-who="${k}" style="${at(j, 1)}" aria-label="${nm[k]}: ${tag || "tap to choose"}">${inner}</button>`;
+      if (ok.includes(k)) pods += `<button class="pod ${r} can${asking ? " ask" : ""}" data-who="${k}" style="${at(j, 1)}" aria-label="${nm[k]}: ${tag || "tap to choose"}">${inner}</button>`;
       else pods += `<span class="pod ${r}" style="${at(j, 1)}">${inner}</span>`;
       if (k === dealer) chip = `<span class="dealer" style="${at(j, 0.52)}" title="Dealer button">D</span>`;
     }
@@ -339,16 +351,16 @@
   }
 
   function inputsHtml(st) {
-    const n = st.n, nm = names(st), ok = seatsFor(st.line, st);
+    const n = st.n, nm = names(st), ok = seatsFor(st.line, st), who = whoOf(st);
     let sub = "";
     if (st.line === "raise") {
-      sub = `<div class="sub"><span class="eyebrow">Raise from</span><div class="chips">${ok.map((k) => `<button class="chip small${st.who[0] === k ? " on" : ""}" aria-pressed="${st.who[0] === k}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
-      const between = ok.filter((k) => k > st.who[0]);
-      if (between.length) sub += `<div class="sub"><span class="eyebrow">Callers</span><div class="chips">${between.map((k) => `<button class="chip small${st.who.includes(k) ? " on" : ""}" aria-pressed="${st.who.includes(k)}" data-caller="${k}">${nm[k]}</button>`).join("")}</div></div>`;
+      sub = `<div class="sub"><span class="eyebrow">Raise from</span><div class="chips">${ok.map((k) => `<button class="chip small${who[0] === k ? " on" : ""}" aria-pressed="${who[0] === k}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
+      const between = ok.filter((k) => k > who[0]);
+      if (between.length) sub += `<div class="sub"><span class="eyebrow">Callers</span><div class="chips">${between.map((k) => `<button class="chip small${who.includes(k) ? " on" : ""}" aria-pressed="${who.includes(k)}" data-caller="${k}">${nm[k]}</button>`).join("")}</div></div>`;
       sub += `<div class="sub"><span class="eyebrow">Raised to</span><div class="chips">${chipRow(SIZES.map((z) => [z, z + "bb"]), st.size, "size", true)}</div></div>`;
     } else if (st.line !== "open" && ok.length > 1) {
       const label = st.line === "limp" ? "Who called" : "All-in from";
-      sub = `<div class="sub"><span class="eyebrow">${label}</span><div class="chips">${ok.map((k) => `<button class="chip small${st.who.includes(k) ? " on" : ""}" aria-pressed="${st.who.includes(k)}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
+      sub = `<div class="sub"><span class="eyebrow">${label}</span><div class="chips">${ok.map((k) => `<button class="chip small${who.includes(k) ? " on" : ""}" aria-pressed="${who.includes(k)}" data-who="${k}">${nm[k]}</button>`).join("")}</div></div>`;
     }
     if (st.line === "re_allin") sub += `<div class="sub"><span class="eyebrow">You raised to</span><div class="chips">${chipRow(SIZES.map((z) => [z, z + "bb"]), st.size, "size", true)}</div></div>`;
     const mine = LINES.find((l) => l.id === st.line).group;
@@ -468,7 +480,24 @@
   }
 
   const whereOf = (st) => `${names(st)[st.seat]} &middot; ${st.stacks.map((v) => Math.round(v * 10) / 10).join("/")}bb &middot; ${GAMES[st.game].label}`;
+  /* the question in place of the answer: who it was, a button a seat */
+  const ASKS = {
+    allin: ["Who moved all-in?", "Tap the seat: the earlier it is, the stronger the hands that move in."],
+    re_allin: ["Who moved all-in?", "Tap the seat that moved in over your raise."],
+    raise: ["Who raised?", "Tap the seat: the earlier it is, the stronger the hands that raise."],
+    limp: ["Who called?", "Tap the seat that only called; where there are more, the others after it."],
+  };
+  function askHtml(st) {
+    const h = handIndex(st), nm = names(st), [verb, why] = ASKS[st.line];
+    const blind = st.line === "allin" && st.seat === st.n - 1 ? " A raise or callers: choose that under Before you. Everybody folded: there is nothing to decide." : "";
+    const more = st.line === "allin" || st.line === "re_allin" ? " For two all-ins, tap the second one after it." : "";
+    return `<div class="slab idle asking"><div class="spot"><span>${h != null ? `<b>${esc(handName(h))}</b>` : ""}</span><span>${whereOf(st)}</span></div>
+      <div class="row"><span class="verb">${verb}</span></div>
+      <div class="chips whom" role="group" aria-label="${verb}">${seatsFor(st.line, st).map((k) => `<button class="chip" data-who="${k}">${nm[k]}</button>`).join("")}</div>
+      <div class="why">${why}${more}${blind}</div></div>`;
+  }
   function answerHtml(st) {
+    if (asks(st)) return askHtml(st);
     const h = handIndex(st), where = whereOf(st);
     if (!ask || !ask.ready) {
       return `<div class="slab idle"><div class="spot"><span>${h != null ? `<b>${esc(handName(h))}</b> &middot; ` : ""}${esc(spotTitle(st))}</span><span>${where}</span></div>
@@ -497,6 +526,11 @@
   /* The answer in one line, for the bar at the top while the answer itself is out of sight. */
   function miniHtml(st) {
     const h = handIndex(st);
+    if (asks(st)) {
+      const what = {allin: "All-in: who?", re_allin: "All-in: who?", raise: "Raise: who?", limp: "Call: who?"}[st.line];
+      return `<button class="minibar asking" data-act="top" tabindex="-1">${h != null ? `<b>${esc(handName(h))}</b>` : ""}<span class="verb">${what}</span>` +
+             `<span class="where">${names(st)[st.seat]} &middot; ${bbText(st.stacks[st.seat])}</span></button>`;
+    }
     if (!ask || !ask.ready || h == null || st.drill) return "";            // the drill's own card says how it went
     const out = ask.answer();
     if (out.none) return "";
@@ -512,7 +546,7 @@
   }
 
   function chartHtml(st) {
-    if (!ask || !ask.ready || ask.answer().none) return "";
+    if (asks(st) || !ask || !ask.ready || ask.answer().none) return "";
     const out = ask.answer(), me = handIndex(st), calls = planCalls(), sh = shares(out, calls), base = standard();
     let cells = "", moved = 0;
     for (let h = 0; h < 169; h++) {
@@ -561,7 +595,8 @@
       <div class="body">
         <p><b>The game</b> is GGPoker's Spin &amp; Gold with six players. Unlike the three-player game, it pays second place in almost every game: x4 pays 2.5 and 1.5 buy-ins, x6 pays 4 and 2, x8 pays 5 and 3; x10 and x20 pay three places. So chips are not money: going out costs more than doubling up wins, and every answer here counts the prizes (the ICM model, with GGPoker's rule that of two players out in the same hand the one who had more chips finishes higher).</p>
         <p><b>What that does to the play</b>: among players who all count the prizes, calls of an all-in get much tighter as the money gets near, most of all with three players left, and the player who moves in first gets through: the small blind against one big blind then moves in with most hands. Many players do not fold that way: they call as they would for chips. Against them those all-ins lose, and what is left is tighter than a chart for chips, not wider. With six players and 15 big blinds it is close to ordinary short-stack play.</p>
-        <p><b>Stacks</b>: every player's, in big blinds, as the table shows them. Tap a seat's name and the number buttons set that seat. Next hand moves the button on, and every stack and kind of player with its player. When a player is out, tap the &times; on his row.</p>
+        <p><b>Stacks</b>: every player's, in big blinds, as the table shows them. Tap a seat's name and the number buttons set that seat. Next hand moves the button on, and every stack and kind of player with its player. When a player is out: Next hand, then the &times; on his row. The button then sits where GGPoker puts it: with the next player still in, whoever went out.</p>
+        <p><b>Who it was</b>: an all-in, a raise or a call is answered once you have tapped the seat it came from. The page does not guess it: an all-in from the first seat is a far stronger hand than one from the small blind, and the answer goes by that. In the big blind the page asks at once who moved all-in; if everybody folded there is nothing to decide.</p>
         <p><b>The blinds</b> (the line under the wheel): the page reads them off the stacks, because the chips in play never change, and <b>Blinds up</b> counts every stack in the big blinds of the next level, as the game does when a level ends. The levels are GGPoker's: ${G.BLINDS.slice(0, 12).map((x) => `${x / 2}/${x}`).join(", ")} and on to ${blindsName(G.BLINDS.length - 1)}, one list for every wheel, and no ante. The wheel sets the chips a player starts with and how long a level lasts: ${Object.keys(GAMES).map((k) => `${GAMES[k].label} ${GAMES[k].chips} chips and ${GAMES[k].level}`).join(", ")}. How many hands a level of a minute or two lasts is not published: the page takes one and a half hands a minute with six players and more with fewer. There are 12 seconds to act, and then a short time bank.</p>
         <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds, for these stacks and prizes, ranges for every player that are best replies to one another (every player moving all-in or folding), and reads your hand off them. It takes a moment with six players. The numbers are in big blinds' worth of prize money: what the play adds to your share of the prizes, counted as chips. Heads-up they are small: most of the prize money is already won.</p>
         <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as: taken to play the solved ranges seven times in ten and to play for chips the other three. Of the guesses tried in simulated games, that one gave up least whichever kind the table turned out to be. Solid: plays the solved ranges, and so folds for the prizes. For chips: takes no account of the prizes; the ranges are those of this table solved for chips alone, which call an all-in with about one and a half times the solved hands at the start of a game and with up to five times as many when three players are left. Tight: moves in and calls with 0.7 times the solved hands. Calls wide: calls an all-in with 1.6 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Where the kinds change a play, the answer says what it would be against solid players, and the chart marks those hands with a dot.</p>
@@ -620,7 +655,7 @@
     const score = scores[table] || {n: 0, right: 0, lost: 0};
     scores[table] = score;
     Object.assign(state, dealSpot(table), {r1: null, r2: null, suited: false, edit: null, drill: {score, scores, hand: null, said: null, table}});
-    normalize(state);
+    nameSeats(state);                        // the spot says who it was: so it stays when the drill is left
   }
   /* what is known of the spot's players, for the question: " Every other player plays for chips.", or by kind:
      " Solid: HJ, BB. For chips: CO, SB." */
@@ -716,7 +751,6 @@
      its own at and the table it was seen at); what happened as it was chosen by hand (set: the line and its
      seats in a word, "" while the page's own guess stands) */
   const blank = () => ({did: {}, at: "", open: null, set: ""});
-  const sig = (st) => st.line + ":" + st.who.join(",");
   /* ... as a store holds it: only what the page can read */
   function pendingOf(p) {
     const out = blank();
@@ -889,7 +923,7 @@
   function oweAgain() {
     for (const g of (rec.cur ? [rec.cur] : []).concat(rec.games.slice().reverse())) {
       for (const hand of g.hands) {
-        if (!hand.hand || hand.none || (hand.page && !lacksPlan(g, hand)) || owed.some((o) => o.hand === hand)) continue;
+        if (!hand.hand || hand.none || hand.asked || (hand.page && !lacksPlan(g, hand)) || owed.some((o) => o.hand === hand)) continue;
         let st = null;
         try { st = stateOf(hand); } catch (e) { /* not a hand this page can ask about: it stays as it is */ }
         if (st) owed.push({game: g, hand, h: handIndex(st), st: tableState(st), calls: null, ask: null, plain: null, callsOnly: !!hand.page});
@@ -902,7 +936,7 @@
   function recStart() {
     const g = GAMES[state.game];
     Object.assign(state, {n: 6, stacks: Array(6).fill(startStack(state.game)), prof: Array(6).fill(NOBODY), r1: null, r2: null, suited: false,
-                          line: "open", who: [], edit: null, drill: null});
+                          line: "open", who: [], named: null, edit: null, drill: null});
     rec.cur = R.newGame({now: Date.now(), zone: new Date().getTimezoneOffset(), page: PAGE, game: state.game, prizes: g.prizes, buyin: rec.buyin});
     rec.cur.pending = blank();
     recUi = {};
@@ -936,16 +970,19 @@
     }
     /* hands are put away in their order, whatever the clock of the device does meanwhile */
     const before = cur.hands.length ? cur.hands[cur.hands.length - 1].t : cur.started;
+    /* while the page asks who it was it has given no answer: the hand says so (asked), and the seats it
+       holds are the page's guess */
+    const asking = asks(st);
     return R.hand({no: cur.hands.length + 1, t: Math.max(Date.now(), before), game: st.game, n: st.n, seat: st.seat, stacks: st.stacks, kinds: st.prof, hand: name,
-                   line: st.line, who: st.who, size: st.size, set: !!pend.set && pend.set === sig(st), page: recAnswer(h), none: !!ask && ask.ready && !!ask.answer().none, first,
-                   did: play(did[st.line], st.line)});
+                   line: st.line, who: st.who, size: st.size, set: !asking && !!pend.set && pend.set === sig(st), asked: asking, page: asking ? null : recAnswer(h),
+                   none: !asking && !!ask && ask.ready && !!ask.answer().none, first, did: play(did[st.line], st.line)});
   }
   function recPut() {
     const hand = recHand(), h = handIndex(state);
     /* put away before the page had its answer, or before it knew what the kinds of player changed: the record
        gets that when it is worked out.  The one that is worked on next keeps what is solved of it already. */
     const planless = lacksPlan(rec.cur, hand);
-    if (hand.hand && !hand.none && ask && (!ask.ready || (plain && !plain.ready) || planless)) {
+    if (hand.hand && !hand.none && !hand.asked && ask && (!ask.ready || (plain && !plain.ready) || planless)) {
       const next = !owed.length;
       owed.push({game: rec.cur, hand, h, st: tableState(state), calls: hand.page && hand.page.calls != null ? hand.page.calls : null, ask: next ? ask : null, plain: next ? plain : null});
     }
@@ -956,6 +993,9 @@
     const [r1, r2, suited] = R.cards(h.hand);
     Object.assign(state, {game: has(GAMES, h.game) ? h.game : state.game, n: h.n, seat: h.seat, stacks: h.stacks.slice(), prof: h.kinds.map((k) => (has(PROFILES, k) ? k : NOBODY)),
                           r1, r2, suited, line: h.line, who: (h.who || []).slice(), size: h.size || state.size, edit: null, drill: null});
+    /* the seats are what the record says they were; where the page had asked and was not told, it asks again */
+    nameSeats(state);
+    if (h.asked) state.named = null;
   }
   /* the last hand that was put away comes back, to be put right and put away again */
   function recBack() {
@@ -1186,13 +1226,14 @@
     const view = recUi.view ? viewed() : null;
     if (view) {
       const {g, h} = view, no = recUi.view.no, j = R.judge(h), before = near(g, no, -1), after = near(g, no, 1);
-      const was = h.page ? `The page then: ${esc(R.playWord(h.page.play, h.line))}${h.page.size ? " to " + num(h.page.size) + "bb" : ""}.` : "The answer was not worked out when the hand was put away.";
+      const was = h.page ? `The page then: ${esc(R.playWord(h.page.play, h.line))}${h.page.size ? " to " + num(h.page.size) + "bb" : ""}.`
+        : h.asked ? "The page asked who it was and was not told: it gave no answer." : "The answer was not worked out when the hand was put away.";
       const you = h.did ? ` You played: ${esc(R.playWord(h.did, h.line))}${j && !j.same ? (j.fine ? ", as good" : j.cost > 0 ? `, which gave up ${j.cost.toFixed(2)}bb` : "") : ""}.` : "";
       return `<div class="played view" role="group" aria-label="A recorded hand"><span class="eyebrow">Hand ${no} of ${g.hands.length} &middot; ${esc(dayTime(g.started))}</span>
         <span class="hint">${was}${you}</span><span class="recacts">${before ? `<button class="mini" data-rec="load:${g.id}:${before}">&larr; Hand ${before}</button>` : ""}${after ? `<button class="mini" data-rec="load:${g.id}:${after}">Hand ${after} &rarr;</button>` : ""}</span></div>`;
     }
     const cur = rec.cur, h = handIndex(st);
-    if (!cur || st.drill || h == null || (ask && ask.ready && ask.answer().none)) return "";
+    if (!cur || st.drill || h == null || asks(st) || (ask && ask.ready && ask.answer().none)) return "";
     const did = saidOf(st)[st.line] || null, page = recAnswer(h);
     const say = did && page ? verdict(R.judge({line: st.line, did, page})) : "";
     return `<div class="played" role="group" aria-label="What you played"><span class="eyebrow">You played</span>
@@ -1238,7 +1279,7 @@
       if (first && JSON.stringify(first) !== JSON.stringify(rec.cur.pending.open)) { rec.cur.pending.open = first; keepNow(); }
     }
     $("answer").innerHTML = open ? answerHtml(st) + playedHtml(st) : "";
-    if (open && !drill) steady(st);
+    if (open && !drill && !asks(st)) steady(st);
     $("mini").innerHTML = miniHtml(st);
     drawBar();
     $("clock").innerHTML = drill ? "" : clockHtml(st);
@@ -1326,6 +1367,10 @@
     }
     Object.assign(state, patch);
     if ("line" in patch && !("who" in patch)) state.who = [];
+    if ("who" in patch) nameSeats(state);                // a choice that says who it was (the plan's rows)
+    /* another seat of your own: what was said of the seats before you stays where it still holds; a line
+       that would now be a question goes (the big blind's all-in was the page's own guess for that seat) */
+    if ("seat" in patch && !("line" in patch)) { normalize(state); if (asks(state)) { state.line = "open"; state.who = []; } }
     render();
   }
   function forget() { if (undo) { undo = null; clearTimeout(undoTimer); } }
@@ -1333,14 +1378,31 @@
     const n = state.n, move = (a) => a.map((_, k) => a[(k + 1) % n]);
     state.stacks = move(state.stacks); state.prof = move(state.prof);
     state.seat = (state.seat - 1 + n) % n;
-    Object.assign(state, {r1: null, r2: null, suited: false, line: "open", who: [], edit: null});
+    Object.assign(state, {r1: null, r2: null, suited: false, line: "open", who: [], named: null, edit: null});
   }
-  /* a player is out: the players before him are one seat nearer the button */
+  /* A player is out: he is not in the hand on the page.  GGPoker moves the button to the next player still
+     in, whoever went out, and the two players after it post the blinds (its hand histories; page 11 counted
+     from the big blind, and was a seat behind whenever a blind went out).  So the button stays with the
+     player who has it and the seats close up around it; where the player who is out has it himself (after
+     Next hand: he went out as the small blind), it is the next player's.  The order that goes with the
+     page: Next hand, then the x.  The x first is a seat off where the player who went out had the button.
+     What was said of the hand stays with its players. */
   function removePlayer(k) {
-    if (state.n <= 2 || k === state.seat || !(k >= 0 && k < state.n)) return;
-    state.stacks.splice(k, 1); state.prof.splice(k, 1);
-    if (k < state.seat) state.seat--;
-    state.n--; state.who = []; state.edit = null;
+    const n = state.n;
+    if (n <= 2 || k === state.seat || !(k >= 0 && k < n)) return;
+    const btn = n - 3, holder = k !== btn ? btn : (btn + 1) % n;
+    const left = [];
+    for (let i = 0; i < n; i++) if (i !== k) left.push(i);                  // the players still in, in the order of play
+    const m = n - 1, turn = left.indexOf(holder) - (m === 2 ? 0 : m - 3);   // how far the order turns to seat the button
+    const order = left.map((_, i) => left[((i + turn) % m + m) % m]);
+    const told = state.line !== "open" && !asks(state), line = state.line, who = state.who.filter((i) => i !== k).map((i) => order.indexOf(i));
+    state.seat = order.indexOf(state.seat);
+    state.stacks = order.map((i) => state.stacks[i]); state.prof = order.map((i) => state.prof[i]);
+    state.n = m; state.edit = null; state.named = null;
+    /* a line that was the page's own guess goes with the seat it was guessed for */
+    if (told) state.who = who; else { state.line = "open"; state.who = []; }
+    normalize(state);
+    if (told && state.line === line && who.length && state.who.length === who.length) state.named = sig(state);
   }
   function onClick(event) {
     const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say],[data-table],[data-rec]");
@@ -1369,12 +1431,16 @@
       const h = +d.hand, row = Math.floor(h / 13), col = h % 13;
       Object.assign(state, {r1: Math.min(row, col), r2: Math.max(row, col), suited: row < col});
     } else if (d.who != null) {
+      /* while the page asks, the seats it holds are its own guess: the first tap names the seat, and does
+         not add one to the guess */
       const k = +d.who;
-      if (state.line === "raise") state.who = [k];
+      if (state.line === "raise" || asks(state)) state.who = [k];
       else { const at = state.who.indexOf(k); if (at >= 0) { if (state.who.length > 1) state.who.splice(at, 1); } else state.who.push(k); }
+      nameSeats(state);
     } else if (d.caller != null) {
-      const k = +d.caller, at = state.who.indexOf(k);
+      const k = +d.caller, at = state.who.indexOf(k), told = !asks(state);
       if (at > 0) state.who.splice(at, 1); else if (at < 0) state.who.push(k);
+      if (told) nameSeats(state);            // the callers of a raiser who was named; a guessed raiser stays a guess
     } else if (d.prof != null) {
       const k = +d.prof; state.prof[k] = PROFILE_ORDER[(PROFILE_ORDER.indexOf(state.prof[k]) + 1) % PROFILE_ORDER.length];
     } else if (d.all != null) state.prof = state.prof.map(() => d.all);
@@ -1392,7 +1458,7 @@
       else if (d.act === "blinds-up") blindsStep(1);
       else if (d.act === "blinds-down") blindsStep(-1);
       else if (d.act === "fewer") { let k = -1; for (let j = 0; j < state.n; j++) if (j !== state.seat && (k < 0 || state.stacks[j] < state.stacks[k])) k = j; removePlayer(k); }
-      else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift(NOBODY); state.seat++; state.n++; state.who = []; state.edit = null; }
+      else if (d.act === "more" && state.n < 6) { state.stacks.unshift(15); state.prof.unshift(NOBODY); state.seat++; state.n++; state.who = []; state.named = null; state.edit = null; }
       else if (d.act === "reset") {
         undo = JSON.stringify(state); state = JSON.parse(JSON.stringify(DEFAULTS));
         /* a game that is being recorded keeps its wheel, and its start if no hand is put away yet; the hand's
@@ -1526,7 +1592,7 @@
     render();
   }
   window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C,
-                     set(patch) { Object.assign(state, patch); render(); }, handIndex, record: () => rec, text: recText, calls: () => planCalls(),
+                     set(patch) { Object.assign(state, patch); if (Array.isArray(patch.who) && patch.who.length && !("named" in patch)) nameSeats(state); render(); }, handIndex, asks: () => asks(state), record: () => rec, text: recText, calls: () => planCalls(),
                      owed: () => owed.map((o) => o.game.id + ":" + o.hand.no), boxes: () => boxes};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

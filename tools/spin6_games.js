@@ -130,9 +130,12 @@ function sum(games) {
       for (const r of worst) out.push(`  ${lead(r.j.cost.toFixed(2), 6)}bb  ${r.g.id} hand ${r.h.no}: ${R.words(r.h).replace(/ \(\d+\.\d+bb given up\)$/, "")}`);
     }
   }
-  const unset = rows.filter((r) => r.h.hand && !r.h.set && r.h.line !== "open").length, firstIn = rows.filter((r) => r.h.hand && !r.h.set && r.h.line === "open").length;
+  /* asked: the page asked who it was and was not told (from page 12); before, its own guess stood and was answered */
+  const asked = rows.filter((r) => r.h.hand && r.h.asked).length;
+  const unset = rows.filter((r) => r.h.hand && !r.h.set && !r.h.asked && r.h.line !== "open").length, firstIn = rows.filter((r) => r.h.hand && !r.h.set && r.h.line === "open").length;
   out.push("", `  What happened before you was chosen by hand in ${rows.filter((r) => r.h.hand && r.h.set).length} of ${s.cards} hands with cards. In ${firstIn} the page's "nobody in" stood` +
-               (unset ? ` and in ${unset} its first guess for the big blind` : "") + ": folded to you, or not touched; the record cannot tell which.");
+               (unset ? ` and in ${unset} its first guess for the big blind` : "") + ": folded to you, or not touched; the record cannot tell which." +
+               (asked ? ` In ${asked} the page asked who had moved all-in, raised or called and was not told: it gave no answer there.` : ""));
   return out;
 }
 
@@ -213,7 +216,7 @@ function firstOf(h) {
 /* every hand with cards asked again: what differs from the answer the record holds.  firsts: the answers first
    in of hands that went on, asked again as well. */
 function again(games, say) {
-  const out = {asked: 0, same: 0, moved: [], filled: [], skipped: 0, firsts: {asked: 0, same: 0}};
+  const out = {asked: 0, same: 0, moved: [], filled: [], skipped: 0, unsaid: 0, firsts: {asked: 0, same: 0}};
   /* true: as then */
   const set = (at, then, now, line) => {
     if (!then) out.filled.push(`${at}: no answer then, now ${R.playWord(now.play, line)} (${signed(now.delta)}bb)`);
@@ -224,6 +227,8 @@ function again(games, say) {
   };
   for (const g of games) for (const h of g.hands) {
     if (!h.hand) continue;
+    /* the page had asked who it was and was not told: there was no question, and there is none to ask again */
+    if (h.asked && !h.page) { out.unsaid++; continue; }
     const now = askAgain(h);
     if (!now) { out.skipped++; continue; }
     out.asked++;
@@ -293,6 +298,7 @@ function main(argv) {
       const a = again(games, process.stderr.isTTY ? (text) => process.stderr.write(`\r${text}`) : null);
       if (process.stderr.isTTY) process.stderr.write("\r");
       console.log(`${a.asked} hand${a.asked === 1 ? "" : "s"} asked again: ${a.same} as then, ${a.moved.length} another way, ${a.filled.length} that had no answer` + (a.skipped ? `, ${a.skipped} not asked (nothing to decide, or a wheel or kind of player the coach no longer has)` : "") +
+                  (a.unsaid ? `, ${a.unsaid} where the page had asked who it was and was not told` : "") +
                   (a.firsts.asked ? `; ${a.firsts.asked} answer${a.firsts.asked === 1 ? "" : "s"} first in of hands that went on: ${a.firsts.same} as then` : ""));
       for (const line of a.moved.concat(a.filled)) console.log(`  ${line}`);
     }

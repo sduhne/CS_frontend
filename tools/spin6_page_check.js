@@ -119,13 +119,23 @@ function directCalls(st, size) {
   s = await slab();
   ok(/K9o · BTN/.test(s) && /RAISE/.test(s) && /FOLD TO AN ALL-IN/i.test(s), "K9o by the keyboard raises and folds to an all-in: " + s.slice(0, 80));
 
-  /* the big blind against all-ins */
+  /* the big blind against all-ins: the page asks who it was, and answers when a seat is tapped (page 11 answered
+     its own guess, the small blind) */
+  const asking = () => page.evaluate(() => window.MenloSix.asks());
   await page.click('.seats button[data-set=\'{"seat":5}\']');
   let x = await st();
-  ok(x.line === "allin" && x.who.length === 1 && x.who[0] === 4, "the big blind starts against an all-in from the nearest seat: " + JSON.stringify([x.line, x.who]));
-  await page.click('.sub button[data-who="3"]'); await page.click('.sub button[data-who="4"]');
+  ok(x.line === "allin" && x.named == null && (await asking()), "the big blind starts with a question, not with an all-in from the nearest seat: " + JSON.stringify([x.line, x.who, x.named]));
+  s = await slab();
+  ok(/^K9o \| BB · /.test(s) && /WHO MOVED ALL-IN\?/i.test(s) && /UTG \| HJ \| CO \| BTN \| SB/.test(s) && /Everybody folded: there is nothing to decide/.test(s) && !/prize money/.test(s),
+     "the question in the answer's place, a button a seat: " + s.slice(0, 120));
+  ok((await page.$$eval(".sub button[data-who].on", (b) => b.length)) === 0 && (await page.$$eval(".map .pod.allin", (b) => b.length)) === 0 &&
+     (await page.$$eval(".map button.pod.can.ask", (b) => b.length)) === 5, "while the page asks, no seat is shown as all-in and the five seats on the map are ringed");
+  ok((await page.$eval("#chart", (e) => e.innerHTML)) === "" && /All-in: who\?/i.test(await page.$eval("#mini", (e) => e.innerText)), "no chart to a question; the bar at the top carries the question");
+  await page.click('#answer .whom button[data-who="3"]');
   x = await st();
-  ok(JSON.stringify(x.who) === "[3]", "all-in from the button only: " + JSON.stringify(x.who));
+  ok(JSON.stringify(x.who) === "[3]" && x.named === "allin:3" && !(await asking()), "all-in from the button only: the first tap names the seat, and does not add it to a guess: " + JSON.stringify([x.who, x.named]));
+  ok((await page.$$eval(".sub button[data-who].on", (b) => b.map((e) => e.innerText).join())) === "BTN" && (await page.$$eval(".map .pod.allin", (b) => b.length)) === 1 &&
+     (await page.$$eval(".map button.pod.ask", (b) => b.length)) === 0, "the seat that was tapped is the one shown");
   s = await slab();
   ok(/BB against a BTN all-in/.test(s) && /A call needs\s*\d+%/.test(s) && /By chips alone\s*\d+%/.test(s), "what a call needs, with the prizes and without: " + s.slice(0, 60));
   const need = +/A call needs\s*(\d+)%/.exec(s)[1], chips = +/By chips alone\s*(\d+)%/.exec(s)[1];
@@ -139,21 +149,31 @@ function directCalls(st, size) {
   /* a raise, a caller, its size */
   await page.click('button[data-set=\'{"line":"raise"}\']');
   x = await st();
-  ok(x.line === "raise" && x.who.length === 1, "a raise has one raiser: " + JSON.stringify(x.who));
+  ok(x.line === "raise" && x.who.length === 1 && x.named == null && (await asking()), "a raise has one raiser, and the page asks who: " + JSON.stringify([x.who, x.named]));
+  s = await slab();
+  ok(/WHO RAISED\?/i.test(s) && (await page.$$eval('.sub button[data-who].on, .sub button[data-caller]', (b) => b.length)) === 0, "who raised? No seat is chosen, and no callers are offered yet: " + s.slice(0, 80));
   await page.click('.sub button[data-who="2"]'); await page.click('button[data-caller="3"]'); await page.click('button[data-set=\'{"size":2.5}\']');
+  x = await st();
+  ok(x.named === "raise:2,3" && !(await asking()), "the raiser was named, and his caller with him: " + JSON.stringify([x.who, x.named]));
   s = await slab();
   ok(/CO raise to 2.5bb, BTN called/.test(s) && /The call's price\s*\d+%/.test(s), "a raise and a caller: " + s.slice(0, 90));
   await same("against a raise and a caller");
   /* limpers */
   await page.click('button[data-set=\'{"line":"limp"}\']');
   s = await slab();
-  ok(/only called/.test(s), "behind a limper: " + s.slice(0, 70));
+  ok(/WHO CALLED\?/i.test(s) && (await asking()), "limpers: who called? " + s.slice(0, 70));
+  await page.click('#answer .whom button[data-who="4"]');
+  s = await slab();
+  ok(/BB behind SB, who only called/.test(s), "behind a limper: " + s.slice(0, 70));
   const limp = await codes();
   ok(limp.every((c) => c === "CHECK" || c === "ALLIN"), "the big blind behind a limper checks or moves in, never folds");
   await same("behind a limper");
 
-  /* the kinds of player */
+  /* the kinds of player, first in from the button.  (Another seat of your own: the small blind who called is
+     not before the button, and a line that would now be a question goes.) */
   await page.click('.seats button[data-set=\'{"seat":3}\']');
+  x = await st();
+  ok(x.line === "open" && x.named == null && !(await asking()), "another seat of your own: what was said of a seat that is no longer before you goes, and the page does not ask about it: " + JSON.stringify([x.line, x.who, x.named]));
   await settle();
   const count = async () => (await codes()).filter((c) => c === "ALLIN").length;
   const before = await count();
@@ -496,16 +516,21 @@ function directCalls(st, size) {
   await page.click("#btn-next");
   r = await rec();
   ok(r.cur.hands.length === 4 && r.cur.hands[3].did === "FOLD" && r.cur.hands[3].hand === "92o" && r.cur.hands[3].no === 4, "... and it is put away again: " + JSON.stringify(r.cur.hands[3]));
-  /* the big blind: the page's first guess of what happened is not a choice; a tap is */
+  /* the big blind: the page asks who moved all-in.  A hand that is put away before it is told says so, and has
+     no answer (page 11 kept its own guess, the small blind, with the answer to it) */
   x = await st();
-  ok(x.seat === 5 && x.line === "allin" && JSON.stringify(x.who) === "[4]" && x.stacks[5] === 16, "the big blind comes round with its stack: " + JSON.stringify([x.seat, x.line, x.who, x.stacks]));
+  ok(x.seat === 5 && x.line === "allin" && JSON.stringify(x.who) === "[4]" && x.stacks[5] === 16 && (await asking()), "the big blind comes round with its stack, and with the question: " + JSON.stringify([x.seat, x.line, x.who, x.stacks]));
   await tapCards(2, 3, false);
   await settle();
+  ok(!(await page.$(".played")) && /WHO MOVED ALL-IN\?/i.test(await slab()), "while the page asks there is no answer to set a play against: the row You played waits");
   await page.click("#btn-next");
   r = await rec(); h = r.cur.hands[4];
-  ok(h.hand === "QJo" && h.line === "allin" && JSON.stringify(h.who) === "[4]" && !h.set, "the page's first guess for the big blind is not marked as chosen: " + JSON.stringify(h));
+  ok(h.hand === "QJo" && h.line === "allin" && JSON.stringify(h.who) === "[4]" && !h.set && h.asked === true && h.page === null && !h.none && (await page.evaluate(() => window.MenloSix.owed().length)) === 0,
+     "a hand put away while the page asks: marked so, not marked as chosen, no answer, and none is owed: " + JSON.stringify(h));
   await page.click('#rec [data-rec="back"]');
-  await page.click('.sub button[data-who="3"]'); await page.click('.sub button[data-who="4"]');
+  x = await st();
+  ok(x.r1 === 2 && x.r2 === 3 && x.seat === 5 && (await asking()), "taken back, the page asks again: " + JSON.stringify([x.line, x.who, x.named]));
+  await page.click('.sub button[data-who="3"]');
   await settle();
   await page.click('.played [data-rec="did:CALL"]');
   told = await words(".played");
@@ -599,12 +624,12 @@ function directCalls(st, size) {
   ok(!!r.cur && r.cur.buyin === 5 && x.n === 6 && x.stacks.every((v) => v === 15) && x.game === "x4" && x.r1 === null, "the next game starts from the wheel's stacks again, with the buy-in that was set");
   await wheel("x6");
   await page.click('.seats button[data-set=\'{"seat":2}\']');
-  await page.click('button[data-set=\'{"line":"raise"}\']'); await page.click('button[data-set=\'{"size":2.5}\']');
+  await page.click('button[data-set=\'{"line":"raise"}\']'); await page.click('#answer .whom button[data-who="1"]'); await page.click('button[data-set=\'{"size":2.5}\']');
   await tapCards(5, 5, false);
   await settle();
   await page.click('.played [data-rec="did:ALLIN"]');
   await page.click("#btn-next");
-  await page.click('.seats button[data-set=\'{"seat":5}\']'); await page.click('button[data-set=\'{"line":"limp"}\']');
+  await page.click('.seats button[data-set=\'{"seat":5}\']'); await page.click('button[data-set=\'{"line":"limp"}\']'); await page.click('.map button.pod[data-who="4"]');
   await tapCards(4, 6, false);
   await settle();
   const blind = await page.$$eval(".played .chip", (b) => b.map((e) => e.innerText));
@@ -847,11 +872,14 @@ function directCalls(st, size) {
   /* what is known of the hand on the page is in the store at once, and there after a reload */
   await page.click('button[data-set=\'{"line":"raise"}\']');
   ok(/^raise:\d/.test(JSON.parse(await kept("menlo.six.game.v1")).cur.pending.set), "that what happened was chosen by hand is in the store at once");
+  await page.click('#answer .whom button[data-who="1"]');
+  ok(JSON.parse(await kept("menlo.six.game.v1")).cur.pending.set === "raise:1" && JSON.parse(await kept("menlo.six.v2")).named === "raise:1", "... and so is the seat that was named");
   await settle();
   await page.click('.played [data-rec="did:CALL"]');
   await page.reload();
   await settle();
-  ok(!!(await page.$('.played [data-rec="did:CALL"].on')) && /^raise:\d/.test((await rec()).cur.pending.set), "... and is there after a reload, with the play that was said");
+  ok(!!(await page.$('.played [data-rec="did:CALL"].on')) && (await rec()).cur.pending.set === "raise:1" && (await st()).named === "raise:1" && !(await page.evaluate(() => window.MenloSix.asks())),
+     "... and is there after a reload, with the play that was said: the page does not ask again");
   await page.click("#btn-next");
   r = await rec(); h = r.cur.hands[0];
   ok(h.hand === "KK" && h.line === "raise" && h.set === true && h.did === "CALL" && h.game === "x8", "... and is put away with the hand: " + JSON.stringify([h.hand, h.line, h.set, h.did, h.game]));
@@ -1041,6 +1069,8 @@ function directCalls(st, size) {
     const hand = async (p, a, b) => { await cards(p, a, b); await p.click("#btn-next"); await calm(p); };
     const type = async (p, k, v) => { await p.click(`input[data-stack="${k}"]`); await p.keyboard.press("Control+A"); await p.keyboard.type(String(v)); };
     const chip = (patch) => `#inputs [data-set='${JSON.stringify(patch)}']`;
+    /* where the page asks who it was: the seat before one's own (page 11's guess), tapped in the question */
+    const tell = async (p) => { if (await p.evaluate(() => window.MenloSix.asks())) { await p.click(`#answer .whom button[data-who="${await p.evaluate(() => window.MenloSix.state().who[0])}"]`); await calm(p); } };
     const until = (p, f, arg) => p.waitForFunction(f, arg, {timeout: 10000}).then(() => true, () => false);
 
     /* the browser's store closes while the page is open: a read that fails is not an empty store */
@@ -1062,6 +1092,7 @@ function directCalls(st, size) {
       ok(w.games.length === 1 && !!w.cur && w.cur.hands.length === 3 && /not keeping the record/.test(await says(p, "#rec")),
          "a store that closes with the page open takes nothing from the window, and the page says that it is not keeping the record: " + JSON.stringify([w.games.length, w.cur && w.cur.hands.length]) + " " + (await says(p, "#rec")).slice(0, 120));
       await cards(p, 6, 7);
+      await tell(p);
       await p.click('.played [data-rec="did:FOLD"]');
       w = await held(p);
       ok(w.games.length === 1 && w.cur.hands.length === 3 && Object.values(w.cur.pending.did).join() === "FOLD", "... whatever is tapped: " + JSON.stringify([w.games.length, w.cur.hands.length, w.cur.pending.did]));
@@ -1354,13 +1385,20 @@ function directCalls(st, size) {
       await p.click("#btn-next");
       await calm(p);
       hs = (await held(p)).cur.hands;
-      ok(guess.line === "allin" && hs[1].line === "allin" && hs[1].set === undefined, "... nor is the page's own guess for the big blind, after Nobody in was tapped for another seat: " + JSON.stringify([guess.line, guess.who, hs[1].set]));
+      ok(guess.line === "allin" && hs[1].line === "allin" && hs[1].set === undefined && hs[1].asked === true && hs[1].page === null,
+         "... nor is the page's own guess for the big blind, after Nobody in was tapped for another seat: the page had asked, and says so: " + JSON.stringify([guess.line, guess.who, hs[1].set, hs[1].asked]));
       await p.click(chip({seat: 3})); await p.click(chip({line: "raise"}));
       await cards(p, 3, 3);
       await p.click("#btn-next");
       await calm(p);
       hs = (await held(p)).cur.hands;
-      ok(hs[2].line === "raise" && hs[2].set === true, "... and a line that was chosen and stands is: " + JSON.stringify([hs[2].line, hs[2].set]));
+      ok(hs[2].line === "raise" && hs[2].set === undefined && hs[2].asked === true && hs[2].page === null, "... nor a line that was chosen without the seat it came from: " + JSON.stringify([hs[2].line, hs[2].set, hs[2].asked]));
+      await p.click(chip({seat: 3})); await p.click(chip({line: "raise"})); await p.click('#answer .whom button[data-who="1"]');
+      await cards(p, 3, 3);
+      await p.click("#btn-next");
+      await calm(p);
+      hs = (await held(p)).cur.hands;
+      ok(hs[3].line === "raise" && hs[3].set === true && hs[3].asked === undefined && JSON.stringify(hs[3].who) === "[1]", "... and a line that was chosen with its seat, and stands, is: " + JSON.stringify([hs[3].line, hs[3].who, hs[3].set]));
 
       /* a small raise put away before the game after the raise was solved says afterwards whether it calls an all-in */
       const fresh6 = {game: "x4", n: 6, seat: 3, stacks: [15, 15, 15, 17, 15, 15], prof: ["unknown", "unknown", "unknown", "unknown", "unknown", "unknown"], line: "open", who: [], size: 2};
@@ -1399,8 +1437,8 @@ function directCalls(st, size) {
       await p.reload();
       await calm(p); await idle(p);
       const late = (await held(p)).games.slice(-1)[0];
-      ok(late.hands.every((x) => !x.hand || x.page) && late.edited >= late.ended && /1 game since (the file was last taken|they were last copied)/.test(await says(p, "#games")),
-         "an answer that comes to a game that is over: the game says when it changed, and the page says that the file is behind: " + JSON.stringify([late.edited >= late.ended, (await says(p, "#games")).match(/\d+ games? since[^.]*\./)]));
+      ok(late.hands.every((x) => !x.hand || x.page || x.asked) && late.hands.filter((x) => x.asked).length === 2 && late.hands.every((x) => !(x.asked && x.page)) && late.edited >= late.ended && /1 game since (the file was last taken|they were last copied)/.test(await says(p, "#games")),
+         "an answer that comes to a game that is over: the game says when it changed, and the page says that the file is behind (the two hands the page had asked about stay without one): " + JSON.stringify([late.edited >= late.ended, (await says(p, "#games")).match(/\d+ games? since[^.]*\./)]));
       await ctx.close();
     }
 

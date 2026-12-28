@@ -634,6 +634,46 @@ test("a record: an answer that only one copy of a game has goes over to the copy
   assert.strictEqual(R.merge([[none], [asked]])[0].hands[2].none, true);
 });
 
+test("a record: where the page asked who it was and was not told, the hand says so and has no answer", () => {
+  const table = {game: "x4", n: 6, stacks: [15, 15, 15, 15, 15, 15], kinds: [U, U, U, U, U, U], no: 1, t: 2000, size: 2};
+  const answer = R.answer({play: "CALL", delta: 0.1, close: false, line: "allin"});
+  /* whatever else the page holds of the hand: no answer, no mark that the seats were chosen, nothing to decide not said */
+  const blind = R.hand(Object.assign({seat: 5, hand: "K3o", line: "allin", who: [4], asked: true, set: true, page: answer, none: true, did: "CALL"}, table));
+  assert.deepStrictEqual([blind.asked, blind.page, "set" in blind, "none" in blind, blind.who, blind.did], [true, null, false, false, [4], "CALL"]);
+  assert.strictEqual(R.judge(blind), null, "no answer: nothing to set the play against");
+  /* in the big blind the all-in itself is the page's first guess; in another seat the line was chosen */
+  assert.strictEqual(R.words(blind), "BB of 6 \u00b7 15bb \u00b7 K3o \u00b7 not said what happened; you: call");
+  const words = (o) => R.words(R.hand(Object.assign({hand: "K3o", asked: true}, table, o)));
+  assert.strictEqual(words({seat: 3, line: "allin", who: [2]}), "BTN of 6 \u00b7 15bb \u00b7 K3o \u00b7 an all-in, not said whose");
+  assert.strictEqual(words({seat: 3, line: "raise", who: [2], size: 2.5}), "BTN of 6 \u00b7 15bb \u00b7 K3o \u00b7 a raise to 2.5bb, not said whose");
+  assert.strictEqual(words({seat: 3, line: "limp", who: [2]}), "BTN of 6 \u00b7 15bb \u00b7 K3o \u00b7 callers, not said who");
+  assert.strictEqual(words({seat: 1, line: "re_allin", who: [5]}), "HJ of 6 \u00b7 15bb \u00b7 K3o \u00b7 you raised to 2bb, an all-in, not said whose");
+  /* first in nobody is asked about */
+  const open = R.hand(Object.assign({seat: 2, hand: "K3o", line: "open", who: [], asked: true, page: answer}, table));
+  assert.ok(!("asked" in open) && open.page === answer);
+  /* a game with such a hand is as the page writes it; the mark beside an answer or a choice is not */
+  const g = R.newGame({now: 1000, zone: 0, page: 12, game: "x4", prizes: X4, rnd: 0.3});
+  g.hands.push(blind);
+  R.finish(g, {now: 5000, place: 4});
+  assert.deepStrictEqual(R.problems([g], {kinds: KINDS, wheels: WHEELS}), []);
+  assert.ok(R.sound(g));
+  const bent = (change) => { const c = JSON.parse(JSON.stringify(g)); change(c.hands[0]); return R.problems([c]).join(" | "); };
+  for (const change of [(h) => { h.page = answer; }, (h) => { h.set = true; }, (h) => { h.none = true; }]) assert.match(bent(change), /hand 1: the page asked who it was, and nobody was in, or the seats were chosen, or there is an answer/);
+  assert.match(bent((h) => { h.asked = "yes"; }), /hand 1: the mark that the page asked who it was/);
+  /* an answer that another copy has (a page before this one worked its guess out) does not go over to it */
+  const other = JSON.parse(JSON.stringify(g));
+  delete other.hands[0].asked;
+  other.hands[0].page = answer;
+  assert.strictEqual(R.merge([[other], [g]])[0].hands[0].page, null);
+  assert.strictEqual(R.merge([[other], [g]])[0].hands[0].asked, true);
+  /* the reader: nothing to ask again, and the summary says how many such hands there are */
+  const a = Games.again([g]);
+  assert.deepStrictEqual([a.asked, a.unsaid, a.filled.length, a.skipped], [0, 1, 0, 0]);
+  assert.match(Games.sum([g]).join("\n"), /In 1 the page asked who had moved all-in, raised or called and was not told: it gave no answer there\./);
+  assert.match(Games.hands([g], {}).join("\n"), /K3o \u00b7 not said what happened; you: call/);
+  assert.doesNotMatch(Games.sum([aGame()]).join("\n"), /the page asked who/);
+});
+
 test("the reader of the page's files: what the games came to, and every hand on a line", () => {
   const games = [aGame(), R.place(aGame({later: 3600000, rnd: 0.1}), 5)], text = Games.sum(games).join("\n");
   assert.match(text, /^2 games, 2026-12-27 \(x4 2\)/);
