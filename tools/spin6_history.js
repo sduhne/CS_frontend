@@ -637,6 +637,19 @@ function tally(spots) {
   return t;
 }
 
+/* First in: the all-ins against the hands the solved game moves in with there.  -> {inn, other, solid, ratio,
+   error}, or null where the solved game moves in with nothing.  error: what chance alone does to the ratio when
+   the players hold the solved width (one standard error). */
+const LATE = new Set(["CO", "BTN", "SB"]);
+function width(spots) {
+  let inn = 0, other = 0, solid = 0, v = 0;
+  for (const x of spots) {
+    if (x.did === "IN") inn++; else if (x.did === "OTHER") other++;
+    solid += x.solid.width; v += x.solid.width * (1 - x.solid.width);
+  }
+  return solid > 1e-9 ? {inn, other, solid, ratio: inn / solid, error: Math.sqrt(v) / solid} : null;
+}
+
 /* ---------- a recorded game beside the hands ---------- */
 
 const ranksOf = (hand) => (hand ? hand.slice(0, 2) : null);
@@ -857,6 +870,17 @@ function showField(games, lists) {
     else out.push(`  Their calls of an all-in are those of players who play for chips ${calls.share.toFixed(2)} of the time, give or take ${calls.error.toFixed(2)} (${page}).`);
     if (calls.error > MARGIN) out.push(`  That margin is too wide to say anything. About ${Math.ceil(games.length * Math.pow(calls.error / MARGIN, 2))} games like these would bring it to ${MARGIN}.`);
   }
+  /* First in the two kinds move in with nearly the same hands, so this says nothing of play for chips.  It says
+     whether a first all-in is the solved range, which the page takes it to be when it prices a call. */
+  const opens = all.filter((x) => x.line === "open");
+  const first = width(opens), late = width(opens.filter((x) => LATE.has(x.pos))), early = width(opens.filter((x) => !LATE.has(x.pos)));
+  if (first) {
+    const of = (w) => `${w.ratio.toFixed(2)} (${w.inn} against ${w.solid.toFixed(1)})`;
+    out.push("", `  First in they moved all-in with ${first.ratio.toFixed(2)} times the hands of the solved game, give or take ${first.error.toFixed(2)} (${first.inn} all-ins where it has ${first.solid.toFixed(1)}` +
+                 (first.other ? `; ${plural(first.other, "more hand")} came in with a call or a small raise` : "") + ").");
+    if (late && early) out.push(`  From the cutoff, the button and the small blind: ${of(late)}; from the seats before them: ${of(early)}.`);
+    if (first.ratio + 2 * first.error < 1) out.push("  The page prices a call against the solved range. Where a first all-in comes from fewer hands than that, a call needs a better hand than the page says.");
+  }
   const shown = [];
   let both = 0, chips = 0, solid = 0, neither = 0;
   games.forEach((g, k) => {
@@ -931,7 +955,7 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {chart, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, tally, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
+module.exports = {chart, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, tally, width, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
                   showHands, showReview, showRecord, showField, showPace, KINDS};
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }

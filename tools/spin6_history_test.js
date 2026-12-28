@@ -510,7 +510,10 @@ test("the other players: the first thing each did in a hand, beside a solid play
                       /That margin is too wide to say anything\. About 1\d games like these would bring it to 0\.15\./,
                       /hand 13: BB of 3, 2\.4bb, BTN and SB all-in: +called with A6s +for chips only: a solid player folds it/,
                       /hand +7: HJ of 6, 4\.3bb, first in: +all-in with AJo +as a solid player does too/,
-                      /13 hands: 12 in both ranges, 1 for chips only, 0 in the solved range only, 0 in neither\./]) assert.ok(want.test(shown), `${want}\n${shown}`);
+                      /13 hands: 12 in both ranges, 1 for chips only, 0 in the solved range only, 0 in neither\./,
+                      /First in they moved all-in with 0\.83 times the hands of the solved game, give or take 0\.2\d \(10 all-ins where it has 12\.0; 2 more hands came in with a call or a small raise\)\./,
+                      /From the cutoff, the button and the small blind: 0\.57 \(5 against 8\.8\); from the seats before them: 1\.54 \(5 against 3\.3\)\./]) assert.ok(want.test(shown), `${want}\n${shown}`);
+  assert.ok(!/a call needs a better hand than the page says/.test(shown), "two games do not say that a first all-in comes from fewer hands");
   /* without the wheel nothing is counted: the first two hands of a game alone do not say it */
   assert.throws(() => H.field(H.gather(files(["history_1.txt"], {"history_1.txt": (t) => t.split(/\n\n+/).filter((b) => b.trim()).slice(-2).join("\n\n\n") + "\n"})).games[0]), /the wheel is not known/);
 });
@@ -533,6 +536,18 @@ test("the other players, counted: the share of play for chips that fits what the
   assert.ok(/They called an all-in more often than players who play for chips would have \(20 times against 12\.0\): as a share of play for chips that is 2\.00/.test(say(some(20, "IN", 0.1, 0.3).concat(some(20, "OUT", 0.1, 0.3)))));
   const many = say(some(160, "IN", 0.1, 0.3).concat(some(840, "OUT", 0.1, 0.3)));
   assert.ok(/play for chips 0\.30 of the time, give or take 0\.06/.test(many) && !/too wide/.test(many), many);
+  /* first in: the all-ins against the hands the solved game moves in with, late seats and early ones */
+  const opens = (n, did, pos, solid) => some(n, did, solid, solid, {line: "open", pos, told: "first in"});
+  const w = H.width(opens(3, "IN", "BTN", 0.5).concat(opens(1, "OTHER", "BTN", 0.5), opens(6, "OUT", "BTN", 0.5)));
+  assert.deepStrictEqual([w.inn, w.other], [3, 1]);
+  assert.ok(near(w.solid, 5) && near(w.ratio, 0.6) && near(w.error, Math.sqrt(10 * 0.25) / 5), JSON.stringify(w));
+  assert.strictEqual(H.width(opens(4, "OUT", "BTN", 0)), null, "where the solved game moves in with nothing there is no ratio");
+  const tight = say(opens(30, "IN", "SB", 0.6).concat(opens(70, "OUT", "SB", 0.6), opens(10, "IN", "UTG", 0.2), opens(40, "OUT", "UTG", 0.2)));
+  for (const want of [/First in they moved all-in with 0\.57 times the hands of the solved game, give or take 0\.08 \(40 all-ins where it has 70\.0\)\./,
+                      /From the cutoff, the button and the small blind: 0\.50 \(30 against 60\.0\); from the seats before them: 1\.00 \(10 against 10\.0\)\./,
+                      /Where a first all-in comes from fewer hands than that, a call needs a better hand than the page says\./]) assert.ok(want.test(tight), `${want}\n${tight}`);
+  const asSolved = say(opens(60, "IN", "SB", 0.6).concat(opens(40, "OUT", "SB", 0.6)));
+  assert.ok(/First in they moved all-in with 1\.00 times/.test(asSolved) && !/a call needs a better hand/.test(asSolved) && !/From the cutoff/.test(asSolved), asSolved);
   /* the cards that were shown, by the two ranges */
   const cards = say([["AA", true, true], ["K2o", false, true], ["J9s", true, false], ["72o", false, false]].map(([c, a, b], i) =>
     Object.assign(some(1, "IN", 0.1, 0.3)[0], {no: i + 1, cards: c, solid: {width: 0.1, plays: a}, chips: {width: 0.3, plays: b}})).concat(some(1, "OUT", 0.1, 0.3, {cards: "QQ"})));
