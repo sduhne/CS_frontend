@@ -264,7 +264,7 @@ into two attributes as it is (`data-rec="open:..."` and `data-gnote`), where
 the record's own check asks only that it is text; only this page writes
 those ids.
 
-Page 12 (commit 705aa4c) was asked for in the Menlo Gaming session on 28
+Page 12 (commit f2f9e3b) was asked for in the Menlo Gaming session on 28
 December 2026, with the hashes of its 23 files. It is not up as this is
 written: until that session reports the swap, the live page is page 11.
 What it changes: the page asks who moved all-in, raised or called where page
@@ -279,5 +279,29 @@ needs nothing else; the page asks only for its own files, with the `?v=12`
 marks. The browser's store keeps its names: page 12 reads what page 11 kept,
 and page 11's `record.js` reads a game recorded by page 12 as sound (tried
 in Node with both files), so a swap back loses no game. Checked here in
-headless Chromium on Linux only: 378 checks through the page's buttons,
+headless Chromium on Linux only: 390 checks through the page's buttons,
 random taps while games are recorded, 33 unit tests.
+
+A first commit of page 12 (705aa4c) was put to that session earlier the
+same day. It compared the 23 hashes, read the whole change, staged the
+folder beside the live one (06:10 UTC) and tried the page in a preview at
+phone width before asking the owner. There it found a flaw: with an all-in
+said to be the first seat's and the user in the big blind, the x on the
+small blind's row made the page answer "against a button all-in" with no
+question. The page had kept the seats as said because there were as many
+as before, though the player had moved behind the user. This session asked
+for the swap to be held; the owner had not answered yet, and 705aa4c was
+never served. f2f9e3b differs from it in one file (`six/six.js`): the seats
+stay said only where they are the same seats, and twelve checks take a
+player off while a line is on the page.
+
+By that session's word f2f9e3b was fetched fresh, its 23 hashes compared,
+the change read, and its own case tried again in a preview (the page now
+asks "Who moved all-in?" and answers once it is told; a seat that is still
+before the user stays said). It was staged beside the live folder on 28
+December 2026 between 06:45:26 and 06:45:42 UTC
+(`/opt/menlo-guide.new_f2f9e3b`), and the staged folder of 705aa4c was
+removed. The owner had been asked and had not answered as this is written.
+Not checked there: the second case (a seat that was never tapped), the page
+signed in on the live address or on a phone, and a swap back to page 11
+with a game of page 12 in the store.

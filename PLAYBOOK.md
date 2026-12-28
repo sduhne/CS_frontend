@@ -1999,6 +1999,14 @@ Two things the first review found wrong with a table typed in a hurry, put right
   GGPoker seats it ("The game": the button moves to the next player still in, and the two after it post
   the blinds). So the order at the table is Next hand, then the x. Before page 12 the x could leave the
   page's button one seat off the table's.
+- **A player out while a line is on the page** (the x before Next hand, out of that order). What was said
+  of the seats goes with the players: an all-in stays with the player who made it, in his new seat. A
+  player who now sits behind the user cannot have moved in before them (the small blind is taken off, the
+  big blind is the small blind next, and the first seat the big blind): the page drops him and asks again.
+  A seat that was never tapped, because only one could be meant, is not the user's word after the x
+  either. The first commit of page 12 compared how many seats there were, not which, so the page's own
+  guess could stand as said and be answered with no question. The preview on the server found it before
+  the page went up, and the page was corrected first.
 - **The clock** counts the hands of a level by the pace of the hand histories ("The blinds on the page").
 
 ### Recording a game
@@ -2394,8 +2402,12 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (half 
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 378 checks); at seventeen of them all
-  169 answers on the page are compared with the coach asked directly.
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 390 checks); at seventeen of them all
+  169 answers on the page are compared with the coach asked directly. Twelve of the checks take a player
+  off the table while a line is on the page (a named seat that stays before the user, one that ends up
+  behind, the named player himself, two all-ins, a raise with its caller, a seat that was never tapped).
+  They were written after the preview on the server had found the page answering its own guess there;
+  against the page as it was then, four of them fail.
   `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver, the coach and the record to
   thirty-three properties, among them that a player who plays for chips holds the ranges of the game solved
   for chips, and that the answer against an unknown player is the best reply to the two solutions mixed
@@ -2426,6 +2438,14 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (half 
   with two windows and two on the one-file page, four of them after the clock was changed, 2,617 taps,
   52 games finished, 262 recorded answers asked again, each the coach's, and 43 hands put away while the
   page asked who it was, each without an answer.
+  Those runs did not find what the preview on the server found: they could not see whose word a seat is.
+  The taps now take a player off more often while a line is on the page, and after every such tap the
+  seats that were said are held to their players by the order round the table: nothing is said after the x
+  that was not said before it, and what was said of players who can still have done it is still said.
+  Against the page as it was, four runs of eight found it, eight times, in both of its forms. On the
+  corrected page seven runs, five of them with that rule, one with two windows and two on the one-file
+  page: 2,185 taps, 41 games finished, 217 recorded answers asked again, each the coach's, 139 players
+  taken off, none failed.
 - **The blinds.** The list was read level by level off GGPoker's table as printed in 2022 and off the
   other site's table of today (both are pictures). The tests take a starting stack through twelve levels
   to the tenth of a big blind, every wheel's first level, stacks between two levels, deeper than a game

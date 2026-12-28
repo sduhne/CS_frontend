@@ -472,6 +472,11 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   - A player out: the x leaves the button with the player who has it. At the table the order is Next hand,
     then the x; the button then sits where GGPoker puts it (with the next player still in, whoever went
     out; the two players after it post the blinds).
+  - The x while a line is on the page (out of that order): a seat that was tapped goes with its player.
+    Where that player now sits behind the user the page asks again, and the user may wonder why a seat
+    they had tapped is asked a second time: the table changed under the hand. A preview on the server
+    found the first commit of page 12 answering its own guess there; it was corrected before the page
+    went up.
 - **The blinds** (asked on 27 December 2026: "a button to raise blinds (or lower all stack proportionally)"
   and "a proper research of the real blinds ... so i can practice with the real conditions"). Under the
   wheel the page says the blinds ("40/80, level 5") and has two buttons. The playbook has the structure
@@ -716,7 +721,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 378 checks, seventeen of them all 169 answers against the
+  buttons in a browser (`tools/spin6_page_check.js`, 390 checks, seventeen of them all 169 answers against the
   coach asked directly; two games are recorded through the buttons, and every answer in their file is asked
   again in Node; `--third` and `--levels` run the recorder's later checks and the blinds' alone) and by
   random taps while games are recorded (`tools/spin6_page_fuzz.js`; the playbook has the runs); the simulator by its own check (its hand evaluator against a slow one, dealt
@@ -758,10 +763,13 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   hand history offered in its place: do not say it again. If they ask for help with keeping up while a
   game runs, the answer is that review, which needs no tap, and the drill between sessions.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 12, this
-  page (commit 705aa4c: the page asks who it was, a player out leaves the button where it is, the clock by
+  page (commit f2f9e3b: the page asks who it was, a player out leaves the button where it is, the clock by
   the pace of real games; 23 files, five of them changed), was asked for in the Menlo Gaming session on
   28 December 2026. Until that session says it is live, the site shows page 11: say so, and that the
-  Artifact has page 12. Page 11 (commit 5a7998b: a game can be recorded, and the blinds; `six/record.js`
+  Artifact has page 12. A first commit (705aa4c) was staged there and held back: that session's preview
+  found the page answering its own guess after a player was taken off mid-hand, and f2f9e3b puts it
+  right. By that session's word f2f9e3b is staged beside the live folder since 28 December, 06:45 UTC
+  (23 of 23 hashes, its own case tried again in a preview) and waits for the owner's word there. Page 11 (commit 5a7998b: a game can be recorded, and the blinds; `six/record.js`
   was new) is live there since 28 December 2026, 01:45 UTC, on the owner's word in the Menlo Gaming
   session, which had compared the files (23 of 23), looked at the page in a preview and put the folder
   beside the live one the day before. If the user's page says page 11, it answers an all-in, a raise or a
