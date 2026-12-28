@@ -263,3 +263,21 @@ in `six/six.js`). And a game's id read back from the browser's store goes
 into two attributes as it is (`data-rec="open:..."` and `data-gnote`), where
 the record's own check asks only that it is text; only this page writes
 those ids.
+
+Page 12 (commit 705aa4c) was asked for in the Menlo Gaming session on 28
+December 2026, with the hashes of its 23 files. It is not up as this is
+written: until that session reports the swap, the live page is page 11.
+What it changes: the page asks who moved all-in, raised or called where page
+11 answered its own guess (the seat before the player's); a player taken off
+the table leaves the button with the player who has it; the blinds clock
+counts the hands of a level by the pace of the owner's own games; and the
+two small things above are done (the day reads "27 Dec, 15:19" in every
+browser, and a game's id is escaped wherever it goes into an attribute).
+Against page 11 five files change (`index.html`, `six/six.js`,
+`six/six.css`, `six/coach.js`, `six/record.js`) and none is new. The server
+needs nothing else; the page asks only for its own files, with the `?v=12`
+marks. The browser's store keeps its names: page 12 reads what page 11 kept,
+and page 11's `record.js` reads a game recorded by page 12 as sound (tried
+in Node with both files), so a swap back loses no game. Checked here in
+headless Chromium on Linux only: 378 checks through the page's buttons,
+random taps while games are recorded, 33 unit tests.
