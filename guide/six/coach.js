@@ -586,15 +586,20 @@
   /* What a round of folding costs: the stack when the big blind reaches the seat, and back in the same seat a
      round later, in the big blinds of that moment.  place: the seat's turn in the order of play (n - 1 the big
      blind, n - 2 the small blind); every hand it moves one turn earlier, and the first seat becomes the big
-     blind.  A level lasts so many hands (timed levels: about 1.5 hands a minute with six players, more with
-     fewer; nobody publishes how many hands a minute are dealt).
+     blind.  A level lasts so many hands (timed levels: by the hands a minute below).
      at: where the blinds are in the list of levels (blindsOf).  The levels that follow are then the game's
      own: from 10/20 the next four are 1.5, 1.33, 1.5 and 1.33 times the one before, from 40/80 on a quarter
      more at most.  How far into its level the game is, is not known: every hand to come is counted at the
      blinds it has on average.  Without at, every level is taken as 1.28 times the one before, the average of
      the list's first twelve levels. */
   const GROWTH = 1.28;
-  const handsALevel = (game, n) => { const g = GAMES[game] || GAMES.x4; return g.hands || g.minutes * (1.5 + 0.35 * (6 - n)); };
+  /* Hands a minute by the players at the table, as GGPoker's own hand histories had them: thirteen games of
+     December 2026, 231 hands timed from the start of one to the start of the next (six players 63 hands, five
+     48, four 33, three 57, heads-up 30).  Nobody publishes the figure.  Until page 12 a guess stood here: 1.5
+     with six players, rising to 2.9 heads-up. */
+  const HANDS_A_MINUTE = [5.5, 5.5, 5.5, 4.2, 3.0, 2.4, 1.9];
+  const handsAMinute = (n) => HANDS_A_MINUTE[Math.max(2, Math.min(6, Math.round(n)))];
+  const handsALevel = (game, n) => { const g = GAMES[game] || GAMES.x4; return g.hands || g.minutes * handsAMinute(n); };
   function clock(stack, n, place, game, at) {
     const per = handsALevel(game, n);
     const level = at == null ? (j) => { const k = Math.floor(j / per); return Math.pow(GROWTH, k) * (1 + (GROWTH - 1) * (j / per - k)); }
@@ -609,5 +614,5 @@
     return {hands: toBlind, atBlind: Math.max(0, atBlind), round: Math.max(0, chips / level(n)), gone: chips <= 0, per};
   }
 
-  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, blindsOf, blindAt, NAMES};
+  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, handsAMinute, blindsOf, blindAt, NAMES};
 });

@@ -47,7 +47,8 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     const s = await page.evaluate(() => {
       const r = window.MenloSix.record(), get = (n) => { try { return JSON.parse(localStorage.getItem(n)); } catch (e) { return "unreadable"; } };
       return {rec: JSON.parse(JSON.stringify(r)), now: get("menlo.six.game.v1"), games: get("menlo.six.games.v1"), state: JSON.parse(JSON.stringify(window.MenloSix.state())),
-              owed: window.MenloSix.owed(),
+              owed: window.MenloSix.owed(), asking: window.MenloSix.asks(), slab: !!document.querySelector("#answer .slab.asking"), whom: document.querySelectorAll("#answer .whom button[data-who]").length,
+              played: !!document.querySelector(".played:not(.view) .chip"),
               text: window.MenloSix.text(), bar: document.querySelector("#rec").innerText.replace(/\s+/g, " ").trim(), drill: document.querySelector("#btn-drill").innerText.trim(),
               odd: (document.querySelector("#guide").innerText.match(/undefined|NaN|\[object|null/) || [null])[0],
               wide: document.documentElement.scrollWidth - window.innerWidth};
@@ -56,6 +57,11 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     if (s.odd) fail("the page says " + s.odd);
     if (s.wide > 0) fail("the page is wider than the window by " + s.wide);
     if (rec.lostGames || rec.lostNow) fail("a write failed");
+    /* where more than one seat can be meant and none was tapped the page asks, and answers nothing (page 12) */
+    if (s.asking !== s.slab) fail(s.asking ? "the page has a question to ask, and shows none" : "the page shows a question, and has none to ask");
+    if (s.asking && s.whom < 2) fail("the page asks who it was, and offers " + s.whom + " seats");
+    if (s.asking && s.played) fail("the page asks who it was, and asks what was played as well");
+    if (s.asking && (state.line === "open" || state.drill)) fail("the page asks who it was " + (state.drill ? "in the drill" : "where nobody is in"));
     /* the store holds what the window holds, and what is known of the hand on the page with it */
     const bare = (g) => { if (!g) return g; const c = Object.assign({}, g); delete c.pending; return c; };
     const stored = s.now === null ? null : s.now && s.now.cur;
@@ -98,7 +104,9 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     /* every hand with cards has its answer, or the page still owes it, or there was nothing to decide there */
     for (const g of (rec.cur ? [rec.cur] : []).concat(rec.games)) for (const q of g.hands) {
       const key = g.id + ":" + q.no;
-      if (!q.hand || q.page || s.owed.includes(key) || looked.has(key + ":" + q.t)) continue;
+      /* a hand put away while the page asked who it was has no answer, and says so */
+      if (q.asked && (q.page || q.set || q.line === "open")) fail(`hand ${q.no} of ${g.id} says the page asked who it was, and ` + (q.page ? "has an answer" : q.set ? "that the line was chosen" : "nobody was in"));
+      if (!q.hand || q.page || q.asked || s.owed.includes(key) || looked.has(key + ":" + q.t)) continue;
       looked.add(key + ":" + q.t);
       const now = Games.askAgain(q);
       if (q.none ? now !== null : true) fail(`hand ${q.no} of ${g.id} ${q.none ? "says there was nothing to decide, and the coach has an answer" : "has no answer and none is owed"}: ` + Record.words(q) + "\n      " + JSON.stringify(q) + "\n      owed: " + s.owed.join(" "));
@@ -162,7 +170,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     else if (r < 0.56) done = await tap("#btn-reset", "reset or undo");
     else if (r < 0.60) done = await tap('button[data-out]', "a player out");
     else if (r < 0.63) done = await tap('button[data-act="more"], button[data-act="fewer"]', "players");
-    else if (r < 0.68) done = await tap('.sub button[data-who], button[data-caller], button[data-set*="line"], button[data-set*="size"]', "what happened");
+    else if (r < 0.68) done = await tap('.sub button[data-who], #answer .whom button[data-who], .map button.pod[data-who], button[data-caller], button[data-set*="line"], button[data-set*="size"]', "what happened");
     else if (r < 0.72) done = await tap('button[data-set*="game"]', "wheel");
     else if (r < 0.76) done = await tap('.seats button[data-set*="seat"]', "seat");
     else if (r < 0.80) done = await tap('button[data-prof], button[data-all]', "kind");
@@ -176,7 +184,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     await hold();
   }
   await settle();
-  await page.waitForFunction(() => { const r = window.MenloSix.record(), has = (q) => !q.hand || q.page || q.none; return (!r.cur || r.cur.hands.every(has)) && r.games.every((g) => g.hands.every(has)); }, null, {timeout: 120000}).catch(() => fail("an answer that was owed never came"));
+  await page.waitForFunction(() => { const r = window.MenloSix.record(), has = (q) => !q.hand || q.page || q.none || q.asked; return (!r.cur || r.cur.hands.every(has)) && r.games.every((g) => g.hands.every(has)); }, null, {timeout: 120000}).catch(() => fail("an answer that was owed never came"));
   const end = await hold();
   /* every answer in the file, asked again of the coach in Node */
   const file = JSON.parse(end.text), hands = file.games.reduce((a, g) => a + g.hands.filter((q) => q.hand).length, 0);
@@ -184,7 +192,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
   if (again.moved.length) fail(`${again.moved.length} recorded answers are not the coach's: ` + JSON.stringify(again.moved.slice(0, 3)));
   if (again.filled.length) fail(`${again.filled.length} hands with cards have no answer in the file: ` + JSON.stringify(again.filled.slice(0, 3)));
   console.log(`seed ${seed0}${TWO ? ", two windows (" + switched + " changes of window)" : ""}: ${log.length} taps, ${started} games started, ${finished} finished, ${put} hands put away; kept ${file.games.length} games with ${hands} hands with cards` +
-              `${nothing ? " (" + nothing + " times nothing to decide)" : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer (${Date.now() - t} ms); ${fails.length} failed`);
+              `${nothing ? " (" + nothing + " times nothing to decide)" : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer${again.unsaid ? ", " + again.unsaid + " where the page had asked who it was" : ""} (${Date.now() - t} ms); ${fails.length} failed`);
   await browser.close();
   process.exit(fails.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

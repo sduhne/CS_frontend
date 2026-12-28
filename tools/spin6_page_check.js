@@ -1486,7 +1486,7 @@ function directCalls(st, size) {
       const {ctx, p} = await room();
       let row = await says(p, ".blinds"), hint = await says(p, ".blinds + .subhint");
       ok(/^BLINDS 10\/20 level 1\b/i.test(row) && (await off(p, "blinds-down")) && !(await off(p, "blinds-up")), "six stacks of 15bb in a x4 game are the first level, and there is no step back from it: " + row);
-      ok(/1,800 chips in play, yours about 300\. Blinds up counts every stack at 15\/30 \(\u00d70\.67\)\. A level lasts 1 minute: 1 or 2 hands with 6 players\./.test(hint), "... and the line under it says what is in play and what the button does: " + hint);
+      ok(/1,800 chips in play, yours about 300\. Blinds up counts every stack at 15\/30 \(\u00d70\.67\)\. A level lasts 1 minute: about 2 hands with 6 players\./.test(hint), "... and the line under it says what is in play and what the button does: " + hint);
       /* a starting stack through the levels, as the game counts it, and back to the tenth */
       const seen = [], names = [];
       for (let i = 0; i < 7; i++) { await up(p); seen.push((await table(p)).stacks[0]); names.push((await says(p, ".blinds .lvl")).replace(/ level \d+$/, "")); }
@@ -1527,7 +1527,7 @@ function directCalls(st, size) {
       /* stacks between two levels: the page says so, and a step lands on a level of the list */
       await put(p, {n: 3, seat: 0, stacks: [9, 6, 5], game: "x4", line: "open", who: []});
       row = await says(p, ".blinds .lvl"); hint = await says(p, ".blinds + .subhint");
-      ok(row === "40/80 to 50/100 between levels 5 and 6" && /yours about 810\. Blinds up counts every stack at 50\/100 \(\u00d70\.90\)\. A level lasts 1 minute: 2 or 3 hands with 3 players\./.test(hint), "three players with 9, 6 and 5bb are between two levels: " + row + " | " + hint);
+      ok(row === "40/80 to 50/100 between levels 5 and 6" && /yours about 810\. Blinds up counts every stack at 50\/100 \(\u00d70\.90\)\. A level lasts 1 minute: about 4 hands with 3 players\./.test(hint), "three players with 9, 6 and 5bb are between two levels: " + row + " | " + hint);
       await up(p);
       st = await table(p);
       ok(JSON.stringify(st.stacks) === "[8.1,5.4,4.5]" && (await says(p, ".blinds .lvl")) === "50/100 level 6", "... and Blinds up puts them at the next one: " + JSON.stringify(st.stacks));

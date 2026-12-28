@@ -345,7 +345,7 @@ function playHand(S, names, seed, memo, base, tally) {
   else { let b = S.button; do { b = (b + 1) % 6; } while (!(S.chips[b] > 0)); S.button = b; }
   S.hand++;
   if (g.hands) { S.levelHands++; if (S.levelHands >= g.hands) { S.level++; S.levelHands = 0; } }
-  else { S.minutes += 1 / (1.5 + 0.35 * (6 - n)); S.level = Math.floor(S.minutes / g.minutes + 1e-9); }
+  else { S.minutes += 1 / Coach.handsAMinute(n); S.level = Math.floor(S.minutes / g.minutes + 1e-9); }
   return {n, mask, start, order, fin};
 }
 /* play on until the game is over, or until stopAt players or fewer are left */

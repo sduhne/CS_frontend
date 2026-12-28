@@ -311,9 +311,14 @@ test("the blinds are read off the stacks, and a step goes to the next level of G
 });
 
 test("the blinds clock with the game's own levels: steep at the start of a game, flatter later", () => {
-  /* the button of six at the start of a x4 game: a level is a minute, about a hand and a half */
+  /* hands a minute by the players at the table, as the hand histories had them; a level in hands */
+  assert.deepStrictEqual([6, 5, 4, 3, 2].map(Coach.handsAMinute), [1.9, 2.4, 3.0, 4.2, 5.5]);
+  assert.ok(Math.abs(Coach.handsALevel("x4", 6) - 1.9) < 1e-9 && Math.abs(Coach.handsALevel("x6", 3) - 8.4) < 1e-9 && Coach.handsALevel("x20", 4) === 10);
+  /* the button of six at the start of a x4 game: a level is a minute, 1.9 hands.  The big blind comes in the
+     fifth hand, 4 / 1.9 levels on: 40/19 times the blinds of now, so 15bb are 15 * 19 / 40.  It costs that
+     and the small blind half of 50/19; six hands on the blinds are 60/19 times: (285 - 40 - 25) / 60 */
   const real = Coach.clock(15, 6, 3, "x4", 0), flat = Coach.clock(15, 6, 3, "x4");
-  assert.ok(Math.abs(real.atBlind - 5.625) < 1e-9 && Math.abs(real.round - 8 / 3) < 1e-9, JSON.stringify(real));
+  assert.ok(Math.abs(real.atBlind - 7.125) < 1e-9 && Math.abs(real.round - 11 / 3) < 1e-9, JSON.stringify(real));
   assert.ok(real.round < flat.round - 1.5 && real.atBlind < flat.atBlind - 1.5, "10/20 to 40/80 is four times, not 1.28 three times over");
   /* from 100/200 the levels are a fifth to a quarter more each: folding costs less than the average says */
   const late = Coach.clock(12, 6, 3, "x4", 9), lateFlat = Coach.clock(12, 6, 3, "x4");
