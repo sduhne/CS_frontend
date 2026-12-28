@@ -198,7 +198,42 @@ const RERAISED = made({no: 108, button: 4, level: "Level3(20/40)", cards: "[Jh 8
   play: ["Hero: raises 40 to 80", "d5d5d5d5: raises 260 to 340", "e6e6e6e6: folds", "a1a1a1a1: folds", "Hero: folds", "Uncalled bet (260) returned to d5d5d5d5", "*** SHOWDOWN ***",
          "d5d5d5d5 collected 220 from pot"],
   rows: ["Seat 1: a1a1a1a1 (big blind) folded before Flop", "Seat 3: Hero folded before Flop", "Seat 4: d5d5d5d5 (button) collected (220)", "Seat 5: e6e6e6e6 (small blind) folded before Flop"]});
+/* hands of the files after those (27 games), made again the same way: after the river of a pot between two players
+   all-in, a player who had folded shows one of his cards; and the first hand of a game, in which the first seat and
+   the small blind go out to the big blind with the same chips */
+const FLASHED = made({no: 109, button: 5, level: "Level2(15/30)", cards: "[Kc 7h]", pot: 555,
+  seats: [[1, "a1a1a1a1", "290"], [2, "b2b2b2b2", "320"], [3, "c3c3c3c3", "265"], [4, "Hero", "410"], [5, "d5d5d5d5", "255"], [6, "e6e6e6e6", "260"]],
+  posts: ["e6e6e6e6: posts small blind 15", "a1a1a1a1: posts big blind 30"],
+  play: ["b2b2b2b2: folds", "c3c3c3c3: folds", "Hero: raises 380 to 410 and is all-in", "d5d5d5d5: calls 255 and is all-in", "e6e6e6e6: folds", "a1a1a1a1: folds",
+         "Uncalled bet (155) returned to Hero", "Hero: shows [Kc 7h]", "d5d5d5d5: shows [Jd 9d]", "*** FLOP *** [8s Ad Ac]", "*** TURN *** [8s Ad Ac] [4d]",
+         "*** RIVER *** [8s Ad Ac 4d] [7s]", "e6e6e6e6: shows [Jh] (a pair of Aces)", "*** SHOWDOWN ***", "Hero collected 555 from pot"],
+  rows: ["Board [8s Ad Ac 4d 7s]", "Seat 1: a1a1a1a1 (big blind) folded before Flop", "Seat 2: b2b2b2b2 folded before Flop (didn't bet)", "Seat 3: c3c3c3c3 folded before Flop (didn't bet)",
+         "Seat 4: Hero showed [Kc 7h] and won (555) with two pair, Aces and Sevens", "Seat 5: d5d5d5d5 (button) showed [Jd 9d] and lost with a pair of Aces",
+         "Seat 6: e6e6e6e6 (small blind) folded before Flop"]});
+const TIED = made({no: 110, button: 1, cards: "[Kd 4s]", pot: 900,
+  posts: ["b2b2b2b2: posts small blind 10", "c3c3c3c3: posts big blind 20"],
+  play: ["Hero: raises 280 to 300 and is all-in", "d5d5d5d5: folds", "e6e6e6e6: folds", "a1a1a1a1: folds", "b2b2b2b2: calls 290 and is all-in", "c3c3c3c3: calls 280 and is all-in",
+         "Hero: shows [Kd 4s]", "b2b2b2b2: shows [6h 3h]", "c3c3c3c3: shows [Jc Jd]", "*** FLOP *** [Ah 3s 8s]", "*** TURN *** [Ah 3s 8s] [6s]", "*** RIVER *** [Ah 3s 8s 6s] [8c]",
+         "*** SHOWDOWN ***", "c3c3c3c3 collected 900 from pot"],
+  rows: ["Board [Ah 3s 8s 6s 8c]", "Seat 1: a1a1a1a1 (button) folded before Flop (didn't bet)", "Seat 2: b2b2b2b2 (small blind) showed [6h 3h] and lost with two pair, Eights and Sixes",
+         "Seat 3: c3c3c3c3 (big blind) showed [Jc Jd] and won (900) with two pair, Jacks and Eights", "Seat 4: Hero showed [Kd 4s] and lost with a pair of Eights",
+         "Seat 5: d5d5d5d5 folded before Flop (didn't bet)", "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
+const TIED_SUMMARY = ["Tournament #900000009, Spin&Gold #3, Hold'em No Limit", "Buy-in: $1", "6 Players", "Total Prize Pool: $4", "Tournament started 2026/11/16 23:00:00 ",
+                      "6th : Hero, $0", "You finished in 6th place.", ""].join("\n");
 const one = (t) => { const r = H.readHistory(t); assert.deepStrictEqual(r.problems, []); assert.strictEqual(r.hands.length, 1); return r.hands[0]; };
+
+test("a player who had folded shows one of his cards: read, and no hand at the showdown", () => {
+  const h = one(FLASHED);
+  assert.deepStrictEqual(h.flashed, [{name: "e6e6e6e6", card: "Jh"}]);
+  assert.deepStrictEqual(Object.keys(h.shown).sort(), ["Hero", "d5d5d5d5"]);
+  assert.deepStrictEqual([h.end.Hero, h.end.d5d5d5d5, h.end.e6e6e6e6, h.total.pot], [710, 0, 245, 555]);
+  assert.deepStrictEqual(H.spot(h, "e6e6e6e6").decisions.map((d) => [d.line, d.who, d.did]), [["allin", [2, 3], "FOLD"]]);
+  /* only that was seen: one card with what it makes, from a player who had folded */
+  const said = (from, to) => H.readHistory(swap(from, to)(FLASHED)).problems.join("\n");
+  assert.ok(/a line this reader has not seen: "e6e6e6e6: shows \[Jh\]"/.test(said("e6e6e6e6: shows [Jh] (a pair of Aces)", "e6e6e6e6: shows [Jh]")));
+  assert.ok(/a line this reader has not seen: "d5d5d5d5: shows \[Jd\] \(a pair of Aces\)"/.test(said("d5d5d5d5: shows [Jd 9d]", "d5d5d5d5: shows [Jd] (a pair of Aces)")));
+  assert.ok(/a line this reader has not seen: "Hero: shows \[Jh\] \(a pair of Aces\)"/.test(said("e6e6e6e6: shows [Jh] (a pair of Aces)", "Hero: shows [Jh] (a pair of Aces)")));
+});
 
 test("a big blind with fewer chips than the blind, and raises that are all-ins in all but name", () => {
   /* the last chips go in as the blind: nothing to decide, and the all-in over it is a raise over the level's big blind */
@@ -354,16 +389,27 @@ function twoOut(mine, theirs) {
           "Seat 1: Hero (button) showed [Ah Kd] and lost with Ace high", "Seat 2: xxxx0001 (small blind) showed [Qs Qc] and lost with a pair of Queens",
           `Seat 3: yyyy0002 (big blind) showed [9s 9c] and won (${(mine + theirs + top).toLocaleString("en-US")}) with three of a kind, Nines`].join("\n") + "\n";
 }
-test("two players out in one hand: the one who started it with more chips finishes higher", () => {
+test("two players out in one hand: the one who started it with more chips finishes higher; with the same chips, the one nearer the button's left", () => {
   const ended = (mine, theirs) => {
     const r = H.gather([{name: "made.txt", text: twoOut(mine, theirs)}], {game: "x4"});
-    assert.deepStrictEqual(r.problems.filter((p) => !/the first hand here is not the game's first/.test(p) && !/not worked out/.test(p)), []);
-    return [r.games[0].place, r.games[0].prize, r.problems.some((p) => /same chips: the place is not worked out/.test(p))];
+    assert.deepStrictEqual(r.problems.filter((p) => !/the first hand here is not the game's first/.test(p)), []);
+    return [r.games[0].place, r.games[0].prize];
   };
-  assert.deepStrictEqual(ended(400, 300), [2, 1.5, false]);
-  assert.deepStrictEqual(ended(300, 400), [3, 0, false]);
-  assert.deepStrictEqual(ended(300, 300), [null, null, true]);
+  assert.deepStrictEqual(ended(400, 300), [2, 1.5]);
+  assert.deepStrictEqual(ended(300, 400), [3, 0]);
   assert.strictEqual(G1.place, 2, "the first game of the files ended that way: 372 chips against 293");
+  /* the same chips, as a later file had it: the first seat and the small blind out in a game's first hand.  The
+     summary of that game says sixth, so the small blind was fifth */
+  const tied = H.gather([{name: "made.txt", text: TIED}, {name: "summary.txt", text: TIED_SUMMARY}]);
+  assert.deepStrictEqual(tied.problems, []);
+  assert.deepStrictEqual([tied.games[0].place, tied.games[0].prize, tied.games[0].over, tied.games[0].game], [6, 0, true, "x4"]);
+  assert.strictEqual(H.gather([{name: "made.txt", text: TIED}], {game: "x4"}).games[0].place, 6, "the hands alone say it too");
+  assert.ok(/the hands end in place 6, the summary says 5/.test(H.gather([{name: "made.txt", text: TIED}, {name: "summary.txt", text: TIED_SUMMARY.replace(/6th/g, "5th")}]).problems.join("\n")));
+  /* how far a seat is to the left of the button, by its place in the order of play: the small blind the nearest,
+     the button itself the furthest; heads-up the big blind is the nearer */
+  assert.deepStrictEqual([[0, 1, 2, 3, 4, 5].map((i) => H.leftOf(i, 6)), [0, 1, 2].map((i) => H.leftOf(i, 3)), [0, 1].map((i) => H.leftOf(i, 2))], [[2, 3, 4, 5, 0, 1], [2, 0, 1], [1, 0]]);
+  /* three players, you on the button and the small blind out with the same chips: the small blind is second */
+  assert.deepStrictEqual(ended(300, 300), [3, 0]);
 });
 
 test("the clock: a level's length by the hands' own times, and the hands a minute", () => {
@@ -379,6 +425,20 @@ test("the clock: a level's length by the hands' own times, and the hands a minut
   const shown = H.showPace([G1, G2]).join("\n");
   assert.ok(/every hand is in its level with levels of 1 minute; the page takes 1 minute for x4/.test(shown));
   assert.ok(/6 players +8 hands +1\.8 a minute \(33 seconds a hand\)/.test(shown));
+  /* a hand takes its level a moment before the time it carries: one that starts two seconds past the end of its
+     level still has it (seen in later files), and that is said */
+  const late = {hands: [{time: 1000, level: 1}, {time: 119000, level: 1}, {time: 122000, level: 1}, {time: 125000, level: 2}, {time: 240000, level: 2}, {time: 241000, level: 3}]};
+  assert.deepStrictEqual([0, 1, 2, 3].map((sec) => H.fitsLevels(late, 0, 120, sec)), [false, false, true, true]);
+  assert.strictEqual(H.fitsLevels({hands: [{time: 1000, level: 2}]}, 0, 120, 3), false, "a hand before its level is in no level");
+  const room = Math.min(...G1.hands.map((h) => h.level * 60 - (h.time - G1.summary.started) / 1000));       // the seconds the nearest hand is before the end of its level
+  const slow = Object.assign({}, G1, {summary: Object.assign({}, G1.summary, {started: G1.summary.started - (Math.floor(room) + 1) * 1000})});
+  assert.ok(/levels of 1 minute, a hand up to 1 second past the end of its level still having it; the page takes 1 minute for x4/.test(H.showPace([slow]).join("\n")), H.showPace([slow]).slice(0, 12).join("\n"));
+  /* a wheel whose levels are counted in hands: the hands of a level are said, not its seconds */
+  const x20 = H.gather(files(["history_4.txt"])).games[0], said = H.showPace([x20]).join("\n");
+  assert.ok(/The page takes 10 hands a level for x20: one level here, too few to say\./.test(said) && !/a level lasted/.test(said), said);
+  const split = (sizes) => { let no = 0; return Object.assign({}, x20, {hands: [].concat(...sizes.map((c, lv) => Array.from({length: c}, () => Object.assign({}, x20.hands[0], {level: lv + 1, time: x20.hands[0].time + 1000 * no++}))))}); };
+  assert.ok(/every level here before the last has 10 hands/.test(H.showPace([split([10, 10, 4])]).join("\n")));
+  assert.ok(/the levels here have 10, 9, 4 hands/.test(H.showPace([split([10, 9, 4])]).join("\n")));
 });
 
 /* a game as the page would have recorded it, from the real spots: typed is what was put in, by the hand's number */

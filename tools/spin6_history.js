@@ -74,6 +74,9 @@ const CALLS = new RegExp("^calls " + AMT + "( and is all-in)?$");
 const BETS = new RegExp("^bets " + AMT + "( and is all-in)?$");
 const RAISES = new RegExp("^raises " + AMT + " to " + AMT + "( and is all-in)?$");
 const SHOWS = new RegExp("^shows \\[(" + CARD + ") (" + CARD + ")\\](?: \\((.+)\\))?$");
+/* one card, shown by a player who had folded (seen once in a real file: after the river of a pot between two
+   players all-in, the small blind, who had folded before the flop, "shows [Qh] (a pair of Kings)") */
+const FLASHES = new RegExp("^shows \\[(" + CARD + ")\\] \\((.+)\\)$");
 const TOOK = new RegExp("^collected " + AMT + " from pot$");
 const TOTAL = new RegExp("^Total pot " + AMT + " \\| Rake " + AMT + " \\| Jackpot " + AMT + " \\| Bingo " + AMT + " \\| Fortune " + AMT + " \\| Tax " + AMT + "$");
 const BOARD = new RegExp("^Board \\[(" + CARD + "(?: " + CARD + ")*)\\]$");
@@ -96,7 +99,7 @@ function readHand(block) {
   if (!m) { bad(block[0], "not the first line of a hand"); return {hand: null, problems}; }
   const h = {at: block[0].no, id: m[1], tournament: m[2], name: m[3], level: +m[5], sb: num(m[6]), bb: num(m[7]),
              time: Date.UTC(+m[8], +m[9] - 1, +m[10], +m[11], +m[12], +m[13]), day: `${m[8]}-${m[9]}-${m[10]}`, clock: `${m[11]}:${m[12]}:${m[13]}`,
-             seats: [], posts: [], dealt: [], events: [], pre: [], shows: [], taken: [], rows: [], streets: [], total: null, board: null};
+             seats: [], posts: [], dealt: [], events: [], pre: [], shows: [], flashed: [], taken: [], rows: [], streets: [], total: null, board: null};
   m = block[1] ? TABLE.exec(block[1].text) : null;
   if (!m) { bad(block[1] || block[0], "the table and the button are not on the second line"); return {hand: null, problems}; }
   h.table = m[1]; h.max = +m[2]; h.button = +m[3];
@@ -134,6 +137,10 @@ function readHand(block) {
       if (m) { h.shows.push({name: nm, cards: [m[1], m[2]]}); continue; }
     }
     if (stage === "play") {
+      /* a card of a hand that was folded: no hand at the showdown, and the summary still says "folded" */
+      const fl = player(t, ": ");
+      m = fl && h.events.some((e) => e.type === "act" && e.act === "fold" && e.name === fl) ? FLASHES.exec(t.slice(fl.length + 2)) : null;
+      if (m) { h.flashed.push({name: fl, card: m[1]}); continue; }
       if ((m = FLOP.exec(t))) { h.streets.push({street: "flop", cards: m.slice(1, 4)}); h.events.push({type: "street"}); continue; }
       if ((m = TURN.exec(t))) { h.streets.push({street: "turn", before: m.slice(1, 4), cards: [m[4]]}); h.events.push({type: "street"}); continue; }
       if ((m = RIVER.exec(t))) { h.streets.push({street: "river", before: m.slice(1, 5), cards: [m[5]]}); h.events.push({type: "street"}); continue; }
@@ -364,6 +371,10 @@ function gather(texts, opt) {
   return {games, problems};
 }
 
+/* how far the player who is i-th of n in the order of play sits to the left of the button: 0 the small blind
+   (heads-up the big blind), the button itself the furthest.  The solver's count and the simulator's. */
+const leftOf = (i, n) => (n === 2 ? (i === 1 ? 0 : 1) : (i - (n - 2) + n) % n);
+
 /* a game as a whole: its hands in order, each starting with the chips the one before ended with */
 function whole(g, opt) {
   const say = (text) => g.problems.push(text);
@@ -391,15 +402,16 @@ function whole(g, opt) {
     }
     if (first.n !== first.max || Object.values(first.chips).some((c) => c !== g.chips)) say("the first hand here is not the game's first: not every seat is taken with the same chips");
     /* how it ended, where the hands say it */
-    const last = g.hands[g.hands.length - 1], mine = last.end[g.hero];
-    if (mine === g.total) { g.place = 1; g.over = true; }
-    else if (mine === 0) {
+    const last = g.hands[g.hands.length - 1], left0 = last.end[g.hero];
+    if (left0 === g.total) { g.place = 1; g.over = true; }
+    else if (left0 === 0) {
       g.over = true;
       const gone = Object.keys(last.end).filter((nm) => last.end[nm] === 0 && nm !== g.hero);
-      /* of players out in one hand the one who started it with more chips finishes higher (GGPoker's rule);
-         with the same chips the seats decide, which is not worked out here */
-      if (gone.some((nm) => last.chips[nm] === last.chips[g.hero])) say("you went out together with a player who had the same chips: the place is not worked out");
-      else g.place = last.n - gone.filter((nm) => last.chips[nm] < last.chips[g.hero]).length;
+      /* of players out in one hand the one who started it with more chips finishes higher; with the same chips,
+         the one who sits nearer the button's left (GGPoker's rule.  Seen once in a real file: the first seat and
+         the small blind out together in a game's first hand, the small blind fifth and the first seat sixth) */
+      const mine = last.play.indexOf(g.hero), left = (nm) => leftOf(last.play.indexOf(nm), last.n);
+      g.place = last.n - gone.filter((nm) => last.chips[nm] < last.chips[g.hero] || (last.chips[nm] === last.chips[g.hero] && left(nm) > leftOf(mine, last.n))).length;
     }
   }
   /* the wheel: the summary's prize pool, the option, or (later) the recorded game the hands match.  Where nothing
@@ -730,8 +742,14 @@ function levelSeconds(g) {
   }
   return {min, max};
 }
-/* true where every hand is in the level it would be in if a level lasted so many seconds from the start */
-const fitsLevels = (g, start, seconds) => g.hands.every((h) => Math.floor((h.time - start) / 1000 / seconds) + 1 === h.level);
+/* true where every hand is in the level it would be in if a level lasted so many seconds from the start.  late:
+   the seconds a hand's own time may lie past the end of its level (a hand takes its level a moment before the
+   time its first line carries: in real files up to 4 seconds) */
+const fitsLevels = (g, start, seconds, late) => g.hands.every((h) => {
+  const at = (h.time - start) / 1000, past = at - h.level * seconds;
+  return Math.floor(at / seconds) + 1 === h.level || (late > 0 && past >= 0 && past <= late);
+});
+const PAST = 5;                           // seconds looked at (the most seen in a real file: 4)
 /* the seconds from one hand's start to the next, by players at the table */
 function handSeconds(games) {
   const by = new Map();
@@ -845,13 +863,26 @@ function showPace(games) {
     const levels = new Map();
     for (const h of g.hands) { if (!levels.has(h.level)) levels.set(h.level, []); levels.get(h.level).push(h); }
     for (const [level, hs] of levels) out.push(`  level ${lead(level, 2)}  ${pad(hs[0].sb + "/" + hs[0].bb, 8)} ${plural(hs.length, "hand")}: ${hs.map((h) => h.clock).join(", ")}`);
+    /* a wheel whose levels are counted in hands: the clock says nothing, the hands of a level do */
+    const counted = g.game ? K.GAMES[g.game].hands : null;
+    if (counted) {
+      const sizes = Array.from(levels.values()).map((hs) => hs.length), whole = sizes.slice(0, -1);
+      out.push(`  The page takes ${counted} hands a level for ${g.game}: ` + (!whole.length ? "one level here, too few to say." :
+               whole.every((c) => c === counted) && sizes[sizes.length - 1] <= counted ? `every level here before the last has ${counted} hands.` : `the levels here have ${sizes.join(", ")} hands.`));
+      continue;
+    }
     const ls = levelSeconds(g);
     out.push(`  By the hands' own times a level lasted more than ${ls.min.toFixed(0)} seconds` + (isFinite(ls.max) ? ` and less than ${ls.max.toFixed(0)}.` : "; too few levels to say how long at most."));
     const want = g.game && K.GAMES[g.game].minutes ? K.GAMES[g.game].minutes * 60 : null;
     if (g.summary && g.summary.started != null) {
+      const minutes = (sec) => `${sec / 60} minute${sec === 60 ? "" : "s"}`;
       const fits = [60, 120, 180].filter((sec) => fitsLevels(g, g.summary.started, sec));
-      out.push(`  Counted from the start the summary gives (${g.summary.clock}), every hand is in its level with levels of ` + (fits.length ? fits.map((sec) => `${sec / 60} minute${sec === 60 ? "" : "s"}`).join(" or ") : "neither 1, 2 nor 3 minutes") +
-               (want ? `; the page takes ${want / 60} minute${want === 60 ? "" : "s"} for ${g.game}.` : "."));
+      /* where no length fits to the second: with a hand a few seconds past the end of its level */
+      let late = 0, near = [];
+      if (!fits.length) for (late = 1; late <= PAST && !near.length; late++) near = [60, 120, 180].filter((sec) => fitsLevels(g, g.summary.started, sec, late));
+      out.push(`  Counted from the start the summary gives (${g.summary.clock}), every hand is in its level with levels of ` +
+               (fits.length ? fits.map(minutes).join(" or ") : near.length ? `${near.map(minutes).join(" or ")}, a hand up to ${plural(late - 1, "second")} past the end of its level still having it` : "neither 1, 2 nor 3 minutes") +
+               (want ? `; the page takes ${minutes(want)} for ${g.game}.` : "."));
     } else if (want) out.push(`  The page takes ${want / 60} minute${want === 60 ? "" : "s"} for ${g.game}` + (want > ls.min && want < ls.max ? ", which is inside that." : ", which is outside that."));
   }
   const by = handSeconds(games), all = Array.from(by.values());
@@ -986,7 +1017,7 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {chart, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, tally, width, lies, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
+module.exports = {chart, leftOf, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, tally, width, lies, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
                   showHands, showReview, showRecord, showField, showPace, KINDS};
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
