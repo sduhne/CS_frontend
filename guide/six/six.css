@@ -161,3 +161,55 @@ button.pod.can.ask{border-color:var(--yellow);border-style:dashed;opacity:1}
   .sstacks.six .srow input{width:50px}
   .prof{max-width:76px;padding:0 7px}
 }
+
+/* ---------- the two views of the page: the table that is solved, and the quick tab ---------- */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
+.tabs:empty{display:none}
+.tab{min-height:44px;padding:6px 12px;border-radius:var(--r-in);border:1px solid var(--line-strong);background:var(--panel);text-align:left;
+  display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
+.tab b{font:800 17px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--soft)}
+.tab span{font-size:11px;line-height:1.2;color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab.on{border-color:var(--yellow);background:var(--raised)}
+.tab.on b{color:var(--yellow)}
+#quick{display:none}
+.guide.quicktab #quick{display:block}
+.guide.quicktab > .cols,.guide.quicktab > #rec,.guide.quicktab .drillbtn{display:none}
+/* the quick tab: on a phone the answer comes first and stays under the bar while the choices are tapped */
+.qans{order:0;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:6;background:var(--ink);padding-bottom:4px;margin-bottom:-4px}
+.qin{order:1}.qgrid{order:2}.qmat{order:3}.qrules{order:4}
+.qans .slab{min-height:88px}
+.qstacks{grid-template-columns:repeat(5,1fr);margin-top:0}
+.qlines .chip{flex:1}
+.qn{grid-template-columns:repeat(5,1fr);margin-top:0}
+.qkinds .chip{flex:1;padding:0 6px}
+.qwords{margin:0 0 6px;font-size:12.5px;line-height:1.4;color:var(--soft);overflow-wrap:anywhere}
+.qwords b{color:var(--white);margin-right:4px}
+.qm{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;margin:2px 0 8px}
+.qm th{font:700 11px/1 var(--body);color:var(--grey);text-align:center;padding:3px 0}
+.qm tbody th{text-align:left;width:38px;color:var(--soft)}
+.qm td{padding:0}
+.qm td button{display:block;width:100%;height:30px;border-radius:3px;font:700 12px/1 var(--body);font-variant-numeric:tabular-nums}
+.qm .h0{background:var(--ink);color:#6E6E78}
+.qm .h1{background:#3A1D15;color:var(--soft)}
+.qm .h2{background:#5C2A1C;color:var(--white)}
+.qm .h3{background:#8A3B25;color:var(--white)}
+.qm .h4{background:#B84C30;color:var(--white)}
+.qm .h5{background:#E05D3D;color:var(--ink)}
+.qm .h6{background:var(--yellow);color:var(--ink)}
+.qm .me{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--white);position:relative;z-index:1}
+.qrules ol{margin:0 0 8px;padding-left:20px;font-size:13px;line-height:1.45;color:var(--soft)}
+.qrules li + li{margin-top:6px}
+.qrules b{color:var(--white)}
+@media (min-width:560px){
+  .qstacks{grid-template-columns:repeat(10,1fr)}
+  .presets.qn{grid-template-columns:repeat(5,1fr)}
+}
+@media (min-width:960px){
+  .qans{position:static;padding-bottom:0;margin-bottom:0}
+  .guide.quicktab .top{margin-bottom:0}
+}
+@media (hover:hover){
+  .tab:hover{border-color:var(--grey)}
+  .tab.on:hover{border-color:var(--yellow)}
+  .qm td button:hover{filter:brightness(1.2)}
+}

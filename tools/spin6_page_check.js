@@ -17,8 +17,10 @@ let shots = null;
 if (args.includes("--shots")) { shots = args[args.indexOf("--shots") + 1]; args.splice(args.indexOf("--shots"), 2); }
 /* --third: only the checks of the third look at the recorder, which need nothing of the others (three minutes);
    --levels: only those of the blinds and of the answer's box (a minute);
-   --page13: only those of page 13, the wheel's starting stacks and the drill's choice of spots (two minutes) */
-const onlyThird = args.includes("--third"), onlyLevels = args.includes("--levels"), only13 = args.includes("--page13");
+   --page13: only those of page 13, the wheel's starting stacks and the drill's choice of spots (two minutes);
+   --quick: only those of the quick tab (a minute) */
+const onlyThird = args.includes("--third"), onlyLevels = args.includes("--levels"), only13 = args.includes("--page13"), onlyQuick = args.includes("--quick");
+if (onlyQuick) args.splice(args.indexOf("--quick"), 1);
 if (onlyThird) args.splice(args.indexOf("--third"), 1);
 if (onlyLevels) args.splice(args.indexOf("--levels"), 1);
 if (only13) args.splice(args.indexOf("--page13"), 1);
@@ -77,10 +79,11 @@ function directCalls(st, size) {
     await page.goto(page0);
     return page;
   };
-  if (onlyThird || onlyLevels || only13) {
+  if (onlyThird || onlyLevels || only13 || onlyQuick) {
     if (onlyThird) await third();
     if (onlyLevels) await levels();
     if (only13) await page13();
+    if (onlyQuick) await quickTab();
     ok(errors.length === 0, "the page raised no errors: " + errors.join("; "));
     await browser.close();
     console.log(`${checks} checks, ${fails.length} failed`);
@@ -1878,17 +1881,32 @@ function directCalls(st, size) {
       await calm(p);
       const now = await p.evaluate(() => Array.from(window.MenloSix.ask().answer().code)), want = Array.from(direct(await table(p)).code);
       ok(JSON.stringify(now) === JSON.stringify(want) && (await table(p)).stacks[3] === 25, "... and the answer is the coach's for six stacks of 25 big blinds");
-      /* a player fewer, and one more: the new player has the wheel's start */
+      /* a player fewer: the table is no start of a game, and the wheel leaves its stacks; a player more comes
+         with the wheel's start */
       await p.click('[data-act="fewer"]'); await calm(p);
       st = await table(p);
       ok(st.n === 5 && all(st, 25), "a player fewer leaves the others as they are");
       await wheel(p, "x100");
       st = await table(p);
-      ok(st.n === 5 && all(st, 40), "five stacks that are still the start follow the wheel too: " + JSON.stringify(st.stacks));
+      ok(st.n === 5 && st.game === "x100" && all(st, 25), "five players are no start of a game: the wheel leaves their stacks: " + JSON.stringify(st.stacks));
       await p.click('[data-act="more"]'); await calm(p);
       st = await table(p);
-      ok(st.n === 6 && all(st, 40), "a player more comes with the wheel's starting stack: " + JSON.stringify(st.stacks));
+      ok(st.n === 6 && JSON.stringify(st.stacks) === "[40,25,25,25,25,25]", "a player more comes with the wheel's starting stack: " + JSON.stringify(st.stacks));
+      await wheel(p, "x4");
+      st = await table(p);
+      ok(st.game === "x4" && JSON.stringify(st.stacks) === "[40,25,25,25,25,25]", "... and six stacks that are not all the start stay as well: " + JSON.stringify(st.stacks));
+      /* three players with 15 big blinds each are a x4 game at 20/40, not the start of one */
+      await p.evaluate(() => window.MenloSix.set({n: 3, seat: 0, stacks: [15, 15, 15], prof: ["unknown", "unknown", "unknown"]})); await calm(p);
+      st = await table(p);
+      ok(st.game === "x4" && st.n === 3 && all(st, 15) && /20\/40/.test(await says(p, ".blinds .lvl")), "three players with 15 big blinds each in a x4 game: " + await says(p, ".blinds .lvl"));
+      await wheel(p, "x10");
+      st = await table(p);
+      ok(st.game === "x10" && st.n === 3 && all(st, 15), "... keep their stacks when the wheel changes: " + JSON.stringify(st.stacks));
       /* stacks that were set stay */
+      await p.click("#btn-reset"); await calm(p);
+      await wheel(p, "x100");
+      st = await table(p);
+      ok(st.n === 6 && all(st, 40), "a full table at the start follows the wheel again: " + JSON.stringify(st.stacks));
       await p.click('input[data-stack="2"]'); await p.keyboard.press("Control+A"); await p.keyboard.type("31"); await p.keyboard.press("Enter"); await calm(p);
       st = await table(p);
       ok(st.stacks[2] === 31, "a stack is typed: " + JSON.stringify(st.stacks));
@@ -1976,17 +1994,30 @@ function directCalls(st, size) {
       ok(/all-in/i.test(x.verb) && /by this hand alone it would be a fold/.test(x.why) && /Close: the other play is nearly as good\./.test(x.why), `a hand that rests on less than half of it is marked close (${E.HANDS[thin]}): ` + x.why);
       x = await told(out);
       ok(/fold/i.test(x.verb) && new RegExp(`${amount}bb is counted for that, and it is not enough\\.`).test(x.why), `a fold says it was counted and is not enough (${E.HANDS[out]}): ` + x.why);
+      /* an amount under half a hundredth is written to the thousandth: no play "loses 0.00bb" */
+      {
+        const tiny = pickHand((d) => Math.abs(d) < 0.005 && Math.abs(d) >= 0.0005);
+        ok(tiny >= 0, "there is a hand at this table whose all-in is worth under half a hundredth of a big blind: " + (tiny < 0 ? "none" : E.HANDS[tiny]));
+        if (tiny >= 0) {
+          x = await told(tiny);
+          const want3 = Math.abs(want.delta[tiny]).toFixed(3).replace(".", "\\.");
+          ok(new RegExp(`(loses|gains) ${want3}bb of prize money`).test(x.why) && new RegExp(`An all-in is worth ?[+\u2212-]${want3}bb`).test(x.facts) && !/0\.00bb/.test(x.why + x.facts),
+             `... and it is written to the thousandth (${E.HANDS[tiny]}): ` + x.why + " | " + x.facts);
+        }
+      }
       /* whoever the others are, the same is counted; fewer hands move in */
       await put(Object.assign({prof: ["unknown", "unknown", "unknown"]}, hand(E.HANDS[plain])));
       st = await table(p);
       const vs = direct(st), nowVs = await onPage();
-      ok(Math.abs(nowVs.lee - 0.7 * lee) < 1e-9 && JSON.stringify(nowVs.code) === JSON.stringify(Array.from(vs.code)) && vs.code.filter((c) => c === "ALLIN").length < want.code.filter((c) => c === "ALLIN").length,
-         "against unknown players seven tenths of it is counted, and fewer hands move in: " + nowVs.lee.toFixed(3));
-      ok(new RegExp(`${(0.7 * lee).toFixed(2).replace(".", "\\.")}bb is counted for that`).test(await says(p, "#answer .why")), "... and the page says that figure: " + await says(p, "#answer .why"));
+      ok(Math.abs(nowVs.lee - 0.2 * lee) < 1e-9 && JSON.stringify(nowVs.code) === JSON.stringify(Array.from(vs.code)) && vs.code.filter((c) => c === "ALLIN").length < want.code.filter((c) => c === "ALLIN").length,
+         "against unknown players a fifth of it is counted, and fewer hands move in: " + nowVs.lee.toFixed(3));
+      ok(new RegExp(`${(0.2 * lee).toFixed(2).replace(".", "\\.")}bb is counted for that`).test(await says(p, "#answer .why")), "... and the page says that figure: " + await says(p, "#answer .why"));
       await put({prof: ["std", "chips", "chips"]});
       ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")) && !/blinds to come/.test(await says(p, "#answer .facts")), "against players who play for chips nothing is counted: " + await says(p, "#answer .why"));
       await put({prof: ["std", "chips", "std"]});
-      ok(Math.abs((await onPage()).lee - 0.5 * lee) < 1e-9, "one such player of two: half of it");
+      ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")), "one such player of two: nothing either");
+      await put({prof: ["std", "unknown", "std"]});
+      ok(Math.abs((await onPage()).lee - 0.6 * lee) < 1e-9, "one unknown player of two: six tenths of it");
       /* not in the other seats, not with a deeper stack, not against an all-in */
       await put({seat: 1, prof: ["std", "std", "std"]});
       ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")) && !/blinds to come/.test(await says(p, "#answer .facts")), "the small blind has nothing counted: " + await says(p, "#answer .why"));
@@ -2021,7 +2052,7 @@ function directCalls(st, size) {
       }
       await put({n: 2, seat: 0, stacks: [4, 6], prof: ["std", "std"]});
       ok((await onPage()).lee === 0, "heads-up nothing is counted");
-      ok(/The blinds to come: the solved game knows this hand only.*From the seat after it.*seven tenths/.test(await p.evaluate(() => document.querySelector("#notes-box").textContent.replace(/\s+/g, " "))), "the notes say what is counted");
+      ok(/The blinds to come: the solved game knows this hand only.*From the seat after it.*against unknown players a fifth of it is counted/.test(await p.evaluate(() => document.querySelector("#notes-box").textContent.replace(/\s+/g, " "))), "the notes say what is counted");
       await ctx.close();
     }
     /* the drill's spots */
@@ -2129,6 +2160,221 @@ function directCalls(st, size) {
       if (shots) await p.screenshot({path: path.join(shots, "six-320-drill-spots.png"), fullPage: true});
       await p.click("#btn-drill"); await calm(p);
       ok(!(await table(p)).drill, "leaving the drill");
+      await ctx.close();
+    }
+  }
+  await quickTab();
+
+  /* ---------- the quick tab: the play read off tables made beforehand, set against the coach asked directly ---------- */
+  async function quickTab() {
+    const Quick = require(path.join(__dirname, "..", "guide", "six", "quick.js"));
+    const room = async (viewport) => {
+      const ctx = await browser.newContext({viewport: viewport || {width: 390, height: 844}});
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+      await p.goto(page0);
+      await p.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+      return {ctx, p};
+    };
+    const says = (p, sel) => p.evaluate((q) => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, sel);
+    const quick = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.quick())));
+    const tap = (p, patch) => p.click(`#quick [data-q='${JSON.stringify(patch)}']`);
+    const cells = (p) => p.evaluate(() => Array.from(document.querySelectorAll("#quick .qgrid .cell")).map((c) => c.className.split(" ")[1]));
+    const CLS = {FOLD: "f", CHECK: "k", CALL: "c", RAISE: "r", RAISE_CALL: "rc", ALLIN: "j"}, VERBS = {FOLD: "fold", CHECK: "check", CALL: "call", RAISE: "raise", RAISE_CALL: "raise", ALLIN: "all-in"};
+    /* the coach asked directly at the table the tab stands for: every player with the stack in play.  A wheel
+       that pays four places is read as x20, and a raise by a stack under raiseFrom as his all-in. */
+    const coach = (x) => {
+      const prizes = Coach.GAMES[x.game].prizes.length > 3 ? Coach.GAMES.x20.prizes : Coach.GAMES[x.game].prizes;
+      const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES.unknown, line = x.line === "raise" && x.stack < Quick.raiseFrom ? "allin" : x.line;
+      const a = C.table({stacks: Array(x.n).fill(x.stack), prizes, profiles: Array.from({length: x.n}, (_, j) => (j === x.seat ? null : kind))})
+        .ask(Object.assign({hero: x.seat, line}, line === "open" ? {} : {from: [x.from]}, line === "raise" ? {size: Quick.raiseTo} : {}));
+      while (!a.step(1000)) { /* until it is solved */ }
+      return a.answer();
+    };
+    /* a spot set through the tab's own buttons, in the order a tap leaves the later choices alone */
+    const set = async (p, x) => {
+      await tap(p, {game: x.game}); await tap(p, {n: x.n});
+      if (x.n > 2) await tap(p, {kind: x.kind});
+      await tap(p, {stack: x.stack}); await tap(p, {seat: x.seat});
+      if (x.seat > 0 && x.seat < x.n - 1 || x.line === "raise") await tap(p, {line: x.line});
+      if (x.line !== "open" && x.seat > 1) await p.click(`#quick .qans [data-q='${JSON.stringify({from: x.from})}']`);
+    };
+
+    /* the tabs, and what the quick tab leaves alone */
+    {
+      const {ctx, p} = await room();
+      ok(/table/i.test(await says(p, "#tabs .tab.on b")) && await p.isVisible("#inputs") && !(await p.isVisible("#quick")), "the page opens on the table view, and has two tabs: " + await says(p, "#tabs"));
+      const kept = () => p.evaluate(() => ["menlo.six.v2", "menlo.six.game.v1", "menlo.six.games.v1"].map((k) => localStorage.getItem(k)));
+      await p.click('button[data-rank="0"]'); await p.click('button[data-rank="5"]');
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      const slabWas = await says(p, "#answer .slab"), before = await kept();
+      await p.click('[data-tab="quick"]');
+      ok(await p.isVisible("#quick .qin") && !(await p.isVisible("#inputs")) && !(await p.isVisible("#answer")) && !(await p.isVisible("#btn-drill")) && /quick/i.test(await says(p, "#tabs .tab.on b")),
+         "a tap on Quick shows the quick tab and puts the table view out of sight");
+      ok(/page \d+/.test(await says(p, "#guide > p.foot")) && await p.isVisible("#btn-next") && await p.isVisible("#btn-reset"), "the foot and the bar's two buttons stay: " + await says(p, "#guide > p.foot"));
+      let x = await quick(p);
+      ok(x.on && x.n === 6 && x.seat === 3 && x.stack === 10 && x.line === "open" && x.kind === "unknown" && x.r1 === null, "it starts on the button of six with 10bb, nobody in, an unknown table: " + JSON.stringify(x));
+      ok(/BTN of 6 . 10bb . nobody in/.test(await says(p, "#quick .qans .spot")) && /\d+% of hands play/i.test(await says(p, "#quick .qans .row")), "with no cards it says how many hands play: " + await says(p, "#quick .qans"));
+      /* the cards: two ranks, suited or not, by the buttons and by the keys */
+      await p.click('#quick [data-qrank="1"]'); await p.click('#quick [data-qrank="6"]');
+      x = await quick(p);
+      ok(x.r1 === 1 && x.r2 === 6 && !x.suited && /^K8o/.test(await says(p, "#quick .qans .spot")), "two ranks are a hand: " + await says(p, "#quick .qans .spot"));
+      await tap(p, {suited: true});
+      ok(/^K8s/.test(await says(p, "#quick .qans .spot")) && (await p.$$("#quick .qgrid .cell.me")).length === 1, "suited: " + await says(p, "#quick .qans .spot"));
+      await p.keyboard.press("Backspace");
+      ok((await quick(p)).r1 === null, "Backspace clears the cards");
+      await p.keyboard.press("a"); await p.keyboard.press("5"); await p.keyboard.press("s");
+      ok(/^A5s/.test(await says(p, "#quick .qans .spot")), "the keys: " + await says(p, "#quick .qans .spot"));
+      await p.click('#quick [data-qhand="14"]');
+      ok(/^KK/.test(await says(p, "#quick .qans .spot")) && /all-in|raise/i.test(await says(p, "#quick .qans .verb")), "a tap on a hand of the chart: " + await says(p, "#quick .qans"));
+      /* next hand: the seat moves on, the cards go */
+      ok(/CO/.test(await says(p, "#btn-next")), "the bar says where Next hand goes: " + await says(p, "#btn-next"));
+      await p.click("#btn-next");
+      x = await quick(p);
+      ok(x.seat === 2 && x.r1 === null && x.line === "open", "Next hand moves the seat on and clears the cards: " + JSON.stringify(x));
+      await p.keyboard.press("n"); await p.keyboard.press("n"); await p.keyboard.press("n");
+      x = await quick(p);
+      ok(x.seat === 5 && x.line === "allin" && x.from === null && /who moved all-in/i.test(await says(p, "#quick .qans .verb")), "the key N too, round to the big blind, where somebody is always in: " + JSON.stringify(x));
+      ok((await p.$$("#quick .qgrid .cell")).length === 0 && (await p.$$("#quick .qans .whom .chip")).length === 5, "... and while nobody is named there is no chart, only the question with the five seats");
+      await p.click("#quick .qans [data-q='{\"from\":4}']");
+      ok((await cells(p)).length === 169 && /SB all-in/.test(await says(p, "#quick .qans .spot")), "a tap on the seat answers it: " + await says(p, "#quick .qans .spot"));
+      /* fewer players: the seats keep their names */
+      await tap(p, {seat: 3});
+      await tap(p, {n: 4});
+      x = await quick(p);
+      ok(x.n === 4 && x.seat === 1 && /BTN of 4/.test(await says(p, "#quick .qans .spot")), "two players fewer: the button is still the button: " + JSON.stringify(x));
+      await tap(p, {n: 2});
+      x = await quick(p);
+      ok(x.n === 2 && x.seat === 0 && /SB of 2/.test(await says(p, "#quick .qans .spot")) && !(await p.$("#quick .qkinds")) && /heads-up/.test(await says(p, "#quick .qans .spot")),
+         "heads-up the button is the small blind, and no kind of table is asked: " + await says(p, "#quick .qans .spot"));
+      /* nothing of the table view was touched: not its choices, not its record */
+      ok(JSON.stringify(await kept()) === JSON.stringify(before), "the quick tab writes nothing of the table view's");
+      ok(!!(await p.evaluate(() => localStorage.getItem("menlo.six.quick.v1"))), "... and keeps its own choices under a name of its own");
+      await p.reload();
+      await p.waitForFunction(() => window.MenloSix && document.querySelector("#quick .qin"), null, {timeout: 120000});
+      x = await quick(p);
+      ok(x.on && x.n === 2 && x.seat === 0 && await p.isVisible("#quick .qin") && !(await p.isVisible("#inputs")), "a reload comes back to the quick tab as it was: " + JSON.stringify(x));
+      await p.click('[data-tab="full"]');
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      ok(await p.isVisible("#inputs") && !(await p.isVisible("#quick")) && await p.isVisible("#btn-drill") && (await says(p, "#answer .slab")) === slabWas, "back at the table view its hand and its answer are as they were: " + await says(p, "#answer .slab .spot"));
+      ok(/Next hand|Next/.test(await says(p, "#btn-next")) && (await p.evaluate(() => document.getElementById("btn-next").dataset.act)) === "next" && (await p.evaluate(() => document.getElementById("btn-reset").dataset.qact)) === undefined,
+         "... and the bar's buttons are the table view's again");
+      /* a game that is being recorded is not the quick tab's business */
+      await p.click('[data-rec="start"]');
+      await p.waitForTimeout(450);
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      const game = await kept();
+      await p.click('[data-tab="quick"]');
+      await p.click('#quick [data-qrank="0"]'); await p.click('#quick [data-qrank="0"]'); await p.click("#btn-next"); await p.keyboard.press("n"); await tap(p, {stack: 5}); await p.click("#btn-reset");
+      const after = await kept(), rec = await p.evaluate(() => { const r = window.MenloSix.record(); return {on: !!r.cur, hands: r.cur ? r.cur.hands.length : -1}; });
+      ok(JSON.stringify(after) === JSON.stringify(game) && rec.on && rec.hands === 0, "taps in the quick tab while a game is recorded put no hand away and change nothing of the record: " + JSON.stringify(rec));
+      x = await quick(p);
+      ok(x.on && x.n === 6 && x.seat === 3 && x.stack === 10 && x.r1 === null, "Reset in the quick tab puts its own choices back, and stays there: " + JSON.stringify(x));
+      await ctx.close();
+    }
+
+    /* spots through the buttons: all 169 hands against the coach asked directly, the words against the chart */
+    {
+      const {ctx, p} = await room({width: 1280, height: 900});
+      await p.click('[data-tab="quick"]');
+      const SPOTS = [
+        {game: "x4", kind: "unknown", n: 6, seat: 3, line: "open", from: null, stack: 10},
+        {game: "x4", kind: "std", n: 3, seat: 0, line: "open", from: null, stack: 5},
+        {game: "x6", kind: "unknown", n: 4, seat: 2, line: "open", from: null, stack: 8},
+        {game: "x8", kind: "std", n: 5, seat: 1, line: "open", from: null, stack: 15},
+        {game: "x10", kind: "unknown", n: 4, seat: 3, line: "allin", from: 1, stack: 6},
+        {game: "x20", kind: "std", n: 6, seat: 5, line: "allin", from: 0, stack: 12},
+        {game: "x6", kind: "std", n: 3, seat: 2, line: "allin", from: 1, stack: 10},
+        {game: "x4", kind: "unknown", n: 5, seat: 4, line: "raise", from: 2, stack: 20},
+        {game: "x6", kind: "unknown", n: 6, seat: 3, line: "raise", from: 1, stack: 12},
+        {game: "x4", kind: "unknown", n: 3, seat: 2, line: "raise", from: 0, stack: 3},
+        {game: "x4", kind: "unknown", n: 2, seat: 0, line: "open", from: null, stack: 10},
+        {game: "x20", kind: "std", n: 2, seat: 1, line: "allin", from: 0, stack: 8},
+        {game: "x100", kind: "std", n: 4, seat: 0, line: "open", from: null, stack: 6},
+        {game: "x6", kind: "unknown", n: 2, seat: 1, line: "raise", from: 0, stack: 15},
+        {game: "x8", kind: "unknown", n: 4, seat: 1, line: "allin", from: 0, stack: 4},
+      ];
+      for (const spot of SPOTS) {
+        await set(p, spot);
+        const x = await quick(p), name = `${spot.game} ${spot.kind} ${spot.n} players, seat ${spot.seat}, ${spot.line}${spot.from === null ? "" : " from " + spot.from}, ${spot.stack}bb`;
+        const fits = ["game", "n", "seat", "line", "from", "stack"].every((k) => x[k] === spot[k]) && (spot.n === 2 || x.kind === spot.kind);
+        ok(fits, `${name}: the buttons set the spot: ${JSON.stringify(x)}`);
+        if (!fits) continue;
+        const want = coach(spot), got = await cells(p);
+        let differ = 0;
+        for (let h = 0; h < 169; h++) if (got[h] !== CLS[want.code[h]]) differ++;
+        ok(got.length === 169 && differ === 0, `${name}: the chart and the coach asked directly differ on ${differ} hands`);
+        /* the range in words is the chart: every list read back by the coach's own reader of ranges */
+        const lists = await p.evaluate(() => Array.from(document.querySelectorAll("#quick .qwords")).map((e) => [e.querySelector("b") ? e.querySelector("b").innerText : "", e.innerText.replace(/\s+/g, " ").trim()]));
+        let wrong = 0, read = 0;
+        for (const [label, text] of lists) {
+          if (!label) continue;
+          const cls = /^All-in/i.test(label) ? "j" : /call an all-in$/i.test(label) ? "rc" : /^Raise/i.test(label) ? "r" : /^Call/i.test(label) ? "c" : "k", words = text.slice(label.length).trim();
+          const range = /any two cards/.test(words) ? new Float64Array(169).fill(1) : C.parseRange(words);
+          for (let h = 0; h < 169; h++) if ((range[h] > 0) !== (got[h] === cls)) wrong++;
+          read++;
+        }
+        const played = got.filter((c) => c !== "f").length;
+        ok(wrong === 0 && (read > 0) === (played > 0), `${name}: the hands in words are the hands of the chart (${read} lists, ${wrong} hands off): ${lists.map((l) => l[1]).join(" | ").slice(0, 160)}`);
+        /* the legend's shares are those of the chart */
+        const legend = await says(p, "#quick .qgrid .legend"), share = (cls) => got.reduce((a, c, h) => a + (c === cls ? (h % 14 === 0 ? 6 : Math.floor(h / 13) < h % 13 ? 4 : 12) : 0), 0) / 1326;
+        const fold = /Fold (\d+)%/.exec(legend);
+        ok((fold ? +fold[1] : 0) === Math.round(100 * share("f")), `${name}: the legend's fold share is the chart's: ${legend}`);
+        /* one hand of it: the answer says the chart's play, and the hand's play at every stack is the tables' */
+        const h = [H.A8o, H.KTs, H["77"], H.Q5s, H.T9o][SPOTS.indexOf(spot) % 5];
+        await p.click(`#quick [data-qhand="${h}"]`);
+        const verb = (await says(p, "#quick .qans .verb")).toLowerCase();
+        ok(verb === VERBS[want.code[h]], `${name}, ${E.HANDS[h]}: the answer is the chart's play: ${verb}, the coach ${want.code[h]}`);
+        ok(new RegExp(`${E.HANDS[h]} here: .*\\b${VERBS[want.code[h]]}\\b`).test(await says(p, "#quick .qans .why")), `${name}, ${E.HANDS[h]}: the line under it names that play: ${await says(p, "#quick .qans .why")}`);
+        await p.click('#quick [data-qact="clear"]');
+      }
+      /* a raise by a stack under four big blinds is his all-in: the same chart, and the tab says so */
+      await set(p, {game: "x4", kind: "unknown", n: 3, seat: 2, line: "raise", from: 0, stack: 3});
+      const asRaise = await cells(p), note = await says(p, "#quick .qin");
+      await tap(p, {line: "allin"}); await p.click("#quick .qans [data-q='{\"from\":0}']");
+      ok(JSON.stringify(await cells(p)) === JSON.stringify(asRaise) && /With 3bb a raise is all of his chips/.test(note), "a raise with 3bb is read as an all-in, and the tab says so");
+      /* heads-up there is one chart for every wheel */
+      await set(p, {game: "x4", kind: "unknown", n: 2, seat: 0, line: "open", from: null, stack: 8});
+      const hu = await cells(p);
+      await tap(p, {game: "x6"});
+      const hu6 = await cells(p);
+      await tap(p, {game: "x20"});
+      ok(JSON.stringify(hu6) === JSON.stringify(hu) && JSON.stringify(await cells(p)) === JSON.stringify(hu) && /heads-up it changes nothing/.test(await says(p, "#quick .field.game .hint")), "heads-up the wheel changes nothing, and the tab says so");
+      /* the table of widths: the spot is marked, a number is a spot */
+      await set(p, {game: "x6", kind: "std", n: 5, seat: 2, line: "open", from: null, stack: 8});
+      const got = await cells(p), mark = await says(p, "#quick .qm .me");
+      const pctPlayed = Math.round(100 * got.reduce((a, c, h) => a + (c !== "f" ? (h % 14 === 0 ? 6 : Math.floor(h / 13) < h % 13 ? 4 : 12) : 0), 0) / 1326);
+      ok(+mark === pctPlayed && (await p.$$("#quick .qm tbody tr")).length === 4 && (await p.$$("#quick .qm thead th")).length === 11, `the table of widths marks the spot with its share (${mark}, the chart ${pctPlayed}) and has a row a seat that can be first in`);
+      await p.click("#quick .qm [data-q='{\"stack\":4,\"seat\":3}']");
+      let x = await quick(p);
+      ok(x.seat === 3 && x.stack === 4 && x.line === "open" && /SB of 5 . 4bb/.test(await says(p, "#quick .qans .spot")), "a tap on a number sets its seat and stack: " + JSON.stringify(x));
+      await tap(p, {seat: 4}); await p.click("#quick .qans [data-q='{\"from\":1}']");
+      ok((await p.$$("#quick .qm tbody tr")).length === 4 && /how wide a call, by who moved all-in/i.test(await says(p, "#quick .qmat .eyebrow")), "against an all-in the rows are the seats it can come from: " + await says(p, "#quick .qmat .eyebrow"));
+      await p.click("#quick .qm [data-q='{\"stack\":12,\"from\":3}']");
+      x = await quick(p);
+      ok(x.from === 3 && x.stack === 12 && x.seat === 4 && x.line === "allin", "... and a number there names the seat it came from: " + JSON.stringify(x));
+      /* a wheel that pays four places says how it is read */
+      await tap(p, {game: "x100"});
+      ok(/four places paid: read here as x20/.test(await says(p, "#quick .field.game .hint")), "x100 says that it is read as x20: " + await says(p, "#quick .field.game .hint"));
+      ok(/19 times in 20/.test(await says(p, "#quick .qrules")) && (await p.$$("#quick .qrules li")).length === 7, "the rules of thumb are there, with what the tab was measured against");
+      if (shots) await p.screenshot({path: path.join(shots, "six-quick-desk.png"), fullPage: true});
+      await ctx.close();
+    }
+
+    /* a phone: nothing sticks out, and the answer stays under the bar while the choices are tapped */
+    for (const width of [390, 320]) {
+      const {ctx, p} = await room({width, height: width === 390 ? 844 : 640});
+      await p.click('[data-tab="quick"]');
+      await set(p, {game: "x4", kind: "std", n: 4, seat: 1, line: "open", from: null, stack: 6});
+      await p.click('#quick [data-qrank="3"]'); await p.click('#quick [data-qrank="5"]');
+      const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      ok(sideways <= 0, `nothing sticks out of a window ${width} wide in the quick tab (${sideways}px)`);
+      await p.evaluate(() => window.scrollTo(0, 700));
+      await p.waitForTimeout(150);
+      const box = await p.evaluate(() => { const r = document.querySelector("#quick .qans").getBoundingClientRect(), bar = document.getElementById("top").getBoundingClientRect(); return {top: r.top, bar: bar.bottom, y: window.scrollY}; });
+      ok(box.y > 300 && Math.abs(box.top - box.bar) <= 2, `scrolled down, the answer stays under the bar (${JSON.stringify(box)})`);
+      if (shots) await p.screenshot({path: path.join(shots, `six-quick-${width}.png`), fullPage: true});
       await ctx.close();
     }
   }

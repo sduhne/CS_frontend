@@ -33,10 +33,12 @@
 //             players of whom nothing is known, the kind every player starts as
 //   icm+lee, unknown+lee, vs:chips:0.5+lee   the same answers with what the page counts since page 13 for the
 //             blinds to come (coach.js, lee): first in, a short stack one or two hands from its big blind moves
-//             in with more hands; less so the more the others are taken to play for chips (unknown+lee: seven
-//             tenths of it; vs:chips+lee: none, so it is vs:chips).  Shares the solved tables of the answer it
-//             is made from.  The page's answer since page 13 is icm+lee against solid players and unknown+lee
+//             in with more hands; less so the more the others are taken to play for chips (unknown+lee: a fifth
+//             of it; vs:chips+lee: none, so it is vs:chips).  Shares the solved tables of the answer it is
+//             made from.  The page's answer since page 13 is icm+lee against solid players and unknown+lee
 //             against players of whom nothing is known.
+//   unknown+lee:0.4   ... with a named share of the full figure in place of the coach's own (how the fifth
+//             was chosen: seven, four and two tenths played on the same cards)
 //
 // A unit is one game (or one saved table of a bank, replayed --reps times with fresh cards).  It is played once
 // with every seat playing --field, and then once more for every seat and every --hero policy with that one seat
@@ -201,10 +203,10 @@ function policy(name) {
     p = {key: name, seat: true, spec: (st, pr, n, wheel) => (n === 2 || strength === 0 ? icm(st, pr) : {stacks: st, prizes: pr, worth: seatWorth(st, pr, wheel, seatsFor(wheel), strength)})};
   } else if (KINDS[name] && !KINDS[name].chips && name !== "std") p = {key: "icm", kind: KINDS[name], spec: icm};
   else if (name === "reply") p = {key: "icm", reply: true, spec: icm};
-  else if (/\+lee$/.test(name)) {
-    const b = policy(name.slice(0, -4));
+  else if (/\+lee(:[0-9.]+)?$/.test(name)) {
+    const m = /\+lee(?::([0-9.]+))?$/.exec(name), b = policy(name.slice(0, m.index));
     if (b.key !== "icm" || b.kind || b.reply) throw new Error("+lee goes with icm, unknown or vs:chips: " + name);
-    p = Object.assign({}, b, {lee: true});
+    p = Object.assign({}, b, {lee: true, keep: m[1] === undefined ? null : +m[1]});
   }
   else if (name === "unknown") p = {key: "icm", vs: "chips", share: KINDS.unknown.chips, spec: icm};
   else if (/^vs:chips(:[0-9.]+)?$/.test(name)) p = {key: "icm", vs: "chips", share: name.length > 8 ? +name.slice(9) : 1, spec: icm};
@@ -314,7 +316,7 @@ function playHand(S, names, seed, memo, base, tally, force) {
     else {
       let d = p.vs ? borrowedOf(sol, i, p.vs, p.share).delta(i, mask, Dbuf)[h] : sol.D[id][h];
       /* first in, the blinds to come as the page counts them (in the solver's own units) */
-      if (p.lee && mask === start && n > 2) d += coach().ahead(sol.T, st, pr, i, p.vs ? p.share : 0) / sol.T.scale;
+      if (p.lee && mask === start && n > 2) d += (p.keep === null ? coach().ahead(sol.T, st, pr, i, p.vs ? p.share : 0) : p.keep * coach().ahead(sol.T, st, pr, i, 0)) / sol.T.scale;
       goes = d > 0;
     }
     if (force && force.first && goes && i < order.indexOf(force.seat)) return false;      // not first in: nothing was changed yet
@@ -704,7 +706,7 @@ function cmdCheck() {
       for (let h = 0; h < NH; h++) assert.strictEqual(D[h] > 0 ? "ALLIN" : "FOLD", o.delta[h] - lee > 0 ? "ALLIN" : "FOLD", `${name}, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
     }
     /* ... and with what the page counts for the blinds to come (+lee) the answers are the page's own: on the button of
-       three, whose big blind is next hand, seven tenths of it against unknown players and nothing against players who
+       three, whose big blind is next hand, a fifth of it against unknown players and nothing against players who
        play for chips; in the small blind nothing */
     for (const [name, kind] of [["icm", null], ["unknown", KINDS.unknown], ["vs:chips", KINDS.chips]]) for (const hero of [0, 1]) {
       const pl = policy(name + "+lee"), share = pl.vs ? pl.share : 0, add = coach().ahead(sol.T, st, pr, hero, share);
@@ -712,13 +714,19 @@ function cmdCheck() {
       while (!ask.step(1000)) { /* until it is solved */ }
       const o = ask.answer(), D = pl.vs ? borrow(sol, twin, hero, pl.share).delta(hero, 0, new Float64Array(NH)) : sol.D[sol.id(hero, 0)];
       assert(pl.lee && Math.abs((o.lee ? o.lee.bb : 0) - add) < 1e-9, `${name}+lee, player ${hero}: counted ${add}, the page ${o.lee && o.lee.bb}`);
-      assert(hero === 0 && share < 1 ? add > 0.03 : add === 0, `${name}+lee, player ${hero}: ${add}`);
+      assert(hero === 0 && Coach.leeKeep(share) > 0 ? add > 0.03 * Coach.leeKeep(share) : add === 0, `${name}+lee, player ${hero}: ${add}`);
       for (let h = 0; h < NH; h++) assert.strictEqual(D[h] + add / sol.T.scale > 0 ? "ALLIN" : "FOLD", o.delta[h] > 0 ? "ALLIN" : "FOLD", `${name}+lee, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
     }
     {
       const full = coach().ahead(sol.T, st, pr, 0, 0);
-      assert(Math.abs(coach().ahead(sol.T, st, pr, 0, KINDS.unknown.chips) - (1 - KINDS.unknown.chips) * full) < 1e-12 && full > 0.04 && full < 0.3, "the blinds to come, by the share of play for chips: " + full);
+      assert(Math.abs(coach().ahead(sol.T, st, pr, 0, KINDS.unknown.chips) - Coach.leeKeep(KINDS.unknown.chips) * full) < 1e-12 && Math.abs(Coach.leeKeep(KINDS.unknown.chips) - 0.2) < 1e-12 && full > 0.04 && full < 0.3,
+             "the blinds to come, by the share of play for chips: " + full);
       assert.throws(() => policy("chips+lee"), /\+lee goes with/);
+      /* a share of the figures can be named (unknown+lee:0.4: four tenths of the full figure, whatever the coach's rule
+         for unknown players): with the coach's own share it is the coach's answer, with none it is the answer without */
+      const named = (name) => policy(name);
+      assert(named("unknown+lee:0.2").keep === 0.2 && named("unknown+lee:0.2").share === KINDS.unknown.chips && named("icm+lee:1").keep === 1 && named("unknown+lee").keep === null && named("icm+lee:0").keep === 0, "a named share of the blinds to come");
+      assert.throws(() => policy("chips+lee:0.5"), /\+lee goes with/);
     }
   }
   /* 6. a run that was stopped and is carried on (--resume) leaves the file of a run that was not stopped */

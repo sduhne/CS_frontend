@@ -220,7 +220,37 @@ const TIED = made({no: 110, button: 1, cards: "[Kd 4s]", pot: 900,
          "Seat 5: d5d5d5d5 folded before Flop (didn't bet)", "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
 const TIED_SUMMARY = ["Tournament #900000009, Spin&Gold #3, Hold'em No Limit", "Buy-in: $1", "6 Players", "Total Prize Pool: $4", "Tournament started 2026/11/16 23:00:00 ",
                       "6th : Hero, $0", "You finished in 6th place.", ""].join("\n");
+/* a hand of the files after those (44 games), made again the same way: the winner of a pot nobody called to the
+   end shows his cards all the same, and only the summary's row says so */
+const BARED = made({no: 111, button: 1, level: "Level4(30/60)", cards: "[7c 4c]", pot: 390,
+  seats: [[1, "a1a1a1a1", "880"], [3, "c3c3c3c3", "370"], [4, "Hero", "550"]],
+  posts: ["c3c3c3c3: posts small blind 30", "Hero: posts big blind 60"],
+  play: ["a1a1a1a1: calls 60", "c3c3c3c3: folds", "Hero: checks", "*** FLOP *** [9c Jd 8c]", "Hero: checks", "a1a1a1a1: bets 120", "Hero: calls 120",
+         "*** TURN *** [9c Jd 8c] [Kh]", "Hero: checks", "a1a1a1a1: bets 200", "Hero: folds", "Uncalled bet (200) returned to a1a1a1a1", "*** SHOWDOWN ***",
+         "a1a1a1a1 collected 390 from pot"],
+  rows: ["Board [9c Jd 8c Kh]", "Seat 1: a1a1a1a1 (button) showed [Kd Ks] and won (390)", "Seat 3: c3c3c3c3 (small blind) folded before Flop",
+         "Seat 4: Hero (big blind) folded on the Turn"]});
 const one = (t) => { const r = H.readHistory(t); assert.deepStrictEqual(r.problems, []); assert.strictEqual(r.hands.length, 1); return r.hands[0]; };
+
+test("a winner nobody called shows his cards: read from the summary's row, and no hand at the showdown", () => {
+  const h = one(BARED);
+  assert.deepStrictEqual(h.bared, [{name: "a1a1a1a1", cards: ["Kd", "Ks"]}]);
+  assert.deepStrictEqual([Object.keys(h.shown), h.flashed, h.total.pot, h.end.a1a1a1a1, h.end.Hero, h.end.c3c3c3c3], [[], [], 390, 1090, 370, 340]);
+  assert.deepStrictEqual(H.spot(h).decisions.map((d) => [d.line, d.did]), [["limp", "CHECK"]]);
+  /* one card is shown the same way (the other real hand) */
+  const single = one(BARED.replace("showed [Kd Ks] and won (390)", "showed [Kd] and won (390)"));
+  assert.deepStrictEqual(single.bared, [{name: "a1a1a1a1", cards: ["Kd"]}]);
+  assert.deepStrictEqual(one(FLASHED).bared, []);
+  /* only that was seen: a winner, with no hand named, in a pot that was his alone */
+  const said = (from, to) => H.readHistory(swap(from, to)(BARED)).problems.join("\n");
+  assert.ok(/a line this reader has not seen: "Seat 1: a1a1a1a1 \(button\) showed \[Kd Ks\] and lost"/.test(said("showed [Kd Ks] and won (390)", "showed [Kd Ks] and lost")));
+  assert.ok(/a line this reader has not seen: "Seat 1: a1a1a1a1 \(button\) showed \[Kd Ks 2c\] and won \(390\)"/.test(said("showed [Kd Ks] and won (390)", "showed [Kd Ks 2c] and won (390)")));
+  assert.ok(/the summary and the play do not show the same cards for a1a1a1a1/.test(said("showed [Kd Ks] and won (390)", "showed [Kd Ks] and won (390) with a pair of Kings")));
+  assert.ok(/the summary says a1a1a1a1 won 380, the play 390/.test(said("and won (390)", "and won (380)")));
+  /* in a pot that was shown down the row names the hand: one that does not is reported */
+  assert.ok(/the summary has Hero show cards with no hand named, in a pot that was not his alone/.test(
+    H.readHistory(FLASHED.replace("Seat 4: Hero showed [Kc 7h] and won (555) with two pair, Aces and Sevens", "Seat 4: Hero showed [Kc 7h] and won (555)")).problems.join("\n")));
+});
 
 test("a player who had folded shows one of his cards: read, and no hand at the showdown", () => {
   const h = one(FLASHED);
@@ -498,12 +528,12 @@ test("the review: every decision asked of the coach at the real table, and set a
   assert.strictEqual(marks(rows2), "==============");
   const call = rows1[6].decisions[0], last = rows1[12].decisions[0];
   assert.deepStrictEqual([call.did, call.page.play, last.did, last.page.play], ["CALL", "FOLD", "ALLIN", "FOLD"]);
-  assert.ok(near(call.judge.cost, 0.415, 0.02) && !last.judge.fine && near(last.judge.cost, 0.10, 0.03), `${call.judge.cost} ${JSON.stringify(last.judge)}`);
+  assert.ok(near(call.judge.cost, 0.415, 0.02) && !last.judge.fine && near(last.judge.cost, 0.183, 0.02), `${call.judge.cost} ${JSON.stringify(last.judge)}`);
   /* the last hand: an all-in on the button of three with 3.1bb, the big blind next hand.  By the one hand alone the
      page folds it by 0.22bb.  With what the coach counts for the blinds to come the all-in is right against solid
      players; against unknown players less is counted (by the share of play for chips), and it stays a fold */
   const lu = last.answers.unknown, ls = last.answers.std;
-  assert.ok(ls.lee > 0.1 && ls.lee < 0.25 && near(lu.lee, (1 - K.PROFILES.unknown.chips) * ls.lee, 1e-9), `counted for the blinds to come: ${lu.lee} ${ls.lee}`);
+  assert.ok(ls.lee > 0.1 && ls.lee < 0.25 && near(lu.lee, K.leeKeep(K.PROFILES.unknown.chips) * ls.lee, 1e-9) && near(K.leeKeep(K.PROFILES.unknown.chips), 0.2, 1e-9), `counted for the blinds to come: ${lu.lee} ${ls.lee}`);
   assert.ok(near(lu.delta - lu.lee, -0.218, 0.02) && lu.play === "FOLD" && !lu.close && lu.delta < -0.05, `${lu.delta} ${lu.close}`);
   assert.ok(ls.play === "ALLIN" && ls.delta > 0 && ls.delta - ls.lee < 0, `against solid players: ${ls.delta}`);
   assert.strictEqual(call.answers.unknown.lee, 0, "a call has nothing counted");
@@ -523,7 +553,7 @@ test("the review: every decision asked of the coach at the real table, and set a
   assert.ok(near(H.buyins(G1, rows1[6].spot), 4 / 30, 1e-6) && near(H.buyins(G1, rows1[12].spot), 4 / 15, 1e-9));
   const shown = H.showReview(G1, rows1).join("\n");
   assert.ok(/13 decisions asked: the page's play in 11, as good in 0 \(a close hand\), another in 2\./.test(shown), shown);
-  assert.ok(/your big blind was next hand: 0\.1\d of the first number is counted for that, 0\.1\d of the second; by this hand alone the first is fold -0\.2\d/.test(shown), shown);
+  assert.ok(/your big blind was next hand: 0\.0[34] of the first number is counted for that, 0\.1\d of the second; by this hand alone the first is fold -0\.2\d/.test(shown), shown);
   /* the costliest first, counted in buy-ins: 0.41bb with six players is more than 0.10bb with three, and less than
      0.22bb with three (the last hand judged here as it was by the one hand alone) */
   assert.ok(shown.indexOf("hand 7: BB of 6") > 0 && shown.indexOf("hand 7: BB of 6") < shown.indexOf("hand 13: BTN of 3"), shown);

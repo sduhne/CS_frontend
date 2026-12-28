@@ -250,11 +250,12 @@
     /* What is counted for the blinds to come when hero is first in (lee below), in big blinds' worth of prize
        money: nothing where the stack that can be lost is deep enough for a small raise.  forChips: how much of
        the time the other players are taken to play for chips, from 0 to 1 (the average over them).  Players who
-       call for chips knock each other out more often, which a player who folds is paid for: against them
-       waiting costs less, and in whole games the full figure lost against a table that plays for chips.  So
-       that share of it is left out. */
+       call for chips knock each other out more often, which a player who folds is paid for, and they call the
+       all-in more often: against them waiting costs less and moving in more.  So less of it is counted the
+       more they are taken to play for chips (leeKeep below): a fifth against unknown players, nothing against
+       players who play for chips. */
     function aheadFor(T, stacks, prizes, hero, forChips) {
-      const n = stacks.length, chips = lee(stacks[hero], (hero + 1) % n, n), keep = 1 - Math.min(1, Math.max(0, forChips || 0));
+      const n = stacks.length, chips = lee(stacks[hero], (hero + 1) % n, n), keep = leeKeep(forChips);
       if (!(chips > 0) || !(keep > 0)) return 0;
       let most = 0;
       for (let k = hero + 1; k < n; k++) if (stacks[k] > most) most = stacks[k];
@@ -669,17 +670,28 @@
      at a stack (a straight line between the figures; nothing from the last one on), times what a big blind is
      worth to that stack in prize money.  Only first in, and only where the answer is all-in or fold (under
      RAISE_FROM).  A hand that moves in on less than half of it is marked close.
-     Against players who do not fold for the prizes it is less (aheadFor): played out against a table with
-     three such players in ten, the same spots came to about two thirds of the figure against solid players.
-     In whole games (tools/spin6_sim.js, run, from four players left, x4): against solid players the answer
-     with these figures won 1.0% of a buy-in a game over the answer without them, give or take 0.3; against a
-     table that plays for chips the full figures lost 1.5, give or take 0.7, to the answer made for such
-     players. */
+     Against players who do not fold for the prizes it is less (aheadFor, leeKeep).  How much less was settled
+     in whole games (tools/spin6_sim.js, run, from four players left, x4, the same cards for every answer; %
+     of a buy-in a game over the answer without the figures, give or take one standard error):
+       the answer for solid players at solid tables, the full figures: +1.0 +- 0.3;
+       the answer for players who play for chips at tables that do, the full figures: -1.5 +- 0.7;
+       the answer for unknown players, by how much of the figures it counts:
+                       at solid tables     at tables seated by turns (solid, for chips)
+         seven tenths    +0.62 +- 0.35       -0.43 +- 0.20
+         four tenths     +0.25 +- 0.28       -0.13 +- 0.14
+         two tenths      +0.25 +- 0.18       +0.08 +- 0.10
+     Seven tenths was the first rule (the share of play for chips taken off); it lost where half the table
+     calls for chips.  Two tenths is the only one of the three that lost at neither table, and is what is
+     counted against unknown players: a straight line from all of it against players who fold for the prizes
+     to nothing at LEE_NONE_FROM.  (The spots played out against a table with three such players in ten came
+     to about two thirds of the figure against solid players: they say more than the whole games, and the
+     whole games are the judge.) */
   const LEE_STACK = [0, 2.5, 4.7, 6, 8, 12, 13];
   const LEE_CHIPS = [0, 0.20, 0.20, 0.12, 0.10, 0.08, 0];            // the big blind next hand, three players
   const LEE_CHIPS_4 = [0, 0.24, 0.23, 0.17, 0.14, 0.10, 0];          // ... four players or more
   const LEE2_STACK = [0, 2.5, 6, 8, 10];
   const LEE2_CHIPS = [0, 0.14, 0.14, 0.10, 0];                       // the big blind in two hands, four players or more
+  const LEE_NONE_FROM = 0.375;                                       // the share of play for chips from which nothing is counted
   const between = (xs, ys, v) => {
     for (let k = 1; k < xs.length; k++) if (v <= xs[k]) return ys[k - 1] + (v - xs[k - 1]) / (xs[k] - xs[k - 1]) * (ys[k] - ys[k - 1]);
     return 0;
@@ -692,6 +704,13 @@
     if (hands === 2 && n >= 4) return between(LEE2_STACK, LEE2_CHIPS, stack);
     return 0;
   }
+  /* forChips: how much of the time the other players are taken to play for chips, 0 to 1 -> how much of the
+     figure is counted against them: all of it against players who fold for the prizes, nothing from
+     LEE_NONE_FROM on, a straight line between */
+  function leeKeep(forChips) {
+    const share = Math.min(1, Math.max(0, forChips || 0));
+    return Math.max(0, 1 - share / LEE_NONE_FROM);
+  }
 
-  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, handsAMinute, blindsOf, blindAt, lee, NAMES};
+  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, handsAMinute, blindsOf, blindAt, lee, leeKeep, NAMES};
 });

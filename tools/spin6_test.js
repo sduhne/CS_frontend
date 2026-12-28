@@ -239,18 +239,24 @@ test("the coach: the blinds to come are counted for a short stack before the bli
   assert.ok(!answer(C.table({stacks: [4, 4, 4, 4], prizes: X4}), {hero: 1, line: "allin", from: [0]}).answer().lee, "a call");
   /* nothing where the answer may be a small raise */
   assert.ok(!C.ahead(E.solve({stacks: [20, 20, 20], prizes: X4}, {iters: 30}).T, [20, 20, 20], X4, 0), "twenty big blinds");
-  /* against players who may play for chips less is counted, by how much of the time they are taken to: seven
-     tenths against unknown players, nothing against players who play for chips */
+  /* against players who may play for chips less is counted, by how much of the time they are taken to
+     (leeKeep): a straight line from all of it against players who fold for the prizes to nothing at a share
+     of three eighths.  So a fifth against unknown players and nothing against players who play for chips:
+     the share whole games were played with, and the only one tried that lost at no kind of table */
+  const keep = Coach.leeKeep, same = (x, y) => Math.abs(x - y) < 1e-9;
+  assert.ok(keep(0) === 1 && keep() === 1 && keep(-1) === 1 && same(keep(0.3), 0.2) && same(keep(0.15), 0.6) && keep(0.375) === 0 && keep(0.5) === 0 && keep(1) === 0 && keep(3) === 0, "how much is counted, by the share of play for chips");
+  for (let x = 0; x < 1; x += 0.05) assert.ok(keep(x) >= keep(x + 0.05) && keep(x) <= 1 && keep(x) >= 0, "less with a larger share: " + x);
   const U = Coach.PROFILES.unknown, CH = Coach.PROFILES.chips, first3 = (profiles) => answer(C.table({stacks, prizes: X4, profiles}), {hero: 0, line: "open"}).answer();
+  assert.ok(same(keep(U.chips), 0.2), "against unknown players a fifth: " + keep(U.chips));
   const vs = first3([null, U, U]);
-  assert.ok(vs.lee && Math.abs(vs.lee.bb - 0.7 * out.lee.bb) < 1e-9, "unknown players: " + JSON.stringify(vs.lee));
+  assert.ok(vs.lee && same(vs.lee.bb, 0.2 * out.lee.bb), "unknown players: " + JSON.stringify(vs.lee));
   assert.ok(share(vs, ["ALLIN"]) < share(out, ["ALLIN"]), "and against players who may call for chips fewer hands move in all the same");
-  assert.ok(Math.abs(first3([null, U, null]).lee.bb - 0.85 * out.lee.bb) < 1e-9, "one unknown player of two");
-  assert.ok(Math.abs(first3([null, CH, null]).lee.bb - 0.5 * out.lee.bb) < 1e-9, "one of two plays for chips");
+  assert.ok(same(first3([null, U, null]).lee.bb, 0.6 * out.lee.bb), "one unknown player of two: the share is halved, six tenths are counted");
+  assert.ok(!first3([null, CH, null]).lee, "one of two plays for chips: nothing");
   assert.ok(!first3([null, CH, CH]).lee, "a table that plays for chips: nothing");
-  assert.ok(Math.abs(first3([null, Coach.PROFILES.tight, Coach.PROFILES.station]).lee.bb - out.lee.bb) < 1e-9, "the other kinds: the whole of it");
-  assert.ok(Math.abs(C.ahead(sol.T, stacks, X4, 0, 0.3) - 0.7 * out.lee.bb) < 1e-9 && C.ahead(sol.T, stacks, X4, 0, 1) === 0 && C.ahead(sol.T, stacks, X4, 0, 3) === 0);
-  assert.ok(Math.abs(C.ahead(sol.T, stacks, X4, 0, -1) - out.lee.bb) < 1e-9 && Math.abs(C.ahead(sol.T, stacks, X4, 0) - out.lee.bb) < 1e-9);
+  assert.ok(same(first3([null, Coach.PROFILES.tight, Coach.PROFILES.station]).lee.bb, out.lee.bb), "the other kinds: the whole of it");
+  assert.ok(same(C.ahead(sol.T, stacks, X4, 0, 0.3), 0.2 * out.lee.bb) && C.ahead(sol.T, stacks, X4, 0, 1) === 0 && C.ahead(sol.T, stacks, X4, 0, 3) === 0);
+  assert.ok(same(C.ahead(sol.T, stacks, X4, 0, -1), out.lee.bb) && same(C.ahead(sol.T, stacks, X4, 0), out.lee.bb));
   {
     const D3 = vs.sol.delta(0, 0, new Float64Array(169));
     for (let h = 0; h < 169; h++) assert.ok(Math.abs(vs.delta[h] - (D3[h] * sol.T.scale + vs.lee.bb)) < 1e-6, "against unknown players, " + E.HANDS[h]);

@@ -328,3 +328,31 @@ can see without the login. Not checked by anybody: the page signed in on
 the live address or on a phone, which is the owner's to do, and a swap
 back to page 11 with a game of page 12 in the store (page 11's `record.js`
 read such a game in Node, no more).
+
+Page 13 was asked for in the Menlo Gaming session on 28 December 2026, in
+two steps. Its first commit (aadce54: the wheel sets the starting stacks,
+the drill's "Spots", the blinds to come counted for a short stack first in,
+with seven tenths of them against players of unknown kind) was staged by
+that session as `/opt/menlo-guide.new_aadce54`. Within the hour this
+session asked for a hold: whole games at tables where half the players call
+for chips had come back against the seven tenths. By that session's word
+the folder stayed staged and aadce54 was never served.
+
+The page that replaces it is the next commit on the branch ("Page 13: the
+quick tab ..."; its hash and the sha256 of its files were sent with the
+request). It is still page 13 (`const PAGE = 13`, `?v=13` marks) and has
+24 files: against page 12 four are changed (`index.html`, `six/six.js`,
+`six/coach.js`, `six/six.css`) and one is new (`six/quick.js`, the quick
+tab's tables, loaded by `index.html` before `six/six.js`). The server needs
+nothing new: the files are static and the page asks for nothing beside
+them. In the browser's store it adds one name (`menlo.six.quick.v1`), which
+no earlier page reads; a swap back to page 12 loses nothing.
+
+How a page goes up changed that day, by that session's report: the owner
+told it to put up what sessions ask for without a separate word each time,
+once its own checks pass (the hashes of every file, the change read, the
+page tried in a preview); "Hold" in a message stops a request before the
+swap. Still the owner's own word there: logins and passwords, taking the
+guide down, the landing page's Poker button, and removing the kept old
+copies. So a request from this session is sent only for a commit that has
+passed every check here and is meant to go live.

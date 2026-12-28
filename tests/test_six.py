@@ -3,13 +3,16 @@
 The solver and the coach are JavaScript, as the page runs them: ``tools/spin6_test.js`` holds their tests and
 this file runs it with Node (skipped where Node is not installed).  The same file holds the tests of the record
 of a game (``guide/six/record.js``) and of the reader of the files the page hands out (``tools/spin6_games.js``).  ``tools/spin6_page_check.js`` works the page
-through its own buttons in a headless browser (skipped where Playwright is not installed; a minute and a half).
+through its own buttons in a headless browser (skipped where Playwright is not installed; eight minutes).
 ``tools/spin6_check.py`` sets the solver against the exact one; that takes an hour and is not run here.
 ``tools/spin6_sim.js`` plays whole games with real cards; its own check (cards, pots, prizes, and its ways of
 playing against the page's answers) runs here in half a minute, its measurements take hours and do not.
 ``tools/spin6_history.js`` reads the hand histories GGPoker hands out after a game; its tests
 (``tools/spin6_history_test.js``, half a minute) run here on ``tests/six/``: two real games with every number,
 name, date and amount replaced.
+The page's quick tab reads its plays off tables made beforehand (``guide/six/quick.js``, by
+``tools/build_spin6_quick.js``): a sample of them is asked again of the coach here, so tables that have gone
+stale after a change to the coach fail.
 """
 import os
 import re
@@ -55,7 +58,7 @@ class Page(unittest.TestCase):
         """A browser keeps files it has seen: the page names its own scripts and styles with its number."""
         html, js = self.read("index.html"), self.read("six/six.js")
         page = re.search(r"const PAGE = (\d+);", js).group(1)
-        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/record.js", "six/six.js"):
+        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/six.js"):
             self.assertIn(f'"{name}?v={page}"', html, name)
 
     def test_the_earlier_guide_is_still_there(self):
@@ -75,7 +78,7 @@ class Page(unittest.TestCase):
 
     def test_it_reads_nothing_but_what_is_tapped(self):
         """A study aid: no screen reading, no clicking for the player, nothing sent anywhere."""
-        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js"):
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js"):
             js = self.read(name)
             for word in ("getDisplayMedia", "captureStream", "XMLHttpRequest", "fetch(", "WebSocket", "sendBeacon",
                          "clipboard.read", "FileReader", "showOpenFilePicker", "EventSource", "importScripts"):
@@ -93,9 +96,23 @@ class Page(unittest.TestCase):
         self.assertIn('<script src="six/record.js', self.read("index.html"))
         with open(os.path.join(ROOT, "tools", "build_six_page.py"), encoding="utf-8") as fh:
             build = fh.read()
-        self.assertIn('"six/record.js", "six/six.js"', build)          # the one-file page carries it too
+        self.assertIn('"six/record.js", "six/quick.js", "six/six.js"', build)          # the one-file page carries it too
         self.assertIn("window.MENLO_NO_FILES = true", build)           # ... and offers the games as text: its frame hands out no files
         self.assertIn("window.MENLO_NO_FILES", page)
+
+
+    def test_the_quick_tab_is_a_view_of_its_own(self):
+        """The quick tab reads tables that come with the page, keeps its choices under a name of its own, and
+        its tables say what they are made for: equal stacks, the wheels by what they pay, two kinds of table."""
+        page, quick = self.read("six/six.js"), self.read("six/quick.js")
+        self.assertIn('"menlo.six.quick.v1"', page)
+        self.assertIn("window.SPIN6_QUICK", page)
+        self.assertIn('<script src="six/quick.js', self.read("index.html"))
+        self.assertLess(self.read("index.html").index("six/quick.js"), self.read("index.html").index("six/six.js?"))
+        for part in ('"stacks":[2,3,4,5,6,8,10,12,15,20]', '"raiseFrom":4', '"raiseTo":2', '"kinds":["unknown","std"]',
+                     '"wheels":{"x4":"a","x8":"a","x6":"b","x10":"c","x20":"c","x100":"c"}'):
+            self.assertIn(part, quick, part)
+        self.assertLess(len(quick), 200_000)                         # a page's worth, not a table per stack of every player
 
 
 class Histories(unittest.TestCase):
@@ -132,6 +149,13 @@ class Solver(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
         self.assertRegex(run.stdout, r"\d+ tests passed")
 
+    def test_the_quick_tabs_tables_are_what_the_coach_answers_today(self):
+        """A sample of the quick tab's tables, asked again: the coach's answer to all 169 hands at a table where
+        every player has the same stack.  It fails after a change to the coach until the tables are built again."""
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "build_spin6_quick.js"), "--check", "30", "--seed", "3"], capture_output=True, text=True, timeout=900)
+        self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
+        self.assertRegex(run.stdout, r"^ok: 30 of the quick tab's 4540 tables")
+
     def test_the_simulator_of_whole_games(self):
         """Hands by rule and against a slow evaluator, pots and prizes, and its replies against the page's answers."""
         run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_sim.js"), "check"], capture_output=True, text=True, timeout=600)
@@ -146,7 +170,7 @@ class Browser(unittest.TestCase):
         env = playwright()
         if env is None:
             self.skipTest("Playwright is not installed")
-        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_page_check.js")], env=env, capture_output=True, text=True, timeout=1200)
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_page_check.js")], env=env, capture_output=True, text=True, timeout=2400)
         self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
         self.assertRegex(run.stdout, r"\d+ checks, 0 failed")
 

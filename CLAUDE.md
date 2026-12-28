@@ -405,14 +405,19 @@ python3 -m poker_coach tag-sheet --players 8      # every situation as text (6, 
 The user's game now is GGPoker's Spin & Gold with six players, and they use the page to train, not at the
 table. `guide/index.html` with `guide/six/` is that page: the same controls as the earlier guide (cards, seat,
 stacks, what happened; then the play, the reason and the chart), but nothing is read from tables: the answer
-is worked out in the page for the table as it stands. The earlier guide (tournaments, three-player spins) is
+is worked out in the page for the table as it stands. Beside that view ("Table") the page has a second one
+since 28 December 2026, "Quick": push or fold read off tables made beforehand, with rules of thumb ("The
+quick tab", below). The earlier guide (tournaments, three-player spins) is
 `guide/classic.html`, linked from the foot. @PLAYBOOK.md, "Spin & Gold with six players", has the game, the
 numbers and what they were checked against.
 
 ```bash
 node tools/spin6_test.js                         # the solver's and the coach's tests (tests/test_six.py runs it)
-NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright)
-NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js 7 400   # ... and by random taps while games are recorded (a seed, the number of taps; four minutes)
+NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright; eight minutes; --quick, --page13, --levels, --third: one part alone)
+NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js 7 400   # ... and by random taps while games are recorded, the quick tab among them (a seed, the number of taps; four minutes)
+node tools/build_spin6_quick.js --work DIR --shard 1/4   # the quick tab's tables: the coach asked at equal stacks (four shards, twenty minutes on four processors)
+node tools/build_spin6_quick.js --work DIR --write       # ... put together -> guide/six/quick.js (needed after any change to the coach's answers)
+node tools/build_spin6_quick.js --check 40               # ... a sample of the tables asked again of the coach as it answers today (tests/test_six.py runs it)
 python3 tools/spin6_check.py --work DIR          # the page's solver against the exact one: 31 tables, about an hour, needs gcc
 python3 tools/spin6_check.py --work DIR --compare   # compare again without solving
 python3 tools/build_spin6_data.py                # hand-against-hand equities -> guide/six/eq.js
@@ -423,6 +428,8 @@ node tools/spin6_sim.js check                    # the simulator of whole games,
 node tools/spin6_sim.js bank --wheel x4 --field chips --at 4 --games 400 --out DIR/bank   # games against a table that plays for chips, to four players left; the tables saved (20 minutes on four processors with --shard k/4)
 node tools/spin6_sim.js run --bank DIR/bank --hero icm,unknown,vs:chips --out DIR/from4   # ... played on from there with each answer in each seat (a stopped run carries on with --resume 1; vs:chips:0.5 is page 9's Unknown)
 node tools/spin6_sim.js sum DIR/from4            # what each answer won, in % of a buy-in a game
+node tools/spin6_sim.js run --bank DIR/bank --hero unknown,unknown+lee --out DIR/lee   # ... the answer with what page 13 counts for the blinds to come (+lee) against the same without (unknown+lee:0.4: a named share of the full figure)
+node tools/spin6_sim.js spot --wheel x4 --stacks "3.8 3.8 7.3" --seat 0 --hand Q2o --hands 6 --trials 1600   # one decision played out: the all-in against the fold with six hands more, and against the same spot with no further hand (--field mixed: each other player for chips three times in ten)
 node tools/spin6_games.js check FILE --ask       # a file of recorded games: is it whole, and every hand asked again of the coach as it answers today
 node tools/spin6_games.js sum FILE               # ... places, prizes against buy-ins, the plays that were said (no FILE: the games kept in records/six/games.json)
 node tools/spin6_games.js hands FILE --other     # ... every hand on a line; --other: only those played another way than the page said
@@ -431,7 +438,7 @@ node tools/spin6_history.js check FILE...        # GGPoker's own files of games 
 node tools/spin6_history.js review FILE... --record GAMES.json   # ... each decision before the flop asked of the coach at the table as it was; beside it what was typed during the game
 node tools/spin6_history.js field FILE...        # ... what the other players did, beside a solid player and one who plays for chips: their calls, how often they move in first, where the hands they showed lie in the solved range
 node tools/spin6_history.js hands FILE...        # ... every hand on a line (pace: the levels by the clock, hands a minute)
-node tools/spin6_history_test.js                 # the reader's tests, on tests/six/ (half a minute; tests/test_six.py runs them)
+node tools/spin6_history_test.js                 # the reader's tests, on tests/six/ (a minute; tests/test_six.py runs them)
 # one answer, as the page works it out (stacks in the order of play: ... BTN, SB, BB; profiles: the other players' kinds, null for solid)
 node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.js'),E=S.create(require('./guide/six/eq.js'),require('./guide/six/three.js')),C=K.create(E),U=K.PROFILES.unknown,a=C.table({stacks:[9,6,5],prizes:[2.5,1.5],profiles:[null,U,U]}).ask({hero:0,line:'open'});while(!a.step(1000));const o=a.answer(),h=E.HAND_INDEX['K7o'];console.log(o.code[h],o.delta[h].toFixed(2))"
 ```
@@ -444,13 +451,15 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **What that does**, among players who all count the prizes: calls of an all-in get tight and tighter
   toward the money (three left with 10bb each, x4: the big blind calls a button all-in with 5% of hands, 24%
   on chips); the first player in gets through, so the small blind against one big blind moves in with four
-  hands in five; the button with three left is tight, because the blinds may knock each other out. Heads-up
-  it is chips again.
+  hands in five; the button with three left is tight, because the blinds may knock each other out (less
+  tight since page 13 for a short stack, whose big blind is next: "The blinds to come", below). Heads-up it
+  is chips again.
 - **Players who do not fold for the prizes** change that, and the page does not assume the table is solid
   (the playbook, "Players who do not fold for the prizes", has the tables). The wide all-ins near the money
   only work against players who fold for the prizes: three left with 10bb each, x4, the small blind moves in
   first with 83% of hands against a solid big blind, 32% against an unknown one and 20% against one who
-  plays for chips; the button with 13%, 5% and 3%. The answer is tighter than a chart for chips, not wider:
+  plays for chips; the button with 27%, 5% and 3% (13% against solid players by the one hand alone, before
+  page 13 counted its big blind next hand). The answer is tighter than a chart for chips, not wider:
   the user still plays for the prizes and is called more often. Their own calls move little. At the start
   of a game the kinds differ less: the same hands, more of them as a small raise.
 - **What the user sets**, one tap each: the wheel (x4 to x100+: the prizes and how fast the blinds go up),
@@ -460,6 +469,13 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   the row or on the map. Next
   hand moves the button on and every stack and kind of player with its player. The x on a row takes a player
   who is out off the table (the minus beside "players" takes the shortest stack).
+- **The wheel sets the starting stacks** (page 13; asked on 28 December 2026: "when higher multipliers all
+  starting chips are higher"). While the table has all six players and every stack is still the starting
+  stack of the wheel it had, choosing a wheel sets every stack to that wheel's start: 15bb in x4 and x6
+  (300 chips), 25bb in x8, x10 and x20 (500), 40bb from x100 (800). Stacks the user has set stay as they
+  are, and so does a table with a player out; the line under the wheel says the chips. A table kept from
+  page 12 with six stacks of 15bb follows the wheel once. If the user asks why a x10 table still shows
+  15bb: a stack was changed, or a player taken off, before the wheel was (Reset, then the wheel).
 - **Who it was, and a player out** (page 12; the playbook has a section of that name). Both came out of the
   first review, where a table typed in a hurry had cost a call.
   - The page asks who it was. An all-in, a raise or a call is answered once the seat it came from has been
@@ -496,22 +512,25 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   - Whose word it is. GGPoker's own: the 26 levels and the rows x4, x6 and x10 (its page as printed on 1
     August 2022, an exhibit its owner filed with the US trademark office), the 12 seconds and the range of
     the time banks (its help centre, December 2026). The network's other site (Natural8, today): the same
-    list, the x8 row, the levels counted in hands, and "No antes are used". The user's own hand histories
-    (thirteen games, 28 December 2026): no ante, and the levels of the list as far as the games went
-    (75/150). Five games had 300 chips and a level a minute, two of them with summaries (four buy-ins in
-    the prize pool): the x4 row is settled. Seven had 300 chips and a level every two minutes, which by the
-    table is the x6 row; their summaries did not come, so that the pool was six buy-ins is not confirmed.
-    One had 500 chips and stayed at 10/20 for its ten hands and four minutes: by the table a x20 game (ten
-    hands a level). Not found: anything of GGPoker's from 2026 that states the 2 minute level of x6 in
-    words (one GGPoker blog post of January 2026 says 500 chips and 3 minutes, against its own table).
-    Give that split when the user asks how sure the levels are.
-  - The blinds clock under the answer counts the levels that follow by the list, and since page 12 the
-    hands of a level by the pace of the user's own hand histories: 1.9 hands a minute with six players,
-    2.4 with five, 3.0 with four, 4.2 with three and 5.5 heads-up (231 hands of thirteen games, one
-    evening; each figure good to about a tenth). 15bb on the button at the start of a x4 game are about
-    3.7bb after a round of folding. Page 11 said 2.7: it took a guess of 1.5 hands a minute with six
-    players and 2.9 heads-up, which made folding cost more than it does. A page that says page 11 at its
-    foot has that harsher clock.
+    list, the levels counted in hands, and "No antes are used". The user's own hand histories
+    (44 games of two days, 43 of them with their summaries, 28 December 2026): no ante, and the levels of
+    the list as far as the games went (90/180). Twenty-three games had 300 chips and a level a minute, 22
+    of them with a prize pool of four buy-ins: the x4 row is settled. Seventeen had 300 chips, a level
+    every two minutes and a prize pool of six buy-ins: the x6 row is settled. One had 500 chips, a prize
+    pool of eight buy-ins and a level every two minutes: the x8 row is settled (it had been the other
+    site's word). Two had 500 chips and a prize pool of twenty buy-ins, the longer with ten hands
+    in every level: the x20 row. One had 500 chips, a prize pool of ten buy-ins and a level every three
+    minutes: the x10 row. Not seen: a wheel from x100 (those rows are the table's word).
+    One GGPoker blog post of January 2026 says 500 chips and 3 minutes for every game, against its own
+    table and against these files. Give that split when the user asks how sure the levels are.
+  - The blinds clock under the answer counts the levels that follow by the list, and the hands of a
+    level by the pace of the user's own hand histories. Page 13: 2.0 hands a minute with six players, 2.3
+    with five, 2.8 with four, 4.0 with three and 5.7 heads-up (434 hands of the first 27 games; each
+    figure good to about a tenth; all 44 games say 2.1, 2.4, 2.9, 3.9 and 5.6, so the page's were left
+    as they are). 15bb on the button at the start of a x4 game are about 3.9bb after a
+    round of folding. Page 12 said 3.7 (the pace of the first thirteen games: 1.9, 2.4, 3.0, 4.2, 5.5).
+    Page 11 said 2.7: it took a guess of 1.5 hands a minute with six players and 2.9 heads-up, which made
+    folding cost more than it does.
   - No key for it, on purpose: a slip beside N would change every stack. A step back over a step just
     made is exact; otherwise stacks are kept to a tenth of a big blind. The page does not raise the blinds
     by itself.
@@ -526,8 +545,57 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   all-in behind); players all-in (the solved call; with chips behind and players to act it is made as an
   all-in); a small raise (a game in which the raiser holds his raising range, has the raise in the pot and
   is asked last; in the big blind also the call by its price); players who only called (the big blind
-  checks what does not move in).
-- **First in with 13bb or more.** The opening rows are written for a game without an ante, so they are
+  checks what does not move in). First in with a short stack, the coach adds what it counts for the blinds
+  to come (next point).
+- **The blinds to come** (page 13; the playbook has a section of that name with every figure).
+  - What it is. The solved game knows this hand only, and in it a fold keeps the chips. A short stack in
+    the seats before the blinds posts them in the hands that follow, so its fold is worth less than the
+    model says. Page 12 named that as a limit ("too tight for a stack of a few big blinds just before its
+    big blind"); page 13 counts it.
+  - What is counted, first in, where the answer is all-in or fold (under 13bb): for the first seat to act
+    (its big blind is next hand; with three players that seat is the button) 0.20 of a big blind of chips
+    up to 4.7bb with three players and 0.24 with four or more, less with a deeper stack, nothing from
+    13bb; for the seat after it with four players or more (its big blind is two hands away) 0.14 up to
+    6bb, nothing from 10bb. Times what a big blind is worth to that stack in prize money. Nothing in the
+    small blind (it has the button after a fold), in the seats further from the blinds, heads-up, or for
+    a call.
+  - Less against players who do not fold for the prizes, by the share of play for chips averaged over
+    the other players: all of it against solid players, a fifth against unknown players, nothing from a
+    share of three in eight (players set to For chips; one such player of two). Such players knock each
+    other out more often, and a player who folds is paid for that. The first commit of page 13 counted
+    seven tenths against unknown players; whole games took it back (two points down).
+  - On the page: "Your big blind is next hand (or: two hands away), and a fold leaves this stack to pay
+    it: 0.16bb is counted for that; by this hand alone it would be a fold (-0.04bb)", and under the
+    figures "Of that, the blinds to come". A hand that moves in on less than half of what is counted is
+    marked close. When the user asks why a weak hand is an all-in on the button of three: this, and the
+    number by the hand alone is in the same line.
+  - What it changes: against solid players a great deal, because the solved range's border is flat there
+    (the button of three with 5bb each: 26% of hands by the one hand, 79% now, a third of all hands
+    marked close; with 10bb each 13% and 27%; the cutoff of four with 6bb each 28% and 56%, the button
+    38% and 66%). Against unknown players next to nothing (the same four: 5% and 5%; 5% and 5%; 10% and
+    11%; 18% and 21%). So the wide all-ins of a short stack before its big blind are the answer against a
+    table set to Solid: say that when the user asks why the page still folds such a hand.
+  - How it was measured: spots played out with real cards and six hands more (`spin6_sim.js spot`), and
+    the next two hands counted exactly. The games played out say about twice what the exact count says;
+    the figures are near the exact count, because in the games played out the player goes on by the one
+    hand and is too tight after his fold. Then whole games, which are the judge (next point).
+  - In whole games (the simulator, saved tables from four players left, the same cards with and
+    without; % of a buy-in a game): against solid players the answer for solid players won 0.97 ± 0.30
+    with it on x4 and 0.70 ± 0.62 on x6. Against a table that plays for chips the full figures lost
+    1.5 ± 0.7 to the answer made for such players, which is why nothing is counted against them.
+  - The share against unknown players was settled by whole games (x4, the same 240 tables and cards for
+    each share). At tables of solid players seven tenths won 0.66 ± 0.35, four tenths 0.29 ± 0.28 and
+    two tenths 0.25 ± 0.18. At tables seated by turns (three solid players, three who play for chips)
+    seven tenths lost 0.43 ± 0.20, four tenths lost 0.13 ± 0.14 and two tenths won 0.08 ± 0.10. Two
+    tenths is the only share that lost at neither, so the page counts a fifth. The user was told this
+    on 28 December 2026, with those figures; a request for the first commit of page 13 had already gone
+    to the Menlo Gaming session and was put on hold for it ("On the site").
+  - Model figures, all of them: they say that counting it is better than not against tables that fold,
+    and that against unknown players only a small share does no harm; never what the user will win.
+  - Do not call it solved. The figures are tables set by hand between two measurements. Five and six
+    players rest on two played-out spots. The honest next step is a page that counts the hands to come
+    itself, tried in whole games first: say so if the user asks whether this is final.
+- **The opening rows** are written for a game without an ante, so they are
   tighter than the tournament rows: with 25bb or less 15% first of six, 18% second, 25% cutoff, 40% button,
   50% small blind (the playbook lists them). When one more player out means a prize, every seat but the
   small blind plays the row of the seat before it. Raises are to 2bb under 25bb and 2.2bb from there, the
@@ -590,6 +658,47 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   a score of its own: Unknown (as at a table one sits down at), Solid, For chips, or Mixed (each player one
   of the two, and the question says who). Hands the kinds change are dealt more often. This is what to
   point the user to for training: Unknown first, then Solid against For chips to learn what a tag changes.
+  - "Spots" (page 13) deals one kind of spot, each with a score of its own; made from the third review,
+    where the money went in four kinds of spot. All; An all-in (a call or a fold against one all-in: the
+    user's calls with small aces and kings); A raise (all-in, call or fold against a small raise: their
+    all-ins over a raise with middling hands); Near the money (one more player out means a prize: their
+    short-stack all-ins); Small blind, heads-up (where they are too tight). Point the user to "An all-in"
+    and "A raise" first: those two were the costliest.
+- **The quick tab** (asked on 28 December 2026: "a new tab for a very quick guide, very easy to input and
+  use and very very quick, with general rule of thumbs, ask for my cards, and only the other super relevant
+  info, to see if i push all-in"; the playbook has a section of that name).
+  - What it is: the page's second view ("Quick", beside "Table"). It asks for the cards, what happened
+    before (nobody in, an all-in, a raise; from which seat where more than one can be meant), the seat,
+    the stack in play (2 to 20bb+, ten buttons), players left, the table (Unknown, or Folds for the
+    prizes) and the wheel; "Next hand" or N moves the seat on. The answer is one word (ALL-IN, RAISE,
+    CALL, FOLD) with the hand's play at every stack, the whole range in the chart and in words, a table
+    of how wide every seat plays at every stack, and seven rules of thumb.
+  - Where the answers come from: `guide/six/quick.js`, the coach's own answer to all 169 hands at a table
+    where every player has the same stack, worked out beforehand (`tools/build_spin6_quick.js`: 495
+    decisions at ten stacks, 4,540 tables; the wheels by what they pay; one all-in or one raise to 2bb at
+    most). Nothing is solved in the tab. After any change to the coach's answers the tables are stale:
+    `tests/test_six.py` asks 30 of them again and fails then; build them again (twenty minutes).
+  - The stack in play is the one thing to get right, and what to tell the user: their own stack, or the
+    biggest stack that can still call them if that is smaller; against an all-in or a raise, that
+    player's stack or theirs, the smaller.
+  - How near it is to the table view, on the user's own 649 decisions of 44 games that it has a table
+    for: read at the stack in play it gave the table view's play 19 times in 20 and gave up 1.8% of a
+    buy-in a game to it (2.3% with both set for solid players); read at their own stack 3.8%, at the
+    table's average 3.9%. It errs toward folding (out 18 times where the table view plays, in 3 times
+    where it folds).
+  - Where it is off: stacks far apart. A much shorter player who is not in the pot makes a call worse
+    (A4s in the big blind of three against the small blind, with a third player of 4bb: the tab calls,
+    the table view folds by 21% of a buy-in); the biggest stack moves in first with more than the chart
+    (ATo on the button of three with 13bb against 5 and 4bb). When the user doubts an answer of the tab,
+    have them put the same table into the table view with every stack: that is the better answer, and
+    the tab says so under its chart.
+  - It has no table for players who only called, two all-ins, a raise with callers or the hand after
+    their own raise (its rules say in words: against two all-ins JJ+ and AKs), no mark for a close hand,
+    and reads a stack over 20bb as 20. Unknown is its start for the same reason as the table view's.
+  - It keeps its choices under a name of its own (`menlo.six.quick.v1`) and changes nothing of the
+    table view or of a recorded game. It is a chart like the rest: the user trains with it, and the
+    point "It is a chart", below, holds for it. The user said they play three or four tables at once;
+    nothing was built for use while a game runs, and nothing is to be.
 - **Recording a game** (page 11; the user asked for it on 27 December 2026, to see later what can be
   improved, "maybe combined with the poker history of the games"). The playbook, "Recording a game", has
   what a record holds.
@@ -632,29 +741,47 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     rather play (as with "more aggressive"), read it both ways and say which parts the count supports:
     their play against the page, and the page against what `field` counted of those tables. Wins are no
     evidence either way: set the all-ins beside what the cards said.
-  - The reader has seen thirteen games of one evening (five with a level a minute, seven with a level
-    every two minutes, one with 500 chips; summaries of two, both x4) and stops at a line it has not seen
-    (an ante, three players, a hand not shown at the showdown, a player sitting out, a summary of another
-    wheel). It stopped once in the eleven later games, at a big blind posted with fewer chips than the
-    blind. Then teach it the line from that file, and add the hand to the tests in disguise. Never from
-    memory.
+  - The reader has seen 44 games of two days (23 x4, seventeen x6, two x20, one x10, one x8; summaries
+    of all but one) and stops at a line it has not seen (an ante, three players, a hand not shown at the
+    showdown, a player sitting out, a wheel from x100). It stopped four times so far: at a
+    big blind posted with fewer chips than the blind; at a player who had folded and showed one card
+    after the river; at two players out in one hand who had started it with the same chips (the one
+    nearer the button's left finishes higher); and at a winner nobody called who showed his cards (the
+    summary's row has him show and win with no hand named). Then teach it the line from that file, and
+    add the hand to the tests in disguise. Never from memory.
   - `field` counts the other players against the solved game: the count behind Unknown's three in ten,
-    and how they move in first. After thirteen games (403 spots, 65 players, none seen in two games):
-    - Calls of an all-in: 31, where solid players would have made 28.5 and players who play for chips
-      45.8. As a share of play for chips 0.15, give or take 0.26, which holds both the page's 0.3 and
-      none. Five of 30 calls shown were for chips alone. About 39 games bring the margin to 0.15 and
-      about 90 to 0.10: do not move the three in ten on a margin wider than about 0.1.
-    - First in they move all-in 0.61 times as often as the solved game, give or take 0.08: 0.55 from the
-      cutoff, the button and the small blind, 0.92 from the seats before them.
-    - But not only with better hands: the 17 hands shown after a first all-in from those three seats lie
-      at 0.43 of the solved range on average (0.50 if they held all of it, 0.28 if only its best 0.55).
-      So an all-in from them is about the solved range and the page's calls stand; and the button near
-      the money may move in a little wider than against solid players, because blinds who move in half
-      as often knock each other out half as often.
+    and how they move in first. After 44 games (1,356 spots, 220 players, none seen in two games):
+    - Calls of an all-in: 110, where solid players would have made 101.9 and players who play for chips
+      165.1. As a share of play for chips 0.13, give or take 0.13 by the plain count. But the calls a
+      solid player all but never makes are made twice as often as solid players make them (24 for
+      12.0), and weighed by what each spot says the share that fits best is 0.27 (half of the weight
+      between 0.21 and 0.34, nine tenths under 0.40). Both readings hold the page's 0.3; neither holds a
+      table of solid players well. Near the money alone the weighing says 0.19 (0.15 to 0.27) and the
+      plain count solid players; earlier in the game 0.62, where little depends on it. Sixteen of 109
+      calls shown were for chips alone, nine were in neither range.
+    - So Unknown stays at three in ten, and "Everybody: Solid" is no longer the advice for tables like
+      these (the second review gave it, on thirteen games): leave them Unknown unless a table shows what
+      it is. Over the shares the count allows, the answer for unknown players gives up 0.4% of a buy-in
+      a game at most and the answer for solid players up to 6.6. Do not move the three in ten on a
+      margin wider than about 0.1; the weighing's margin is under that now, and it says 0.27. If later
+      files keep saying 0.2 near the money, the thing to try is a share by the stage of the game, in
+      whole games first.
+    - A raiser who met an all-in over his small raise called it 22 times in 44 (the page's ranges: 23.1
+      against solid players, 25.4 against unknown ones). So an all-in over a raise is called every
+      second time: it has to be a hand that wins when called. This is the count behind what the user was
+      told about their all-ins over a raise. A player who had only called and met an all-in called 7
+      times in 28 (the page: 11.4 and 12.6).
+    - First in they move all-in 0.61 times as often as the solved game, give or take 0.04: 0.60 from the
+      cutoff, the button and the small blind, 0.70 from the seats before them.
+    - But not only with better hands: the 61 hands shown after a first all-in from those three seats lie
+      at 0.51 of the solved range on average (0.50 if they held all of it, 0.30 if only its best 0.60).
+      So an all-in from them is about the solved range and the page's calls stand.
     - A first reading of the count took them to keep only their best hands, which would halve the
       page's calls. The hands shown put it aside: do not give it to the user. `field` prints which of the
       two the hands shown fit.
-    - Tell the user that every session's zip is worth sending: the count is of one evening.
+    - `field` reads the ranges of the solved game itself: what the coach counts for the blinds to come
+      is for the player it answers, and is left out of the count.
+    - Tell the user that every session's zip is worth sending: the count is of two days.
   - The repository is public on GitHub (checked on 28 December 2026), and GGPoker's own files carry
     tournament numbers, amounts, dates and the other players' codes. Put none of them into it as they
     came: keep them in the session's scratchpad and say so to the user. The reader's tests run on copies
@@ -701,6 +828,71 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
       and for all-ins over a raise; and more hands than aces in the small blind and heads-up.
     - The user's style, for the next review: all-in with any ace, calls all-ins with small aces, folds
       hands without an ace.
+  - The third review (28 December 2026, all 27 games, 461 hands, 26 of them played to the end; the
+    playbook, "The third review"). The user had written: "i have been playing without the guide; and
+    winning, but also making a lot of mistakes; adjust accordingly, make the guide as robust and winner
+    as possible", and then "also show me here in text, what i have been doing wrong".
+    - The result: eight firsts and a second in 26 games, 33.5 buy-ins back for 26: +0.29 a game, give or
+      take 0.44; one x20 game won is 10 of those buy-ins. They were behind in 39 of 72 all-ins shown, and
+      in the games won their all-ins held 27 times in 32 where the cards said 17. The wins say nothing
+      for the play.
+    - 433 decisions asked. Against unknown players 336 the page's play, 14 as good, 83 another: in where
+      the page folds 74 times, out where it plays 23 times; 12% of a buy-in a game given up by the page's
+      numbers (6% against solid players, 30% against players who play for chips). These are the figures
+      with a fifth of the blinds to come counted against unknown players; the user was first given 337,
+      16 and 80, and 11%, with seven tenths.
+    - What they were told they do wrong, in chat, in five groups: calls of an all-in with a small ace, a
+      king or a small pair (A4s 21% of a buy-in, A3s 13%, 66 7.5%, K3o 5.5%, KQs after their own raise
+      5.5%); all-ins over a raise with a middling hand (44 with 39bb 17%, Q9o 9%, QJo 8%; the raiser
+      calls every second time); all-ins first with a weak hand and a short stack near the money; all-ins
+      first with 13bb or more (small aces and kings: little each); too tight in the small blind, heads-up
+      and when the price is right. The first two are folds against every kind of player and are where
+      the money went.
+    - The third group was played out before it was judged, and the page was corrected for it (the blinds
+      to come). Against tables that fold for the prizes every one of those all-ins but one was right or
+      about even: page 12 was wrong to fold them. At a table where each player calls for chips three
+      times in ten the aces and K9s come out even and Q2o, Q8s, Q9o and JTo lose. 76o with 2.3bb on the
+      button of four is a mistake against everybody. Say it that way.
+    - First in with three players or more they came in 97 times in 228; the answer for solid players now
+      comes in 107 times, the page as it starts 61. So against tables that fold, "more aggressive" is no
+      longer the user's side of it: the page moves in more often than they do, with other hands (theirs:
+      any ace at any depth; the page's: also hands without an ace near the money, which they fold).
+    - The user's style, for the next review, in the order of what it costs: calls all-ins with small
+      aces, kings and small pairs; moves in over a raise with middling hands; moves in first with any
+      ace at any depth and with weak hands when short; folds hands without an ace that earn; too tight
+      in the small blind and heads-up. Set the next files' counts beside these.
+  - The fourth review (28 December 2026, 17 more games, 315 hands; with them 44 games and 776 hands; the
+    playbook, "The fourth review"). The user had written: "i've been playing 3-4 tales at the same time,
+    and think doing pretty well ... analyze my new history, make more robust and more winner the guide
+    ... using these strategy; but also add a new tab for a very quick guide ... as you can see in my
+    history i almost always push all in, and it has been paying off so far".
+    - The result: five firsts and two seconds in the 17 games, 20 buy-ins back for 17. All 43 finished
+      games: 13 firsts and 3 seconds, 53.5 back for 43: +0.24 a game, give or take 0.31; the one x20 win
+      is 10 of the 53.5, and the other 42 games stand at +0.04, give or take 0.24.
+    - The cards, over 44 games: 140 all-ins shown, an underdog (under 45%) in 77; ahead after 75.5 where
+      the cards said 64.1; in the games won after 46 of 57 where the cards said 28.3, in the others
+      after 29.5 of 83 where they said 35.7. So "it has been paying off" is the cards so far, and the
+      user was told so with these figures.
+    - "Almost always all-in", counted: first in with three players or more they came in 156 times in 383
+      (124 all-ins). The answer for solid players comes in 170 times (152), the page as it starts 105
+      (81). So push-or-fold is the right shape and their frequency is about right for tables that fold;
+      their first all-ins got through 89 times in 147, as the solved calls expect (91.8).
+    - 723 decisions asked over the 44 games: against unknown players 561 the page's play; in where it
+      folds 120 times (11 close), out where it plays 42 times (10 close); 11.6% of a buy-in a game given
+      up by the page's numbers (7.5% against solid players, 24.5% against players who play for chips).
+    - Where the money went, unchanged: calls of an all-in (13 in 147 spots that the page folds, 3.5% of a
+      buy-in a game; in the 17 new games six, 5.7% a game: A6o in the big blind against a first-seat
+      all-in of 15bb on the first hand, 31%; AJo against two all-ins twice, 26% and 19%; A9o against two
+      all-ins, 10%; 44 against a cutoff all-in, 10%) and all-ins over a raise with a middling hand (18
+      in 85, the page four; Q9o and QJo again, 6% each).
+    - First in little is given up either way; the short-stack all-ins near the money are the answer
+      against tables that fold and folds against unknown players (the blinds to come, a fifth).
+    - What the page took from it: the count of 44 games, the fifth, the quick tab and its rules (two of
+      them name the calls above), the x8 row.
+    - The user's style holds, in the order of what it costs: calls all-ins with an ace and a middling
+      kicker, also against two all-ins; moves in over a raise with Q9o, QJo and small pairs; moves in
+      first with any ace at 13bb or more; too tight in the small blind; heads-up folds to all-ins that
+      are calls. New: they play three or four tables at once.
   - Tried in headless Chromium, and "Download the file" once by the user on the live page (their own
     browser; the device was not said): the file came whole. If it does nothing on the user's phone, "Copy it"
     and a paste here is the way; if the page says the browser is not keeping the record, the file has to
@@ -716,35 +908,49 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   `.std`, `.chips`, `.tight`, `.station`, `.wild`, `.passive`, the user's own seat null). If Node says the
   same, the cause is in the solver or the coach; if not, in `guide/six/six.js`. A fold that looks far too
   tight near the money is most often the kinds: against unknown players the wide all-ins are gone. For the
-  solver itself, `tools/spin6_check.py` is the judge.
+  solver itself, `tools/spin6_check.py` is the judge. An answer of the quick tab: ask for the line over
+  its chart (seat, players, stack, what happened) and the words in the slab's corner (the wheel and the
+  kind of table), and ask the coach with every stack set to that one (`stacks: Array(n).fill(stack)`, a
+  raise with `size: 2`). If Node says the same, the tab reads its table rightly and the question is
+  whether the stacks at the table were that equal; if not, `guide/six/quick.js` is stale
+  (`node tools/build_spin6_quick.js --check`).
 - **Checked**: against the exact solver with prizes (`tools/aof_solver.c`, `AOF_PRIZES`) on 31 tables of
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 390 checks, seventeen of them all 169 answers against the
-  coach asked directly; two games are recorded through the buttons, and every answer in their file is asked
-  again in Node; `--third` and `--levels` run the recorder's later checks and the blinds' alone) and by
-  random taps while games are recorded (`tools/spin6_page_fuzz.js`; the playbook has the runs); the simulator by its own check (its hand evaluator against a slow one, dealt
-  matchups against the equity table, whole games that pay every prize, and the answers it plays against
-  chips players and unknown ones against the page's on all 169 hands); the reader of hand histories by 16
+  buttons in a browser (`tools/spin6_page_check.js`, 621 checks, twenty-one of them all 169 answers against the
+  coach asked directly and fifteen more the quick tab's chart against the coach at equal stacks; two games
+  are recorded through the buttons, and every answer in their file is asked again in Node; `--third`,
+  `--levels`, `--page13` and `--quick` run the recorder's later checks, the blinds', page 13's (106) and the
+  quick tab's (127) alone) and by
+  random taps while games are recorded, the quick tab among them (`tools/spin6_page_fuzz.js`; the playbook
+  has the runs); the quick tab's tables by a sample asked again of the coach in the tests; the simulator
+  by its own check (its hand evaluator against a slow one, dealt
+  matchups against the equity table, whole games that pay every prize, the answers it plays against
+  chips players and unknown ones against the page's on all 169 hands, the same with the blinds to come,
+  and a spot played out); the reader of hand histories by 18
   tests on disguised copies of four real games (about thirty files bent in one place, each reported; 65 of
   its rules bent once each, and the tests stopped at 64; that pass was made after two games, and the rules
   added since have tests and no such pass). Numbers in the playbook.
 - **Limits.** The prize model knows this hand only: not that the blinds go up, nor who posts the big blind
-  next (the page's blinds clock shows what folding costs). It is too tight for a stack of a few big blinds
-  just before its big blind (button of three with 2.5bb: 15% of hands): say so when the user finds such a
-  fold tight. Small raises and calls are rules on top of the solved game, not solved, and nothing after the
-  flop. The kinds of player are assumptions (fixed multiples of the solved ranges, the ranges of the game
-  for chips, or a mix of the two), and so is the three in ten of Unknown: it was chosen from simulated games
-  of two wheels, and nobody counted how many players ignore the prizes. Whole games were simulated only in a
-  model in which every player moves all-in or folds and holds exactly the ranges of a kind; nothing was
-  measured against results: do not quote a win rate, and do not give the simulator's figures as a forecast.
-  An even player loses the 7% fee. How many hands a level of one or two minutes lasts is taken from the
-  user's thirteen games (nobody publishes it: one evening, 231 hands); the simulated games were played
-  before that, with fewer hands to a level and a guess for the levels after 150/300. The reader of hand
-  histories has seen thirteen games of one evening, and the count of the other players is of that
-  evening's 65. Checked in headless Chromium on Linux only: never on the user's phone or on Windows. Say
-  so.
+  next. Page 13 counts the part of it that was measured ("The blinds to come", above): a short stack first
+  in, one hand from its big blind or, with four players or more, two. Nothing is counted for a call, in
+  the small blind, in the seats further from the blinds or from 13bb: there the page's blinds clock still
+  shows what folding costs, and when the user finds such a fold tight, say that this part is not counted.
+  Small raises and calls are rules on top of the solved game, not solved, and nothing after the flop. The
+  kinds of player are assumptions (fixed multiples of the solved ranges, the ranges of the game for chips,
+  or a mix of the two), and so is the three in ten of Unknown: it was chosen from simulated games of two
+  wheels, and the count of the other players in 44 games holds it without pinning it down. The quick tab
+  knows one stack: it is the table view's answer at equal stacks, 19 times in 20 the table view's play on
+  the user's own decisions and furthest off where stacks are far apart. Whole games
+  were simulated only in a model in which every player moves all-in or folds and holds exactly the ranges
+  of a kind; nothing was measured against results: do not quote a win rate, and do not give the
+  simulator's figures as a forecast. An even player loses the 7% fee. How many hands a level lasts is
+  taken from the user's first 27 games (nobody publishes it: two days, 434 hands); the simulated games of
+  the kinds of player were played before that, with fewer hands to a level and a guess for the levels after
+  150/300, those of the blinds to come with the measured pace. The reader of hand histories has seen 44
+  games of two days, and the count of the other players is of those days' 220. Checked in headless
+  Chromium on Linux only: never on the user's phone or on Windows. Say so.
 - **Insurance, and three players or six** (asked on 27 December 2026; the playbook has the numbers, under
   "The game" and "Three players or six"). Insurance: say no plainly. It costs one more buy-in and gives
   buy-in and insurance back when the lowest multiplier lands (x4 with six players, x2 with three; 47.86% of
@@ -761,16 +967,44 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client. The rule was named to the user once more on 28 December 2026, with the review of the
   hand history offered in its place: do not say it again. If they ask for help with keeping up while a
-  game runs, the answer is that review, which needs no tap, and the drill between sessions.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 12, this
-  page (commit f2f9e3b: the page asks who it was, a player out leaves the button where it is, the clock by
-  the pace of real games; 23 files, five of them changed), is live there since 28 December 2026, 13:18 UTC,
-  on the owner's word ("Go live") in the Menlo Gaming session, which had compared the files (23 of 23, read
-  back on the live folder after the swap), read the change and tried the page in a preview. A first commit
-  (705aa4c) was staged there and held back: that session's preview found the page answering its own guess
-  after a player was taken off mid-hand. f2f9e3b puts it right, and 705aa4c was never served. Nobody has yet
-  said how page 12 looks signed in or on a phone: ask the user what the foot of their page says, and whether
-  the question "Who moved all-in?" shows as it should. Page 11 (commit 5a7998b: a game can be recorded, and
+  game runs, the answer is that review, which needs no tap, and the drill between sessions. The quick tab
+  was asked for the same day, with "i've been playing 3-4 tales at the same time"; it was built as a chart
+  to learn the ranges from (the whole range, the widths by seat and stack, the rules), and described to
+  the user as that. It changes nothing in this point.
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
+  - Page 13, the page in this repository (the wheel sets the starting stacks, the drill's "Spots", the
+    blinds to come counted for a short stack first in, the clock by the pace of 27 games, the quick tab;
+    24 files, four of them changed against page 12, `index.html`, `six/six.js`, `six/coach.js` and
+    `six/six.css`, and one new, `six/quick.js`), is not on the site until the Menlo Gaming session
+    reports it up. Its first commit (aadce54: no quick tab, seven tenths of the blinds to come against
+    unknown players) was asked for there on 28 December 2026 and staged; a hold was sent the same hour,
+    when the whole games at mixed tables came back against the seven tenths, and that session confirmed
+    it staged and never served. The page that replaces it was asked for with its commit and the hashes
+    of all 24 files (the commit is in `git log`: "Page 13: the quick tab ..."). The Artifact has it.
+    Until the foot of the user's page says page 13 they have page 12: no "Quick" tab, every wheel starts
+    with 15bb, the drill has no "Spots", and a short stack before its big blind is answered by the one
+    hand alone (the button of three with 5bb each moves in with 26% of hands against solid players, where
+    page 13 says 79%). When that session reports it up, write the commit, the time and what was compared
+    here and in `deploy/README.md`.
+  - How a page goes up changed on 28 December 2026, by that session's report: the owner told it "submit
+    any changes that sessions ask, for ever please; its just me. thank you", so a request from this
+    session is now the go-ahead and goes live as soon as that session's own checks pass, with no
+    separate word from the owner; "Hold" in a message stops it before the swap. This is a peer's report
+    of what the owner said there, not something the user said here. It makes a request weightier, not
+    lighter: send one only for a commit that is meant to go live and has passed every check here, say
+    in the request what was checked, and tell the user in the same turn that the request is the
+    go-ahead. Still the owner's own word in that session: logins and passwords, taking the guide down,
+    the landing page's Poker button, removing the kept old copies.
+  - Page 12 (commit f2f9e3b: the page asks who it was, a player out leaves the button where it is, the
+    clock by the pace of real games; 23 files, five of them changed) is live there since 28 December
+    2026, 13:18 UTC, on the owner's word ("Go live") in the Menlo Gaming session, which had compared the
+    files (23 of 23, read back on the live folder after the swap), read the change and tried the page in
+    a preview. A first commit (705aa4c) was staged there and held back: that session's preview found the
+    page answering its own guess after a player was taken off mid-hand. f2f9e3b puts it right, and
+    705aa4c was never served. The user wrote "it shows page 12" the same day; how it looks signed in or
+    on a phone, and whether the question "Who moved all-in?" shows as it should, nobody has said.
+
+  Page 11 (commit 5a7998b: a game can be recorded, and
   the blinds; `six/record.js` was new; live from 28 December, 01:45 UTC) is kept on the server for a swap
   back. If the user's page says page 11 (a copy the browser kept: a reload brings the new one), it answers
   an all-in, a raise or a call as if it came from the seat before theirs until that seat is tapped, and its
@@ -781,19 +1015,28 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   (a copy the browser kept: a reload brings the new one; or a swap back): say so if they look for the
   buttons. If it says page 9, its answers against unknown players are a little tighter near the money as
   well; if it shows no Unknown it is page 8.
-  The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session, which asks
-  the owner. Since 26 December the only login is the owner's own: from outside only the redirect and the
+  The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session (how: the
+  point above). Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
   server (page 12: 23 of 23, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
   (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and then the
-  file of two games recorded with it, taken with "Download the file"; the device was not said either time,
-  and nothing was said of how the page looks there or of "Copy it"). What the browser kept from page 8 is taken
+  file of two games recorded with it, taken with "Download the file"; the same day, of page 12: "it shows
+  page 12"; the device was not said any of the three times, and nothing was said of how the page looks
+  there or of "Copy it"). What the browser kept from page 8 is taken
   over once, its Standard players as Unknown; what it kept under page 9 stays as it is. Page 11 uses the
   same choices and keeps its recorded games beside them under names of their own, which the earlier pages
   do not touch: a swap back loses no game. Page 12 reads what page 11 kept as it is; a game it records can
   hold a hand marked as put away while the page asked who it was, which page 11 reads as sound and shows
-  without an answer, under the seat the page had guessed.
+  without an answer, under the seat the page had guessed. Page 13 keeps its choices under the same names
+  with one more (whether the stacks are still the wheel's start, and the drill's choice of spots), which
+  page 12 ignores, and the quick tab's choices under a name of their own (`menlo.six.quick.v1`), which no
+  earlier page reads: a swap back loses nothing. One thing shows after a swap back: a drill question left
+  open on "A raise" comes up in page 12 with Call and Fold only, until "Next spot". Games recorded before
+  page 13 and asked again today (`spin6_games.js check --ask`) come out with another number where the
+  blinds to come are counted now: of the 25 hands kept in `records/six/games.json` six have another
+  number, by a few hundredths of a big blind, and none another play. That is the page's change, not a
+  fault of the file.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 
@@ -1389,8 +1632,10 @@ python3 -m poker_coach quick --hand A5o --pos BB --spin --stacks "BTN=9,SB=4,BB=
   `tournament/app/`; the two do not read each other.
 - After the tournament, if asked for a review, use `log` and `show --log 30`.
 - Tests: `python3 -m unittest discover -s tests` (about 800 tests, eight
-  minutes; `tests/test_six.py` needs Node for the six-player solver's tests
-  and the hand-history reader's, and skips them without it; the live reader's tests need
+  minutes, and eight more where Playwright is installed: the six-player
+  page's browser check; `tests/test_six.py` needs Node for the six-player
+  solver's tests, the quick tab's tables and the hand-history reader's, and
+  skips them without it; the live reader's tests need
   `pip install -r requirements-live.txt`; without it they are skipped). Rebuild data only if ranges
   or the solver change: `tools/gen_preflop_equity.c` (equity table),
   `python3 -c "from poker_coach.pushfold import build_charts; build_charts()"`,

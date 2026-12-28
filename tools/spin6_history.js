@@ -89,6 +89,9 @@ const ENDS = [
   [new RegExp("^ won \\(" + AMT + "\\)$"), (m) => ({won: num(m[1])})],
   [new RegExp("^ showed \\[(" + CARD + ") (" + CARD + ")\\] and won \\(" + AMT + "\\) with .+$"), (m) => ({showed: [m[1], m[2]], won: num(m[3])})],
   [new RegExp("^ showed \\[(" + CARD + ") (" + CARD + ")\\] and lost with .+$"), (m) => ({showed: [m[1], m[2]]})],
+  /* the winner of a pot that nobody called to the end, who showed his cards all the same, both or one (seen in
+     two real files: only this row says so, the play has no line for it, and no hand is named) */
+  [new RegExp("^ showed \\[(" + CARD + ")(?: (" + CARD + "))?\\] and won \\(" + AMT + "\\)$"), (m) => ({bared: m[2] ? [m[1], m[2]] : [m[1]], won: num(m[3])})],
 ];
 
 /* One hand from its lines ({no, text}).  -> {hand, problems}; hand is null where its first two lines are not a hand's */
@@ -272,11 +275,14 @@ function settle(h, problems) {
     if ((r.won || 0) !== won[r.name]) say(`the summary says ${r.name} won ${r.won || 0}, the play ${won[r.name]}`);
     const shown = h.shows.find((s) => s.name === r.name);
     if ((r.showed || []).join(" ") !== (shown ? shown.cards : []).join(" ")) say(`the summary and the play do not show the same cards for ${r.name}`);
+    if (r.bared && (h.shows.length || h.taken.length !== 1 || h.taken[0].name !== r.name)) say(`the summary has ${r.name} show cards with no hand named, in a pot that was not his alone`);
     const at = h.play.indexOf(r.name), want = at === n - 1 ? "big blind" : at === n - 2 ? "small blind" : null;
     if (r.roles.filter((x) => x !== "button").join() !== (want || "") || (r.roles.includes("button") && r.seat !== h.button)) say(`the summary calls ${r.name} ${r.roles.join(" and ") || "no blind"}`);
   }
   h.shown = {};
   for (const s of h.shows) h.shown[s.name] = s.cards;
+  /* cards a winner showed whom nobody had called: his choice to show, so no hand at a showdown */
+  h.bared = h.rows.filter((r) => r.bared).map((r) => ({name: r.name, cards: r.bared}));
 }
 
 /* A file of hands: the text as GGPoker writes it, the newest hand first, an empty line between two hands. */
