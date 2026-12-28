@@ -498,7 +498,15 @@ test("the review: every decision asked of the coach at the real table, and set a
   assert.strictEqual(marks(rows2), "==============");
   const call = rows1[6].decisions[0], last = rows1[12].decisions[0];
   assert.deepStrictEqual([call.did, call.page.play, last.did, last.page.play], ["CALL", "FOLD", "ALLIN", "FOLD"]);
-  assert.ok(near(call.judge.cost, 0.415, 0.02) && near(last.judge.cost, 0.218, 0.02), `${call.judge.cost} ${last.judge.cost}`);
+  assert.ok(near(call.judge.cost, 0.415, 0.02) && !last.judge.fine && near(last.judge.cost, 0.10, 0.03), `${call.judge.cost} ${JSON.stringify(last.judge)}`);
+  /* the last hand: an all-in on the button of three with 3.1bb, the big blind next hand.  By the one hand alone the
+     page folds it by 0.22bb.  With what the coach counts for the blinds to come the all-in is right against solid
+     players; against unknown players less is counted (by the share of play for chips), and it stays a fold */
+  const lu = last.answers.unknown, ls = last.answers.std;
+  assert.ok(ls.lee > 0.1 && ls.lee < 0.25 && near(lu.lee, (1 - K.PROFILES.unknown.chips) * ls.lee, 1e-9), `counted for the blinds to come: ${lu.lee} ${ls.lee}`);
+  assert.ok(near(lu.delta - lu.lee, -0.218, 0.02) && lu.play === "FOLD" && !lu.close && lu.delta < -0.05, `${lu.delta} ${lu.close}`);
+  assert.ok(ls.play === "ALLIN" && ls.delta > 0 && ls.delta - ls.lee < 0, `against solid players: ${ls.delta}`);
+  assert.strictEqual(call.answers.unknown.lee, 0, "a call has nothing counted");
   /* the answer is the coach's, asked directly with the table typed exactly */
   const {E, C} = Games.coach(), U = K.PROFILES.unknown, kind = {bet: U.bet, call: U.call, chips: U.chips};
   const direct = C.table({stacks: [1.75, 4.25, 6.08, 7.05, 5.17, 5.7], prizes: [2.5, 1.5], profiles: [kind, kind, kind, kind, kind, null]}).ask({hero: 5, line: "allin", from: [1]});
@@ -514,9 +522,14 @@ test("the review: every decision asked of the coach at the real table, and set a
   /* in buy-ins: a big blind's worth of prize money is the prizes over the big blinds in play */
   assert.ok(near(H.buyins(G1, rows1[6].spot), 4 / 30, 1e-6) && near(H.buyins(G1, rows1[12].spot), 4 / 15, 1e-9));
   const shown = H.showReview(G1, rows1).join("\n");
-  assert.ok(/13 decisions asked: the page's play in 11, as good in 0 \(a close hand\), another in 2\./.test(shown));
-  /* the costliest first, counted in buy-ins: 0.22bb with three left is more than 0.41bb with six */
-  assert.ok(shown.indexOf("hand 13: BTN of 3") > 0 && shown.indexOf("hand 13: BTN of 3") < shown.indexOf("hand 7: BB of 6"), shown);
+  assert.ok(/13 decisions asked: the page's play in 11, as good in 0 \(a close hand\), another in 2\./.test(shown), shown);
+  assert.ok(/your big blind was next hand: 0\.1\d of the first number is counted for that, 0\.1\d of the second; by this hand alone the first is fold -0\.2\d/.test(shown), shown);
+  /* the costliest first, counted in buy-ins: 0.41bb with six players is more than 0.10bb with three, and less than
+     0.22bb with three (the last hand judged here as it was by the one hand alone) */
+  assert.ok(shown.indexOf("hand 7: BB of 6") > 0 && shown.indexOf("hand 7: BB of 6") < shown.indexOf("hand 13: BTN of 3"), shown);
+  const alone = rows1.map((r, i) => (i !== 12 ? r : Object.assign({}, r, {decisions: [Object.assign({}, r.decisions[0], {judge: {same: false, fine: false, cost: 0.218}})]})));
+  const before13 = H.showReview(G1, alone).join("\n");
+  assert.ok(/another in 2\./.test(before13) && before13.indexOf("hand 13: BTN of 3") > 0 && before13.indexOf("hand 13: BTN of 3") < before13.indexOf("hand 7: BB of 6"), before13);
   assert.ok(/hand 7: BB of 6 · 5\.7bb · K3o · HJ all-in: you call, the page fold: 0\.4\dbb given up, 5\.\d% of a buy-in/.test(shown));
   assert.ok(/14 decisions asked: the page's play in 14/.test(H.showReview(G2, rows2).join("\n")));
 });
@@ -579,8 +592,11 @@ test("the other players: the first thing each did in a hand, beside a solid play
   const first7 = C.table({stacks: stacks7, prizes: [2.5, 1.5], profiles: stacks7.map(() => null)}).ask({hero: 1, line: "open"});
   while (!first7.step(1000)) { /* until it is solved */ }
   const o7 = first7.answer(), ajo = E.HAND_INDEX.AJo;
+  /* the range is the solved game's own: what the coach counts for the blinds to come (this seat is two hands
+     from its big blind) is for the player it answers, and the count of the other players leaves it out */
+  assert.ok(o7.lee && o7.lee.hands === 2 && o7.lee.bb > 0.05, "the coach counts the blinds to come in that seat: " + JSON.stringify(o7.lee));
   let better = 0, inRange = 0;
-  for (let k = 0; k < 169; k++) { if (o7.delta[k] > o7.delta[ajo]) better += E.COMBOS[k] / 1326; if (o7.code[k] !== "FOLD") inRange += E.COMBOS[k] / 1326; }
+  for (let k = 0; k < 169; k++) { if (o7.delta[k] > o7.delta[ajo]) better += E.COMBOS[k] / 1326; if (o7.delta[k] - o7.lee.bb > 0) inRange += E.COMBOS[k] / 1326; }
   assert.ok(near(jack.solid.at, (better + 6 / 1326) / inRange, 1e-9) && jack.solid.at > 0.1 && jack.solid.at < 0.5, `AJo lies in the better half of that range: ${jack.solid.at}`);
   assert.ok(all.every((x) => (x.cards ? x.solid.at > 0 && x.chips.at > 0 : x.solid.at === null && x.chips.at === null)), "cards that were shown have a place in each range, and only those");
   const beside = all.find((x) => x.no === 13 && x.pos === "BB" && x.did === "IN");

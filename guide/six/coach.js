@@ -235,6 +235,39 @@
 
     /* ---------- the questions ---------- */
 
+    /* What one big blind more or less is worth to hero, in big blinds' worth of prize money: about one at the
+       start of a game, less near the money, a quarter heads-up in a x4 game (three of the four buy-ins are paid
+       whatever happens).  The band inside which two plays count as equal shrinks with it.  T: the solver's
+       table of these stacks (a run's or a solution's T). */
+    function blindWorth(T, stacks, prizes, hero) {
+      const n = stacks.length, x = Math.min(1, stacks[hero] / 2), o = new Float64Array(n);
+      let rest = 0;
+      for (let k = 0; k < n; k++) if (k !== hero) rest += stacks[k];
+      const up = E.prizeValues(stacks.map((v, k) => (k === hero ? v + x : v - x * v / rest)), stacks, prizes, T.order, o)[hero];
+      const down = E.prizeValues(stacks.map((v, k) => (k === hero ? v - x : v + x * v / rest)), stacks, prizes, T.order, o)[hero];
+      return Math.min(1, Math.max(0.15, T.scale * (up - down) / (2 * x)));
+    }
+    /* What is counted for the blinds to come when hero is first in (lee below), in big blinds' worth of prize
+       money: nothing where the stack that can be lost is deep enough for a small raise.  forChips: how much of
+       the time the other players are taken to play for chips, from 0 to 1 (the average over them).  Players who
+       call for chips knock each other out more often, which a player who folds is paid for: against them
+       waiting costs less, and in whole games the full figure lost against a table that plays for chips.  So
+       that share of it is left out. */
+    function aheadFor(T, stacks, prizes, hero, forChips) {
+      const n = stacks.length, chips = lee(stacks[hero], (hero + 1) % n, n), keep = 1 - Math.min(1, Math.max(0, forChips || 0));
+      if (!(chips > 0) || !(keep > 0)) return 0;
+      let most = 0;
+      for (let k = hero + 1; k < n; k++) if (stacks[k] > most) most = stacks[k];
+      return Math.min(stacks[hero], most || stacks[hero]) < RAISE_FROM ? keep * chips * blindWorth(T, stacks, prizes, hero) : 0;
+    }
+    /* how much of the time the players other than hero are taken to play for chips (their kinds: Unknown three
+       times in ten, For chips always) */
+    Table.prototype.forChips = function (hero) {
+      let sum = 0;
+      for (let k = 0; k < this.n; k++) { const p = k === hero ? null : this.profiles[k]; if (p && p.chips) sum += p.chips === true ? 1 : +p.chips; }
+      return this.n > 1 ? sum / (this.n - 1) : 0;
+    };
+
     /* q: {hero, line, from: [players], size, limpers: [players]} -> an Ask: step(ms) until ready, then answer().
        line: open (nobody in), allin (from: the players all-in), raise (from[0] raised to size, from[1...]
        called), limp (limpers only called), re_allin (hero raised to size, from: the players then all-in). */
@@ -349,17 +382,7 @@
       if (q.line !== "open") for (const k of q.from || q.limpers || []) others.push(k);
       const eff = t.eff(hero, q.line === "allin" || q.line === "re_allin" ? q.from : others);
       out.eff = eff;
-      /* What one big blind more or less is worth to hero, in big blinds' worth of prize money: about one at the
-         start of a game, less near the money, a quarter heads-up in a x4 game (three of the four buy-ins are
-         paid whatever happens).  The band inside which two plays count as equal shrinks with it. */
-      const worth = (() => {
-        const x = Math.min(1, t.stacks[hero] / 2), o = new Float64Array(n);
-        let rest = 0;
-        for (let k = 0; k < n; k++) if (k !== hero) rest += t.stacks[k];
-        const up = E.prizeValues(t.stacks.map((v, k) => (k === hero ? v + x : v - x * v / rest)), t.stacks, t.prizes, T.order, o)[hero];
-        const down = E.prizeValues(t.stacks.map((v, k) => (k === hero ? v - x : v + x * v / rest)), t.stacks, t.prizes, T.order, o)[hero];
-        return Math.min(1, Math.max(0.15, T.scale * (up - down) / (2 * x)));
-      })();
+      const worth = blindWorth(T, t.stacks, t.prizes, hero);
       const band = closeBand(eff) * worth;
       out.band = band; out.worth = worth;
 
@@ -369,11 +392,17 @@
         out.row = row; out.rowWidth = widthOf(row);
         /* the small blind raises bigger: the big blind acts last after the flop */
         out.size = n > 2 && hero === n - 2 ? (eff < 25 ? 2.5 : 3) : (eff < 25 ? 2 : 2.2);
+        /* the blinds to come (lee above): what the model leaves out when hero posts the big blind in the next
+           hand or the one after */
+        const toBlind = (hero + 1) % n, ahead = aheadFor(T, t.stacks, t.prizes, hero, t.forChips(hero));
+        if (ahead > 0) { for (let h = 0; h < NH; h++) D[h] += ahead; out.lee = {hands: toBlind, bb: ahead}; }
         for (let h = 0; h < NH; h++) {
           const d = D[h];
           if (eff < RAISE_FROM) {
             if (premium[h] && eff >= 12) { code[h] = "RAISE_CALL"; gain[h] = d; }
-            else { code[h] = d > 0 ? "ALLIN" : "FOLD"; gain[h] = Math.abs(d); close[h] = Math.abs(d) < band; if (close[h]) near[h] = [d > 0 ? "FOLD" : "ALLIN"]; }
+            /* an all-in that rests on more than half of what is counted for the blinds to come is close as well:
+               that figure is known only roughly */
+            else { code[h] = d > 0 ? "ALLIN" : "FOLD"; gain[h] = Math.abs(d); close[h] = Math.abs(d) < band || (d > 0 && d < 0.5 * ahead); if (close[h]) near[h] = [d > 0 ? "FOLD" : "ALLIN"]; }
           } else if (eff <= mixTop) {
             if (premium[h]) { code[h] = "RAISE_CALL"; gain[h] = d; }
             /* an all-in that barely earns: a fold is worth as much, and so is the small raise the row would make */
@@ -543,7 +572,7 @@
         }};
     };
 
-    return {table: (input) => new Table(input), parseRange, openRow, widthOf, realised, seatNames, HANDS, rows};
+    return {table: (input) => new Table(input), parseRange, openRow, widthOf, realised, seatNames, HANDS, rows, ahead: aheadFor, blindWorth};
   }
 
   /* The blinds of a table are read off its stacks.  The chips in play never change (six starting stacks: 1,800
@@ -593,11 +622,12 @@
      blinds it has on average.  Without at, every level is taken as 1.28 times the one before, the average of
      the list's first twelve levels. */
   const GROWTH = 1.28;
-  /* Hands a minute by the players at the table, as GGPoker's own hand histories had them: thirteen games of
-     December 2026, 231 hands timed from the start of one to the start of the next (six players 63 hands, five
-     48, four 33, three 57, heads-up 30).  Nobody publishes the figure.  Until page 12 a guess stood here: 1.5
-     with six players, rising to 2.9 heads-up. */
-  const HANDS_A_MINUTE = [5.5, 5.5, 5.5, 4.2, 3.0, 2.4, 1.9];
+  /* Hands a minute by the players at the table, as GGPoker's own hand histories had them: 27 games of
+     December 2026, 434 hands timed from the start of one to the start of the next (six players 135 hands, five
+     81, four 78, three 104, heads-up 36).  Nobody publishes the figure.  Until page 12 a guess stood here (1.5
+     with six players, rising to 2.9 heads-up); page 12 had the figures of the first thirteen of these games
+     (1.9, 2.4, 3.0, 4.2 and 5.5). */
+  const HANDS_A_MINUTE = [5.7, 5.7, 5.7, 4.0, 2.8, 2.3, 2.0];
   const handsAMinute = (n) => HANDS_A_MINUTE[Math.max(2, Math.min(6, Math.round(n)))];
   const handsALevel = (game, n) => { const g = GAMES[game] || GAMES.x4; return g.hands || g.minutes * handsAMinute(n); };
   function clock(stack, n, place, game, at) {
@@ -614,5 +644,54 @@
     return {hands: toBlind, atBlind: Math.max(0, atBlind), round: Math.max(0, chips / level(n)), gone: chips <= 0, per};
   }
 
-  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, handsAMinute, blindsOf, blindAt, NAMES};
+  /* The blinds to come.  The prize model counts one hand: a player who folds keeps his chips in it.  At the
+     table the seats before the blinds post them in the hands that follow, and the blinds go up meanwhile; for
+     a short stack that is a good part of what it has.  So the model makes the fold of a short stack in those
+     seats too good.
+     By how much was measured twice (the playbook, "The blinds to come", has the figures).  Spots were played
+     out with real cards (tools/spin6_sim.js, spot): the hand with the all-in and with the fold, then six hands
+     more with every player on the solved game and the blinds going up by the clock, the prizes counted at the
+     end, set against the same spot dealt with no further hand.  And the next hand or two were counted exactly,
+     at the same blinds, the other players' ranges as the page has them and the player's own play in them the
+     best there is.  Moving in first came out worth more than the one hand says, by about the same whatever the
+     hand, in big blinds of chips:
+       the seat that posts the big blind next hand, three players: with 5 big blinds or less 0.2 to 0.3 in the
+         games played out and 0.15 to 0.25 in the exact count; with 6 to 12, 0.15 to 0.3 and nothing to 0.15;
+       the same seat with four players: with 5 or less 0.4 to 0.55 and 0.25; with 6 to 12, 0.35 to 0.5 and
+         0.1 to 0.2;
+       the seat after it with four players (the big blind in two hands): with 2 to 6 big blinds 0.25 to 0.45
+         and 0.15 to 0.25; with 8, 0.1 to 0.2 in the exact count;
+       the small blind: nothing that the two agree on (the exact count takes something off, because after a
+         fold the small blind has the button; the games played out add a little to a stack of 4).
+     The games played out are the upper figure everywhere, and one reason is theirs alone: in them the player
+     goes on by the one hand, so after a fold he is too tight in the very seats this is about.  What is added
+     to the all-in's worth is therefore near the exact count, the lower of the two: so many big blinds of chips
+     at a stack (a straight line between the figures; nothing from the last one on), times what a big blind is
+     worth to that stack in prize money.  Only first in, and only where the answer is all-in or fold (under
+     RAISE_FROM).  A hand that moves in on less than half of it is marked close.
+     Against players who do not fold for the prizes it is less (aheadFor): played out against a table with
+     three such players in ten, the same spots came to about two thirds of the figure against solid players.
+     In whole games (tools/spin6_sim.js, run, from four players left, x4): against solid players the answer
+     with these figures won 1.0% of a buy-in a game over the answer without them, give or take 0.3; against a
+     table that plays for chips the full figures lost 1.5, give or take 0.7, to the answer made for such
+     players. */
+  const LEE_STACK = [0, 2.5, 4.7, 6, 8, 12, 13];
+  const LEE_CHIPS = [0, 0.20, 0.20, 0.12, 0.10, 0.08, 0];            // the big blind next hand, three players
+  const LEE_CHIPS_4 = [0, 0.24, 0.23, 0.17, 0.14, 0.10, 0];          // ... four players or more
+  const LEE2_STACK = [0, 2.5, 6, 8, 10];
+  const LEE2_CHIPS = [0, 0.14, 0.14, 0.10, 0];                       // the big blind in two hands, four players or more
+  const between = (xs, ys, v) => {
+    for (let k = 1; k < xs.length; k++) if (v <= xs[k]) return ys[k - 1] + (v - xs[k - 1]) / (xs[k] - xs[k - 1]) * (ys[k] - ys[k - 1]);
+    return 0;
+  };
+  /* stack: in big blinds, as the hand begins; hands: how many until this player posts the big blind (1: the next
+     one); n: the players at the table.  -> big blinds of chips */
+  function lee(stack, hands, n) {
+    if (n < 3 || !(stack > 0)) return 0;
+    if (hands === 1) return between(LEE_STACK, n >= 4 ? LEE_CHIPS_4 : LEE_CHIPS, stack);
+    if (hands === 2 && n >= 4) return between(LEE2_STACK, LEE2_CHIPS, stack);
+    return 0;
+  }
+
+  return {create, GAMES, BLINDS, FEE, PROFILES, ROWS, parseRange, seatNames, realised, clock, handsALevel, handsAMinute, blindsOf, blindAt, lee, NAMES};
 });

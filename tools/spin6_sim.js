@@ -6,6 +6,9 @@
 //   node tools/spin6_sim.js bank --wheel x4 --field icm --at 4 --games 800 --out DIR/bank_x4_icm_4
 //   node tools/spin6_sim.js run --bank DIR/bank_x4_icm_4 --hero next:0.4,next:0.8 --reps 4 --out DIR/x4_next
 //   node tools/spin6_sim.js sum DIR/x4_next                         # the table; works while a run is going
+//   node tools/spin6_sim.js spot --wheel x4 --stacks "3.8 3.8 7.3" --seat 0 --hand Q2o --hands 6 --trials 1600
+//                                                                   # one decision played out: the all-in against the fold,
+//                                                                   # and against the same spot with no further hand (--base N: its trials)
 //   (every run and bank takes --shard k/m, to share the games among m processes, and --seed; a run that was
 //   stopped is carried on with --resume 1: the games already in its file are kept and the rest are played)
 //
@@ -28,6 +31,12 @@
 //             page's answer with every other player set to "For chips"
 //   unknown   the same against players who do so three times in ten (vs:chips:0.3): the page's answer against
 //             players of whom nothing is known, the kind every player starts as
+//   icm+lee, unknown+lee, vs:chips:0.5+lee   the same answers with what the page counts since page 13 for the
+//             blinds to come (coach.js, lee): first in, a short stack one or two hands from its big blind moves
+//             in with more hands; less so the more the others are taken to play for chips (unknown+lee: seven
+//             tenths of it; vs:chips+lee: none, so it is vs:chips).  Shares the solved tables of the answer it
+//             is made from.  The page's answer since page 13 is icm+lee against solid players and unknown+lee
+//             against players of whom nothing is known.
 //
 // A unit is one game (or one saved table of a bank, replayed --reps times with fresh cards).  It is played once
 // with every seat playing --field, and then once more for every seat and every --hero policy with that one seat
@@ -35,6 +44,15 @@
 // difference; averaged over the six seats that is what the policy is worth to a player in one game, in buy-ins.
 // The pairing takes most of the luck of the cards out of it.  Solved tables are shared between the plays of a
 // unit while they are at the same table, so a policy that seldom differs costs little.
+//
+// spot: one decision, played out.  The table is set as given (stacks in big blinds, in the order of play: first
+// to act ... button, small blind, big blind; --seat: the player's turn in that order), the player holds --hand and
+// the hand is dealt --trials times twice: once the player moves all-in, once he folds, the other cards the same.
+// Then --hands more hands are played with every player on the page's solved game (--field solid; mixed: every
+// other player plays for chips three times in ten and the player answers as the page does to unknown players;
+// chips: all of them do), the blinds going up by the clock, and the stacks are counted by the prizes.  The
+// result is what the all-in is worth over the fold with the hands to come played, in % of a buy-in, beside the
+// page's figure for the one hand.  It is how the coach's figures for the blinds to come were measured.
 //
 // --bank: the games are played with the field's policy until --at players are left, and the tables saved.  A run
 // from a bank asks what a policy is worth when it is played from there on: it costs a fraction of whole games,
@@ -166,6 +184,8 @@ const seatsFor = (wheel) => {
   if (!SEATS) { if (!process.env.SPIN6_SEATS) throw new Error("the seat policy reads its values from the file named in SPIN6_SEATS"); SEATS = JSON.parse(fs.readFileSync(process.env.SPIN6_SEATS, "utf8")); }
   return SEATS[wheel] || SEATS.all || SEATS;
 };
+let COACH = null;
+const coach = () => COACH || (COACH = Coach.create(E));
 const policies = new Map();
 function policy(name) {
   let p = policies.get(name);
@@ -181,6 +201,11 @@ function policy(name) {
     p = {key: name, seat: true, spec: (st, pr, n, wheel) => (n === 2 || strength === 0 ? icm(st, pr) : {stacks: st, prizes: pr, worth: seatWorth(st, pr, wheel, seatsFor(wheel), strength)})};
   } else if (KINDS[name] && !KINDS[name].chips && name !== "std") p = {key: "icm", kind: KINDS[name], spec: icm};
   else if (name === "reply") p = {key: "icm", reply: true, spec: icm};
+  else if (/\+lee$/.test(name)) {
+    const b = policy(name.slice(0, -4));
+    if (b.key !== "icm" || b.kind || b.reply) throw new Error("+lee goes with icm, unknown or vs:chips: " + name);
+    p = Object.assign({}, b, {lee: true});
+  }
   else if (name === "unknown") p = {key: "icm", vs: "chips", share: KINDS.unknown.chips, spec: icm};
   else if (/^vs:chips(:[0-9.]+)?$/.test(name)) p = {key: "icm", vs: "chips", share: name.length > 8 ? +name.slice(9) : 1, spec: icm};
   else throw new Error("no such way of playing: " + name);
@@ -219,7 +244,10 @@ const luckDeck = new Int8Array(40), luckV = new Float64Array(6), luckOut = new F
 let LUCK_BOARDS = 200;
 /* S: the game, changed in place.  names: the policy of each seat.  memo: {map, states} shared by the plays of a
    unit; base: this play is the one the others are compared with (its tables are kept for them). */
-function playHand(S, names, seed, memo, base, tally) {
+/* force: {seat, goes, cards, first}: that seat holds these two cards and moves in (goes true) or folds, whatever
+   its policy says; the other seats play theirs.  first: the spot is "first in", so a deal in which a seat before
+   it moves in is not played: false comes back and the game is as it was (the caller deals again). */
+function playHand(S, names, seed, memo, base, tally, force) {
   const g = GAMES[S.wheel], alive = [];
   for (let s = 0; s < 6; s++) if (S.chips[s] > 0) alive.push(s);
   const n = alive.length, bbChips = BLINDS[Math.min(S.level, BLINDS.length - 1)];
@@ -260,6 +288,12 @@ function playHand(S, names, seed, memo, base, tally) {
   for (let k = 0; k < 52; k++) deck[k] = k;
   for (let k = 51; k > 0; k--) { const j = Math.floor(r() * (k + 1)), x = deck[k]; deck[k] = deck[j]; deck[j] = x; }
   const coin = [r(), r(), r(), r(), r(), r()];
+  if (force && force.cards) for (let c = 0; c < 2; c++) {            // the seat's own cards, wherever the shuffle put them
+    const want = force.cards[c], to = 2 * force.seat + c;
+    let from = -1;
+    for (let k = 0; k < 52; k++) if (deck[k] === want) from = k;
+    const x = deck[to]; deck[to] = deck[from]; deck[from] = x;
+  }
   /* the blinds, and who is all-in by posting his */
   const post = new Array(n).fill(0);
   post[n - 2] = Math.min(before[n - 2], bbChips / 2); post[n - 1] = Math.min(before[n - 1], bbChips);
@@ -277,8 +311,14 @@ function playHand(S, names, seed, memo, base, tally) {
     let goes;
     if (p.kind) goes = coin[seat] < shapedOf(sol).R[id][h];
     else if (p.reply) goes = shapedOf(sol).delta(i, mask, Dbuf)[h] > 0;
-    else if (p.vs) goes = borrowedOf(sol, i, p.vs, p.share).delta(i, mask, Dbuf)[h] > 0;
-    else goes = sol.D[id][h] > 0;
+    else {
+      let d = p.vs ? borrowedOf(sol, i, p.vs, p.share).delta(i, mask, Dbuf)[h] : sol.D[id][h];
+      /* first in, the blinds to come as the page counts them (in the solver's own units) */
+      if (p.lee && mask === start && n > 2) d += coach().ahead(sol.T, st, pr, i, p.vs ? p.share : 0) / sol.T.scale;
+      goes = d > 0;
+    }
+    if (force && force.first && goes && i < order.indexOf(force.seat)) return false;      // not first in: nothing was changed yet
+    if (force && seat === force.seat && force.goes != null) goes = force.goes;
     if (goes) mask |= 1 << i;
     if (tally) { tally.dec[seat]++; if (goes) tally.in[seat]++; }
   }
@@ -461,6 +501,87 @@ function cmdRun(argv) {
   console.log(`${done} units -> ${file}${kept.length ? ", " + kept.length + " kept" : ""} (${((Date.now() - t0) / 1000).toFixed(0)}s)`);
 }
 
+/* What the stacks of a game that is not over are worth to a seat, by the prizes. */
+function worthOf(S, seat) {
+  if (!(S.chips[seat] > 0)) return S.paid[seat];
+  const g = GAMES[S.wheel], alive = [];
+  for (let k = 0; k < 6; k++) if (S.chips[k] > 0) alive.push(k);
+  const m = alive.length;
+  if (m === 1) return g.prizes[0];
+  const at = alive.indexOf(S.button), order = [];
+  if (m === 2) order.push(alive[at], alive[(at + 1) % 2]); else for (let k = 0; k < m; k++) order.push(alive[(at + 3 + k) % m]);
+  const st = order.map((k) => S.chips[k]), out = new Float64Array(m);
+  E.prizeValues(st, st, g.prizes.slice(0, Math.min(m, g.prizes.length)), order.map((_, k) => leftOf(k, m)), out);
+  return out[order.indexOf(seat)];
+}
+/* One decision played out (the top of the file says how).  -> the row that is printed and, with --out, kept. */
+function spot(a) {
+  const g = GAMES[a.wheel];
+  if (!g) throw new Error("--wheel: one of " + Object.keys(GAMES).join(", "));
+  const stacks = String(a.stacks).split(/[ ,\/]+/).filter(Boolean).map(Number), n = stacks.length, hero = a.seat;
+  if (n < 2 || n > 6 || stacks.some((v) => !(v > 0))) throw new Error('--stacks "9 6 5": two to six stacks in big blinds, in the order of play');
+  if (!(hero >= 0 && hero < n - 1 && hero === Math.floor(hero))) throw new Error("--seat: the player's turn in the order of play, from 0; the big blind has nothing to decide first in");
+  const hand = String(a.hand), ra = RANKS.indexOf(hand[0]), rb = RANKS.indexOf(hand[1]);
+  if (!(hand in E.HAND_INDEX)) throw new Error("--hand: as the chart writes it, AKs, T9o, 77");
+  if (!["solid", "mixed", "chips"].includes(a.field)) throw new Error("--field solid, mixed or chips");
+  /* the blinds the stacks say: the nearest level of the list, the game half through it */
+  const lv = Coach.blindsOf(a.wheel, stacks), level = Math.max(0, Math.min(BLINDS.length - 1, Math.round(lv.at))), bb = BLINDS[level];
+  const S0 = {wheel: a.wheel, chips: Array.from({length: 6}, (_, s) => (s < n ? Math.round(stacks[s] * bb) : 0)), paid: new Array(6).fill(0), luck: new Array(6).fill(0),
+              button: n === 2 ? 0 : n - 3, minutes: g.minutes ? (level + 0.5) * g.minutes : 0, levelHands: g.hands ? Math.floor(g.hands / 2) : 0, level, hand: 0, players: n};
+  const mine = hand.length === 2 ? [ra * 4, ra * 4 + 1] : hand[2] === "s" ? [ra * 4, rb * 4] : [ra * 4, rb * 4 + 1];
+  const res = {}, kept = {}, seed0 = mix(mix(a.seed, stacks.reduce((x, y) => 31 * x + Math.round(10 * y), 17) + 7 * hero), ra * 13 + rb);
+  for (const goes of [true, false]) {
+    const vals = kept[goes ? "allin" : "fold"] = new Float64Array(a.trials), memo = {map: new Map(), states: new Set()};
+    let sum = 0, sq = 0, raw = 0, gone = 0;
+    for (let t = 0; t < a.trials; t++) {
+      const S = clone(S0), rnd = rng(mix(seed0, t));
+      const names = Array.from({length: 6}, (_, k) => (k === hero ? (a.field === "solid" ? "icm" : a.field === "chips" ? "vs:chips" : "unknown") : a.field === "solid" ? "icm" : a.field === "chips" ? "chips" : rnd() < 0.3 ? "chips" : "icm"));
+      /* first in: deals in which a seat before the hero moves in are dealt again, the same for both plays, so that
+         the seats that folded hold what folding seats hold */
+      let again = 0;
+      while (playHand(S, names, mix(1000003 * t + 17, 1 + 7919 * again), memo, true, null, {seat: hero, goes, cards: mine, first: true}) === false) {
+        if (++again > 2000) throw new Error("no deal in 2000 in which the seats before the hero fold");
+      }
+      for (let d = 0; d < a.hands && left(S) > 1 && S.chips[hero] > 0; d++) playHand(S, names, mix(1000003 * t + 17, 2 + d), memo, true, null);
+      if (memo.map.size > 4000) { memo.map.clear(); memo.states.clear(); }
+      const v = worthOf(S, hero), vl = v - S.luck[hero];
+      vals[t] = vl; sum += vl; sq += vl * vl; raw += v;
+      if (!(S.chips[hero] > 0)) gone++;
+    }
+    const mean = sum / a.trials;
+    res[goes ? "allin" : "fold"] = {mean, se: Math.sqrt(Math.max(0, sq / a.trials - mean * mean) / a.trials), raw: raw / a.trials, out: gone / a.trials};
+  }
+  /* the two plays were dealt the same cards trial for trial: the difference of each pair has its own error */
+  let pd = 0, pq = 0;
+  for (let t = 0; t < a.trials; t++) { const d = kept.allin[t] - kept.fold[t]; pd += d; pq += d * d; }
+  const pse = Math.sqrt(Math.max(0, pq / a.trials - (pd / a.trials) ** 2) / a.trials);
+  /* the page's own figure for the hand, with what it counts for the blinds to come */
+  const kind = a.field === "solid" ? null : a.field === "chips" ? KINDS.chips : KINDS.unknown;
+  const ask = Coach.create(E).table({stacks: S0.chips.slice(0, n).map((c) => c / bb), prizes: g.prizes, profiles: stacks.map((_, k) => (k === hero ? null : kind))}).ask({hero, line: "open"});
+  while (!ask.step(1000)) { /* until it is solved */ }
+  const o = ask.answer(), h = E.HAND_INDEX[hand];
+  return {wheel: a.wheel, n, seat: hero, pos: Coach.seatNames(n)[hero], stacks: S0.chips.slice(0, n).map((c) => c / bb), blinds: bb / 2 + "/" + bb, hand, field: a.field, trials: a.trials, hands: a.hands,
+          allin: res.allin, fold: res.fold, diff: res.allin.mean - res.fold.mean, se: pse, raw: res.allin.raw - res.fold.raw,
+          page: o.delta[h] / o.scale, lee: o.lee ? o.lee.bb / o.scale : 0, scale: o.scale, worth: o.worth};
+}
+function cmdSpot(argv) {
+  const a = parse(argv, {wheel: "x4", stacks: null, seat: 0, hand: null, field: "solid", trials: 1000, hands: 6, seed: 1, base: null, out: null});
+  if (!a.stacks || !a.hand) throw new Error('--stacks "9 6 5" --seat 0 --hand K7o');
+  const r = spot(a), pc = (x) => (100 * x).toFixed(1);
+  if (a.out) fs.appendFileSync(a.out, JSON.stringify(r) + "\n");
+  console.log(`${r.wheel} ${r.pos} of ${r.n}, ${r.stacks.join("/")}bb at ${r.blinds}, ${r.hand}, the others ${r.field}: played out ${r.hands} more hands, the all-in is worth ${pc(r.diff)} ± ${pc(r.se)}% of a buy-in over the fold` +
+              ` (out of the game after them ${pc(r.allin.out)}% and ${pc(r.fold.out)}% of the time; with the luck of the boards left in ${pc(r.raw)})`);
+  console.log(`  the page: ${pc(r.page)}% of a buy-in` + (r.lee ? `, of which ${pc(r.lee)} for the blinds to come; by the one hand alone ${pc(r.page - r.lee)}` : " (nothing counted for the blinds to come)") + ".");
+  if (!(r.hands > 0)) return;
+  /* what the hands that follow add is set against the same spot dealt with no further hand, not against the
+     page's figure: dealt cards and the page's equities differ by a few hundredths of a big blind as it is */
+  const base = spot(Object.assign({}, a, {hands: 0, trials: a.base != null ? Number(a.base) : Math.max(8000, 8 * Number(a.trials)), seed: Number(a.seed) + 7919}));
+  if (a.out) fs.appendFileSync(a.out, JSON.stringify(base) + "\n");
+  const add = r.diff - base.diff, se = Math.sqrt(r.se * r.se + base.se * base.se);
+  console.log(`  with no further hand, dealt the same way: ${pc(base.diff)} ± ${pc(base.se)}%.  The hands that follow add ${pc(add)} ± ${pc(se)}% of a buy-in: ` +
+              `${(add * r.scale).toFixed(2)} ± ${(se * r.scale).toFixed(2)}bb of prize money, ${(add * r.scale / r.worth).toFixed(2)}bb of chips.`);
+}
+
 function cmdSum(argv) {
   const groups = new Map();
   for (const stemPath of argv) {
@@ -578,8 +699,26 @@ function cmdCheck() {
     for (const [name, kind] of [["vs:chips", KINDS.chips], ["unknown", KINDS.unknown]]) for (const hero of [0, 1]) {
       const ask = C.table({stacks: st, prizes: pr, profiles: st.map((_, k) => (k === hero ? null : kind))}).ask({hero, line: "open"});
       while (!ask.step(1000)) { /* until both games are solved */ }
-      const D = borrow(sol, twin, hero, policy(name).share).delta(hero, 0, new Float64Array(NH)), code = ask.answer().code;
-      for (let h = 0; h < NH; h++) assert.strictEqual(D[h] > 0 ? "ALLIN" : "FOLD", code[h], `${name}, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
+      /* the simulator plays the one hand; the page adds what it counts for the blinds to come, which is taken off here */
+      const D = borrow(sol, twin, hero, policy(name).share).delta(hero, 0, new Float64Array(NH)), o = ask.answer(), lee = o.lee ? o.lee.bb : 0;
+      for (let h = 0; h < NH; h++) assert.strictEqual(D[h] > 0 ? "ALLIN" : "FOLD", o.delta[h] - lee > 0 ? "ALLIN" : "FOLD", `${name}, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
+    }
+    /* ... and with what the page counts for the blinds to come (+lee) the answers are the page's own: on the button of
+       three, whose big blind is next hand, seven tenths of it against unknown players and nothing against players who
+       play for chips; in the small blind nothing */
+    for (const [name, kind] of [["icm", null], ["unknown", KINDS.unknown], ["vs:chips", KINDS.chips]]) for (const hero of [0, 1]) {
+      const pl = policy(name + "+lee"), share = pl.vs ? pl.share : 0, add = coach().ahead(sol.T, st, pr, hero, share);
+      const ask = C.table({stacks: st, prizes: pr, profiles: st.map((_, k) => (k === hero || !kind ? null : kind))}).ask({hero, line: "open"});
+      while (!ask.step(1000)) { /* until it is solved */ }
+      const o = ask.answer(), D = pl.vs ? borrow(sol, twin, hero, pl.share).delta(hero, 0, new Float64Array(NH)) : sol.D[sol.id(hero, 0)];
+      assert(pl.lee && Math.abs((o.lee ? o.lee.bb : 0) - add) < 1e-9, `${name}+lee, player ${hero}: counted ${add}, the page ${o.lee && o.lee.bb}`);
+      assert(hero === 0 && share < 1 ? add > 0.03 : add === 0, `${name}+lee, player ${hero}: ${add}`);
+      for (let h = 0; h < NH; h++) assert.strictEqual(D[h] + add / sol.T.scale > 0 ? "ALLIN" : "FOLD", o.delta[h] > 0 ? "ALLIN" : "FOLD", `${name}+lee, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
+    }
+    {
+      const full = coach().ahead(sol.T, st, pr, 0, 0);
+      assert(Math.abs(coach().ahead(sol.T, st, pr, 0, KINDS.unknown.chips) - (1 - KINDS.unknown.chips) * full) < 1e-12 && full > 0.04 && full < 0.3, "the blinds to come, by the share of play for chips: " + full);
+      assert.throws(() => policy("chips+lee"), /\+lee goes with/);
     }
   }
   /* 6. a run that was stopped and is carried on (--resume) leaves the file of a run that was not stopped */
@@ -598,7 +737,37 @@ function cmdCheck() {
       assert.strictEqual(fs.readFileSync(path.join(dir, "cut.0.jsonl"), "utf8"), whole, "and is left as it was");
     } finally { console.log = say; fs.rmSync(dir, {recursive: true, force: true}); }
   }
-  console.log(`ok: 15 hands by rule, ${compared} pairs of hands against a slow evaluator, 6 matchups against the equity table, 9 games and a unit, the replies to chips players and to unknown ones against the page, a run carried on`);
+  /* 7. a play that is forced: the seat holds the cards it is given and does as it is told; and a spot played
+        out says that aces are better moved in than folded, the same every time it is asked */
+  {
+    const S0 = fresh("x4", 3, 3), seat = S0.button;                  // with three players the button acts first
+    for (const goes of [true, false]) {
+      const S = clone(S0), r = playHand(S, fieldOf("icm"), 11, {map: new Map(), states: new Set()}, true, null, {seat, goes, cards: [48, 49]});
+      assert.strictEqual((r.mask >> r.order.indexOf(seat)) & 1, goes ? 1 : 0, "a forced " + (goes ? "all-in" : "fold"));
+      assert(deck[2 * seat] === 48 && deck[2 * seat + 1] === 49, "the seat holds the cards it was given");
+      assert.strictEqual(new Set(deck).size, 52, "and no card is there twice");
+    }
+    const a = {wheel: "x4", stacks: "5 5 5", seat: 0, hand: "AA", field: "solid", trials: 30, hands: 1, seed: 1}, one = spot(a), two = spot(a);
+    assert(one.diff > 0.05 && one.page > 0.05, "aces: " + one.diff + ", the page " + one.page);
+    assert.strictEqual(one.diff, two.diff, "the same seed, the same spot");
+    assert(one.allin.out >= 0 && one.allin.out < 0.5 && one.se > 0 && one.lee >= 0 && one.scale === 3.75, "what a spot says: " + JSON.stringify([one.allin.out, one.se, one.lee, one.scale]));
+    assert.throws(() => spot(Object.assign({}, a, {seat: 2})), /big blind/, "the big blind has nothing to decide first in");
+    /* a seat that is not the first: the spot is "first in", so the seats before it have folded.  A deal in which
+       one of them moves in comes back as false with the game untouched, and the spot deals again: with no further
+       hand the small blind's J2o is then worth about what the page says (were the button's all-ins left in, the
+       "all-in" would be a call of them and cost eight times as much) */
+    const S1 = fresh("x4", 3, 3), sb = (S1.button + 1) % 3, kept = JSON.stringify(S1);
+    let refused = 0, played = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const S = clone(S1), r = playHand(S, fieldOf("icm"), seed, {map: new Map(), states: new Set()}, true, null, {seat: sb, goes: true, cards: [44, 3], first: true});
+      if (r === false) { refused++; assert.strictEqual(JSON.stringify(S), kept, "a deal that is not played leaves the game as it was"); }
+      else { played++; assert.strictEqual(r.mask & 1, 0, "the button folded"); assert.strictEqual((r.mask >> 1) & 1, 1, "and the small blind moved in"); }
+    }
+    assert(refused >= 5 && played >= 30, `of 60 deals ${refused} had the button in and ${played} were played`);
+    const small = spot({wheel: "x4", stacks: "5.5 4 5.5", seat: 1, hand: "J2o", field: "solid", trials: 4000, hands: 0, seed: 1});
+    assert(Math.abs(small.diff - (small.page - small.lee)) * small.scale < 0.1 && small.lee === 0, `the small blind first in, dealt: ${(small.diff * small.scale).toFixed(3)}bb, the page ${(small.page * small.scale).toFixed(3)}bb`);
+  }
+  console.log(`ok: 15 hands by rule, ${compared} pairs of hands against a slow evaluator, 6 matchups against the equity table, 9 games and a unit, the replies to chips players and to unknown ones against the page, the same with the blinds to come, a run carried on, a forced play, a spot played out and one that is first in behind a fold`);
 }
 
 if (require.main === module) {
@@ -607,6 +776,7 @@ if (require.main === module) {
   else if (cmd === "bank") cmdBank(rest);
   else if (cmd === "run") cmdRun(rest);
   else if (cmd === "sum") cmdSum(rest);
-  else { console.error("usage: node tools/spin6_sim.js check | bank ... | run ... | sum FILES (see the top of the file)"); process.exit(2); }
+  else if (cmd === "spot") cmdSpot(rest);
+  else { console.error("usage: node tools/spin6_sim.js check | bank ... | run ... | sum FILES | spot ... (see the top of the file)"); process.exit(2); }
 }
-module.exports = {E, eval7, playHand, playOn, runUnit, fresh, nextWorth, seatWorth, seatAdjust, policy, mix, rng, CLASS, cmdSum, leftOf, GROWTH, BLINDS};
+module.exports = {E, eval7, playHand, playOn, runUnit, fresh, clone, left, spot, worthOf, nextWorth, seatWorth, seatAdjust, policy, mix, rng, CLASS, cmdSum, leftOf, GROWTH, BLINDS, GAMES};

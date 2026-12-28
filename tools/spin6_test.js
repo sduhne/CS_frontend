@@ -169,6 +169,94 @@ test("the coach: 12bb or less is all-in or fold, and a call that leaves chips be
   assert.ok(over.over && over.code[H["AA"]] === "ALLIN");
 });
 
+test("the coach: the blinds to come are counted for a short stack before the blinds, first in", () => {
+  const near = (x, y) => Math.abs(x - y) < 1e-12;
+  /* the figures for the seat that posts the big blind next hand, three players: nothing without a stack, the
+     same from 2.5 to 4.7 big blinds, less from there, nothing from 13 */
+  assert.strictEqual(Coach.lee(0, 1, 3), 0);
+  assert.ok(near(Coach.lee(2.5, 1, 3), 0.2) && near(Coach.lee(4, 1, 3), 0.2) && near(Coach.lee(1.25, 1, 3), 0.1));
+  assert.ok(near(Coach.lee(6, 1, 3), 0.12) && near(Coach.lee(10, 1, 3), 0.09) && Coach.lee(13, 1, 3) === 0 && Coach.lee(20, 1, 3) === 0);
+  /* ... with four players or more it is more at every stack */
+  assert.ok(near(Coach.lee(2.5, 1, 4), 0.24) && near(Coach.lee(4.7, 1, 5), 0.23) && near(Coach.lee(6, 1, 6), 0.17) && near(Coach.lee(8, 1, 4), 0.14) && near(Coach.lee(12, 1, 4), 0.10));
+  assert.ok(Coach.lee(13, 1, 4) === 0 && Coach.lee(0, 1, 4) === 0);
+  for (let v = 0.5; v < 14; v += 0.5) {
+    assert.ok(Coach.lee(v, 1, 3) >= 0 && Coach.lee(v, 1, 3) <= 0.2 + 1e-12);
+    assert.ok(Coach.lee(v, 1, 4) >= Coach.lee(v, 1, 3) - 1e-12 && Coach.lee(v, 1, 4) <= 0.24 + 1e-12, "four players at " + v);
+    assert.ok(near(Coach.lee(v, 1, 5), Coach.lee(v, 1, 4)) && near(Coach.lee(v, 1, 6), Coach.lee(v, 1, 4)));
+  }
+  /* the seat after it, two hands from the big blind: with four players or more, and less */
+  assert.ok(near(Coach.lee(2.5, 2, 4), 0.14) && near(Coach.lee(6, 2, 5), 0.14) && near(Coach.lee(8, 2, 6), 0.10) && near(Coach.lee(9, 2, 4), 0.05));
+  assert.ok(Coach.lee(10, 2, 4) === 0 && Coach.lee(12, 2, 4) === 0 && near(Coach.lee(1.25, 2, 4), 0.07));
+  for (let v = 0.5; v < 14; v += 0.5) assert.ok(Coach.lee(v, 2, 4) <= Coach.lee(v, 1, 4) + 1e-12, "never more than the seat before it, at " + v);
+  /* with three players that seat is the small blind, which has the button after a fold: nothing.  Nor the
+     seats further from the blinds, the big blind itself, or a table of two, where the two take turns */
+  assert.strictEqual(Coach.lee(4, 2, 3), 0);
+  assert.strictEqual(Coach.lee(4, 3, 5), 0);
+  assert.strictEqual(Coach.lee(4, 4, 6), 0);
+  assert.strictEqual(Coach.lee(4, 0, 3), 0);
+  assert.strictEqual(Coach.lee(4, 1, 2), 0);
+  /* in the answer: every hand's all-in is worth that much more than the solved game says, in prize money */
+  const stacks = [4, 4.6, 6.4], t = C.table({stacks, prizes: X4}), out = answer(t, {hero: 0, line: "open"}).answer();
+  const sol = E.solve({stacks, prizes: X4}, {iters: out.passes}), D = sol.delta(0, 0, new Float64Array(169));
+  assert.ok(out.lee && out.lee.hands === 1 && Math.abs(out.lee.bb - 0.2 * out.worth) < 1e-9, "what was counted: " + JSON.stringify(out.lee));
+  assert.ok(Math.abs(C.ahead(sol.T, stacks, X4, 0) - out.lee.bb) < 1e-9 && Math.abs(C.blindWorth(sol.T, stacks, X4, 0) - out.worth) < 1e-9, "the same by the coach's own function");
+  for (let h = 0; h < 169; h++) assert.ok(Math.abs(out.delta[h] - (D[h] * sol.T.scale + out.lee.bb)) < 1e-6, E.HANDS[h]);
+  /* so hands move in that the one hand alone folds, and those that rest on more than half of it are close */
+  let turned = 0;
+  for (let h = 0; h < 169; h++) {
+    const d = out.delta[h], alone = d - out.lee.bb;
+    assert.strictEqual(out.code[h], d > 0 ? "ALLIN" : "FOLD", E.HANDS[h]);
+    if (d > 0 && alone <= 0) turned++;
+    if (d > 0 && d < 0.5 * out.lee.bb) assert.ok(out.close[h] && out.near[h][0] === "FOLD", E.HANDS[h] + " rests on the blinds to come: close");
+    if (d > Math.max(out.band, 0.5 * out.lee.bb) + 1e-9 || d < -out.band - 1e-9) assert.ok(!out.close[h], E.HANDS[h] + " is not close");
+  }
+  assert.ok(turned >= 10, "hands the blinds to come turn into all-ins: " + turned);
+  /* four players: the first seat and the seat after it, each with its own figure; the small blind nothing */
+  const four = [3.8, 4, 5.6, 4.6], t4 = C.table({stacks: four, prizes: X4}), sol4 = E.solve({stacks: four, prizes: X4}, {iters: 90});
+  const first = answer(t4, {hero: 0, line: "open"}).answer(), second = answer(t4, {hero: 1, line: "open"}).answer();
+  assert.ok(first.lee && first.lee.hands === 1 && Math.abs(first.lee.bb - Coach.lee(3.8, 1, 4) * first.worth) < 1e-9, JSON.stringify(first.lee));
+  assert.ok(second.lee && second.lee.hands === 2 && Math.abs(second.lee.bb - 0.14 * second.worth) < 1e-9, JSON.stringify(second.lee));
+  assert.ok(Math.abs(C.ahead(sol4.T, four, X4, 1) - second.lee.bb) < 1e-9 && C.ahead(sol4.T, four, X4, 2) === 0 && C.ahead(sol4.T, four, X4, 3) === 0);
+  {
+    const D2 = E.solve({stacks: four, prizes: X4}, {iters: second.passes}).delta(1, 0, new Float64Array(169));
+    let moved = 0;
+    for (let h = 0; h < 169; h++) {
+      assert.ok(Math.abs(second.delta[h] - (D2[h] * sol4.T.scale + second.lee.bb)) < 1e-6, "the button of four, " + E.HANDS[h]);
+      if (second.delta[h] > 0 && second.delta[h] - second.lee.bb <= 0) moved++;
+    }
+    assert.ok(moved >= 5, "hands it turns on the button of four: " + moved);
+  }
+  assert.ok(!answer(t4, {hero: 2, line: "open"}).answer().lee, "the small blind of four");
+  /* the other seats, a deep stack, a call, and a table of two get nothing */
+  assert.ok(!answer(t, {hero: 1, line: "open"}).answer().lee, "the small blind of three");
+  assert.ok(answer(C.table({stacks: [8, 8, 8, 8, 8, 8], prizes: X4}), {hero: 0, line: "open"}).answer().lee.hands === 1, "the first seat of six");
+  assert.ok(answer(C.table({stacks: [8, 8, 8, 8, 8, 8], prizes: X4}), {hero: 1, line: "open"}).answer().lee.hands === 2, "the second seat of six");
+  assert.ok(!answer(C.table({stacks: [8, 8, 8, 8, 8, 8], prizes: X4}), {hero: 2, line: "open"}).answer().lee, "the cutoff of six");
+  assert.ok(!answer(C.table({stacks: [8, 8, 8, 8, 8, 8], prizes: X4}), {hero: 3, line: "open"}).answer().lee, "the button of six");
+  assert.ok(!answer(C.table({stacks: [15, 15, 15], prizes: X4}), {hero: 0, line: "open"}).answer().lee, "fifteen big blinds");
+  assert.ok(!answer(C.table({stacks: [11, 11, 11, 11], prizes: X4}), {hero: 1, line: "open"}).answer().lee, "eleven big blinds two hands from the big blind");
+  assert.ok(!answer(C.table({stacks: [5, 5], prizes: X4}), {hero: 0, line: "open"}).answer().lee, "heads-up");
+  assert.ok(!answer(C.table({stacks: [4, 4, 4, 4], prizes: X4}), {hero: 1, line: "allin", from: [0]}).answer().lee, "a call");
+  /* nothing where the answer may be a small raise */
+  assert.ok(!C.ahead(E.solve({stacks: [20, 20, 20], prizes: X4}, {iters: 30}).T, [20, 20, 20], X4, 0), "twenty big blinds");
+  /* against players who may play for chips less is counted, by how much of the time they are taken to: seven
+     tenths against unknown players, nothing against players who play for chips */
+  const U = Coach.PROFILES.unknown, CH = Coach.PROFILES.chips, first3 = (profiles) => answer(C.table({stacks, prizes: X4, profiles}), {hero: 0, line: "open"}).answer();
+  const vs = first3([null, U, U]);
+  assert.ok(vs.lee && Math.abs(vs.lee.bb - 0.7 * out.lee.bb) < 1e-9, "unknown players: " + JSON.stringify(vs.lee));
+  assert.ok(share(vs, ["ALLIN"]) < share(out, ["ALLIN"]), "and against players who may call for chips fewer hands move in all the same");
+  assert.ok(Math.abs(first3([null, U, null]).lee.bb - 0.85 * out.lee.bb) < 1e-9, "one unknown player of two");
+  assert.ok(Math.abs(first3([null, CH, null]).lee.bb - 0.5 * out.lee.bb) < 1e-9, "one of two plays for chips");
+  assert.ok(!first3([null, CH, CH]).lee, "a table that plays for chips: nothing");
+  assert.ok(Math.abs(first3([null, Coach.PROFILES.tight, Coach.PROFILES.station]).lee.bb - out.lee.bb) < 1e-9, "the other kinds: the whole of it");
+  assert.ok(Math.abs(C.ahead(sol.T, stacks, X4, 0, 0.3) - 0.7 * out.lee.bb) < 1e-9 && C.ahead(sol.T, stacks, X4, 0, 1) === 0 && C.ahead(sol.T, stacks, X4, 0, 3) === 0);
+  assert.ok(Math.abs(C.ahead(sol.T, stacks, X4, 0, -1) - out.lee.bb) < 1e-9 && Math.abs(C.ahead(sol.T, stacks, X4, 0) - out.lee.bb) < 1e-9);
+  {
+    const D3 = vs.sol.delta(0, 0, new Float64Array(169));
+    for (let h = 0; h < 169; h++) assert.ok(Math.abs(vs.delta[h] - (D3[h] * sol.T.scale + vs.lee.bb)) < 1e-6, "against unknown players, " + E.HANDS[h]);
+  }
+});
+
 test("the coach: a player's profile reaches the answer", () => {
   const std = C.table({stacks: [9, 6, 5], prizes: X4}), loose = C.table({stacks: [9, 6, 5], prizes: X4, profiles: [null, {bet: 1, call: 1.6}, {bet: 1, call: 1.6}]});
   const a = answer(std, {hero: 0, line: "open"}).answer(), b = answer(loose, {hero: 0, line: "open"}).answer();
@@ -219,9 +307,11 @@ test("the coach: a player of whom nothing is known plays for chips three times i
   const icm = E.solve({stacks: st, prizes: X4}, {iters: 90}), plain = E.solve({stacks: st, prizes: [1]}, {iters: 90});
   for (const hero of [0, 1]) {
     const mixed = icm.against(st.map((_, k) => (k === hero ? null : {from: plain, share: un.chips}))), D = mixed.delta(hero, 0, new Float64Array(169));
-    const out = of(un, hero);
+    /* (the solver knows the one hand; what the coach counts for the blinds to come is taken off the answer) */
+    const out = of(un, hero), lee = out.lee ? out.lee.bb : 0;
+    assert.strictEqual(!!out.lee, hero === 0, "the first seat of three posts the big blind next hand");
     let differ = 0;
-    for (let h = 0; h < 169; h++) if ((D[h] > 0) !== (out.code[h] === "ALLIN")) { differ++; assert.ok(Math.abs(D[h]) < 0.02, `${E.HANDS[h]}: ${D[h]}`); }
+    for (let h = 0; h < 169; h++) if ((D[h] > 0) !== (out.delta[h] - lee > 0)) { differ++; assert.ok(Math.abs(D[h]) < 0.02, `${E.HANDS[h]}: ${D[h]}`); }
     assert.ok(differ <= 3, `player ${hero}: ${differ} hands on the other side`);
     /* a share of nothing is the solved game, a share of everything the chips game */
     const none = icm.against(st.map((_, k) => (k === hero ? null : {from: plain, share: 0}))).delta(hero, 0, new Float64Array(169));
@@ -312,13 +402,14 @@ test("the blinds are read off the stacks, and a step goes to the next level of G
 
 test("the blinds clock with the game's own levels: steep at the start of a game, flatter later", () => {
   /* hands a minute by the players at the table, as the hand histories had them; a level in hands */
-  assert.deepStrictEqual([6, 5, 4, 3, 2].map(Coach.handsAMinute), [1.9, 2.4, 3.0, 4.2, 5.5]);
-  assert.ok(Math.abs(Coach.handsALevel("x4", 6) - 1.9) < 1e-9 && Math.abs(Coach.handsALevel("x6", 3) - 8.4) < 1e-9 && Coach.handsALevel("x20", 4) === 10);
-  /* the button of six at the start of a x4 game: a level is a minute, 1.9 hands.  The big blind comes in the
-     fifth hand, 4 / 1.9 levels on: 40/19 times the blinds of now, so 15bb are 15 * 19 / 40.  It costs that
-     and the small blind half of 50/19; six hands on the blinds are 60/19 times: (285 - 40 - 25) / 60 */
+  assert.deepStrictEqual([6, 5, 4, 3, 2].map(Coach.handsAMinute), [2.0, 2.3, 2.8, 4.0, 5.7]);
+  assert.ok(Math.abs(Coach.handsALevel("x4", 6) - 2) < 1e-9 && Math.abs(Coach.handsALevel("x6", 3) - 8) < 1e-9 && Math.abs(Coach.handsALevel("x10", 5) - 6.9) < 1e-9 && Coach.handsALevel("x20", 4) === 10);
+  /* the button of six at the start of a x4 game: a level is a minute, 2 hands.  The big blind comes in the
+     fifth hand, two levels on: 20/40, twice the blinds of now, so 15bb are 7.5.  It costs 2 of today's big
+     blinds, and the small blind after it half of 2.5 (halfway to 30/60); six hands on the blinds are 30/60,
+     three times: (15 - 2 - 1.25) / 3 */
   const real = Coach.clock(15, 6, 3, "x4", 0), flat = Coach.clock(15, 6, 3, "x4");
-  assert.ok(Math.abs(real.atBlind - 7.125) < 1e-9 && Math.abs(real.round - 11 / 3) < 1e-9, JSON.stringify(real));
+  assert.ok(Math.abs(real.atBlind - 7.5) < 1e-9 && Math.abs(real.round - 47 / 12) < 1e-9, JSON.stringify(real));
   assert.ok(real.round < flat.round - 1.5 && real.atBlind < flat.atBlind - 1.5, "10/20 to 40/80 is four times, not 1.28 three times over");
   /* from 100/200 the levels are a fifth to a quarter more each: folding costs less than the average says */
   const late = Coach.clock(12, 6, 3, "x4", 9), lateFlat = Coach.clock(12, 6, 3, "x4");

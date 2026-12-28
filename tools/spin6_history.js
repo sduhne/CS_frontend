@@ -532,7 +532,8 @@ function before(s, d) {
 }
 
 /* The coach's answer to one decision at the real table, every other player of one kind.
-   -> {play, delta, close, near, size, share: {allin, raise, call}, facts}, or null: nothing to decide. */
+   -> {play, delta, close, near, size, lee, share: {allin, raise, call}, facts}, or null: nothing to decide.
+      lee: what of delta the coach counted for the blinds to come (first in, the big blind yours next hand) */
 function ask(q, kind) {
   const {E} = Games.coach();
   const kinds = q.stacks.map((v, k) => (k === q.seat ? null : kind));
@@ -551,7 +552,7 @@ function ask(q, kind) {
     if (code === "ALLIN") share.allin += c; else if (code === "RAISE" || code === "RAISE_CALL") share.raise += c; else if (code === "CALL" || code === "LIMP") share.call += c;
   }
   const f = a.facts(i);
-  return {play: out.code[i], delta: out.delta[i], close: out.close[i], near: out.near[i], size: out.size, share,
+  return {play: out.code[i], delta: out.delta[i], close: out.close[i], near: out.near[i], size: out.size, lee: out.lee ? out.lee.bb : 0, leeHands: out.lee ? out.lee.hands : 0, share,
           facts: {need: f.need, chips: f.chips, equity: f.equity, width: f.width, through: f.through, called: f.called}};
 }
 
@@ -618,13 +619,16 @@ function field(g, say) {
       if (solid.none || (d.line === "open" && solid.code.some((c) => c === "RAISE" || c === "RAISE_CALL"))) continue;      // deeper than all-in or fold
       forChips = forChips || C.table({stacks: s.stacks, prizes: [1], profiles: s.stacks.map(() => null)});
       const chips = answer(forChips), x = s.hand ? E.HAND_INDEX[s.hand] : -1;
+      /* the ranges are the solved game's own: what the coach counts for the blinds to come is for the player it
+         answers, not what it takes the other players to do, and is taken off here */
       const read = (o) => {
+        const lee = o.lee ? o.lee.bb : 0, plays = (k) => (lee ? o.delta[k] - lee > 0 : o.code[k] !== "FOLD");
         let width = 0, above = 0;
         for (let k = 0; k < 169; k++) {
-          if (o.code[k] !== "FOLD") width += E.COMBOS[k] / 1326;
+          if (plays(k)) width += E.COMBOS[k] / 1326;
           if (x >= 0 && o.delta[k] > o.delta[x]) above += E.COMBOS[k] / 1326;
         }
-        return {width, plays: x < 0 ? null : o.code[x] !== "FOLD", at: x < 0 || width < 1e-9 ? null : (above + E.COMBOS[x] / 2652) / width};
+        return {width, plays: x < 0 ? null : plays(x), at: x < 0 || width < 1e-9 ? null : (above + E.COMBOS[x] / 2652) / width};
       };
       out.push({no: i + 1, n: s.n, pos: s.pos, stack: s.stacks[s.seat], line: d.line, told: before(s, d), cards: s.hand, near: s.n <= paid + 2,
                 did: d.did === "FOLD" ? "OUT" : d.line === "open" && d.did !== "ALLIN" ? "OTHER" : "IN", solid: read(solid), chips: read(chips)});
@@ -805,6 +809,14 @@ function showReview(g, rows) {
       asked++; if (j && j.same) same++; else if (j && j.fine) fine++;
       out.push(first + `${pad(before(s, d), 34)} ${pad(DID[d.did] + (d.to && !d.allin ? " " + d.to : ""), 8)} ${mark} ${pad(cell(d.answers.unknown, d.line), 22)} ${pad(cell(d.answers.std, d.line), 20)} ${cell(d.answers.chips, d.line)}`);
       for (const note of d.notes || []) out.push(" ".repeat(start.length) + `  (${note})`);
+      /* what the coach counted for the blinds to come (more against solid players, nothing against players
+         who play for chips), and the first number without it */
+      const lee = d.answers.unknown.lee, leeStd = d.answers.std ? d.answers.std.lee : 0;
+      if (lee || leeStd) {
+        const u = d.answers.unknown, alone = Object.assign({}, u, {play: u.delta - lee > 0 ? "ALLIN" : "FOLD", delta: u.delta - lee, close: false});
+        out.push(" ".repeat(start.length) + `  (your big blind was ${d.answers.std && d.answers.std.leeHands === 2 || u.leeHands === 2 ? "two hands away" : "next hand"}: ` +
+                 `${lee.toFixed(2)} of the first number is counted for that, ${leeStd.toFixed(2)} of the second; by this hand alone the first is ${cell(alone, d.line)})`);
+      }
       if (j && !j.same && !j.fine) others.push({row, d, j});
     });
   }

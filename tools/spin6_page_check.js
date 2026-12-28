@@ -16,10 +16,12 @@ const args = process.argv.slice(2);
 let shots = null;
 if (args.includes("--shots")) { shots = args[args.indexOf("--shots") + 1]; args.splice(args.indexOf("--shots"), 2); }
 /* --third: only the checks of the third look at the recorder, which need nothing of the others (three minutes);
-   --levels: only those of the blinds and of the answer's box (a minute) */
-const onlyThird = args.includes("--third"), onlyLevels = args.includes("--levels");
+   --levels: only those of the blinds and of the answer's box (a minute);
+   --page13: only those of page 13, the wheel's starting stacks and the drill's choice of spots (two minutes) */
+const onlyThird = args.includes("--third"), onlyLevels = args.includes("--levels"), only13 = args.includes("--page13");
 if (onlyThird) args.splice(args.indexOf("--third"), 1);
 if (onlyLevels) args.splice(args.indexOf("--levels"), 1);
+if (only13) args.splice(args.indexOf("--page13"), 1);
 const page0 = "file://" + path.resolve(args[0] || path.join(__dirname, "..", "guide", "index.html"));
 let checks = 0;
 const fails = [];
@@ -75,9 +77,10 @@ function directCalls(st, size) {
     await page.goto(page0);
     return page;
   };
-  if (onlyThird || onlyLevels) {
+  if (onlyThird || onlyLevels || only13) {
     if (onlyThird) await third();
     if (onlyLevels) await levels();
+    if (only13) await page13();
     ok(errors.length === 0, "the page raised no errors: " + errors.join("; "));
     await browser.close();
     console.log(`${checks} checks, ${fails.length} failed`);
@@ -1835,6 +1838,299 @@ function directCalls(st, size) {
     const sideways = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(sideways <= 0 && !/undefined|NaN|\[object|null/.test(await phone.evaluate(() => document.querySelector("#guide").innerText)), `... nothing sticks out of the phone's screen (${sideways}px) and nothing odd is on the page`);
     await ctx.close();
+  }
+  await page13();
+
+  /* ---------- page 13: the wheel sets the starting stacks; the drill's choice of spots ---------- */
+  async function page13() {
+    const room = async () => {
+      const ctx = await browser.newContext({viewport: {width: 390, height: 844}});
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+      await p.goto(page0);
+      await p.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+      return {ctx, p};
+    };
+    const calm = (p) => p.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+    const table = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.state())));
+    const says = (p, sel) => p.evaluate((q) => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, sel);
+    const wheel = async (p, g) => { await p.click(`button[data-set='{"game":"${g}"}']`); await calm(p); };
+    const all = (st, v) => st.stacks.every((x) => x === v);
+
+    /* the wheel's chips */
+    {
+      const {ctx, p} = await room();
+      let st = await table(p);
+      ok(st.game === "x4" && st.n === 6 && all(st, 15) && /300 chips to start \(15bb\)/.test(await says(p, ".field.game .subhint")), "a x4 game starts with 300 chips, 15 big blinds: " + await says(p, ".field.game .subhint"));
+      const seen = [];
+      for (const g of ["x6", "x8", "x10", "x20", "x100", "x4"]) {
+        await wheel(p, g);
+        st = await table(p);
+        seen.push([g, st.stacks[0], all(st, st.stacks[0]), (await says(p, ".blinds .lvl")), (await says(p, ".field.game .subhint")).replace(/.*buy-ins . /, "").replace(/ . blinds up.*/, "")]);
+      }
+      ok(JSON.stringify(seen.map((x) => [x[0], x[1], x[2]])) === JSON.stringify([["x6", 15, true], ["x8", 25, true], ["x10", 25, true], ["x20", 25, true], ["x100", 40, true], ["x4", 15, true]]),
+         "choosing a wheel sets every stack to that wheel's start: " + JSON.stringify(seen.map((x) => [x[0], x[1]])));
+      ok(seen.every((x) => x[3] === "10/20 level 1") && seen[2][4] === "500 chips to start (25bb)" && seen[4][4] === "800 chips to start (40bb)", "... the blinds are the first level each time, and the line under the wheel names the chips: " + JSON.stringify(seen.map((x) => x[4])));
+      /* the answer is the coach's for the deeper table */
+      await wheel(p, "x10");
+      await p.evaluate(() => window.MenloSix.set({r1: 1, r2: 9, suited: true}));
+      await calm(p);
+      const now = await p.evaluate(() => Array.from(window.MenloSix.ask().answer().code)), want = Array.from(direct(await table(p)).code);
+      ok(JSON.stringify(now) === JSON.stringify(want) && (await table(p)).stacks[3] === 25, "... and the answer is the coach's for six stacks of 25 big blinds");
+      /* a player fewer, and one more: the new player has the wheel's start */
+      await p.click('[data-act="fewer"]'); await calm(p);
+      st = await table(p);
+      ok(st.n === 5 && all(st, 25), "a player fewer leaves the others as they are");
+      await wheel(p, "x100");
+      st = await table(p);
+      ok(st.n === 5 && all(st, 40), "five stacks that are still the start follow the wheel too: " + JSON.stringify(st.stacks));
+      await p.click('[data-act="more"]'); await calm(p);
+      st = await table(p);
+      ok(st.n === 6 && all(st, 40), "a player more comes with the wheel's starting stack: " + JSON.stringify(st.stacks));
+      /* stacks that were set stay */
+      await p.click('input[data-stack="2"]'); await p.keyboard.press("Control+A"); await p.keyboard.type("31"); await p.keyboard.press("Enter"); await calm(p);
+      st = await table(p);
+      ok(st.stacks[2] === 31, "a stack is typed: " + JSON.stringify(st.stacks));
+      await wheel(p, "x4");
+      st = await table(p);
+      ok(st.game === "x4" && JSON.stringify(st.stacks) === "[40,40,31,40,40,40]", "stacks that were set stay as they are when the wheel changes: " + JSON.stringify(st.stacks));
+      /* ... and so do stacks the blinds have gone over */
+      await p.click("#btn-reset"); await calm(p);
+      await wheel(p, "x10");
+      await p.click('[data-act="blinds-up"]'); await calm(p);
+      st = await table(p);
+      const stepped = st.stacks.slice();
+      await wheel(p, "x100");
+      st = await table(p);
+      ok(stepped[0] === 16.7 && JSON.stringify(st.stacks) === JSON.stringify(stepped), "... and stacks the blinds have gone over: " + JSON.stringify(st.stacks));
+      /* Reset is the start of a x4 game, as before */
+      await p.click("#btn-reset"); await calm(p);
+      st = await table(p);
+      ok(st.game === "x4" && all(st, 15) && st.chips === 1, "Reset is the start of a x4 game");
+      /* a game that is recorded: its table is the wheel's start, and Reset puts it back there */
+      await wheel(p, "x20");
+      await p.click('[data-rec="start"]'); await calm(p);
+      st = await table(p);
+      ok(st.game === "x20" && all(st, 25), "a recorded x20 game starts with 25 big blinds");
+      await p.evaluate(() => window.MenloSix.set({r1: 0, r2: 0, suited: false})); await calm(p);
+      await p.click("#btn-next"); await calm(p);
+      await p.click('input[data-stack="0"]'); await p.keyboard.press("Control+A"); await p.keyboard.type("12"); await p.keyboard.press("Enter"); await calm(p);
+      await p.click("#btn-reset"); await calm(p);
+      st = await table(p);
+      ok(st.game === "x20" && all(st, 25) && !!(await p.evaluate(() => window.MenloSix.record().cur)), "Reset in a recorded game is the start of its wheel, whatever hand it is: " + JSON.stringify(st.stacks));
+      await ctx.close();
+    }
+    /* a table kept by an earlier page, which started every wheel with 15 big blinds */
+    {
+      const old = {game: "x10", n: 6, seat: 3, stacks: [15, 15, 15, 15, 15, 15], prof: Array(6).fill("unknown"), r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, drill: null};
+      for (const [what, kept, want] of [
+        ["six stacks of 15 at a x10 wheel, kept by an earlier page, are the wheel's start", old, [25, 25, 25, 25, 25, 25]],
+        ["... the same table kept by this page was set that way, and stays", Object.assign({}, old, {chips: 1}), [15, 15, 15, 15, 15, 15]],
+        ["... stacks that are not all 15 stay", Object.assign({}, old, {stacks: [15, 15, 15, 15, 15, 14]}), [15, 15, 15, 15, 15, 14]],
+        ["... three players with 15 each stay: that is no start", Object.assign({}, old, {n: 3, seat: 1, stacks: [15, 15, 15], prof: Array(3).fill("unknown")}), [15, 15, 15]],
+        ["... and a x4 table stays what it is", Object.assign({}, old, {game: "x4"}), [15, 15, 15, 15, 15, 15]]]) {
+        const {ctx, p} = await room();
+        await p.evaluate((text) => localStorage.setItem("menlo.six.v2", text), JSON.stringify(kept));
+        await p.reload(); await calm(p);
+        const st = await table(p);
+        ok(JSON.stringify(st.stacks) === JSON.stringify(want) && st.game === kept.game && st.chips === 1, what + ": " + JSON.stringify([st.game, st.stacks, st.chips]));
+        if (want[0] === 25) {
+          /* it is kept that way: a second load changes nothing more */
+          await p.click('.seats button[data-set=\'{"seat":2}\']'); await calm(p);
+          await p.reload(); await calm(p);
+          const again = await table(p);
+          ok(JSON.stringify(again.stacks) === JSON.stringify(want) && again.seat === 2, "... and is kept that way: " + JSON.stringify(again.stacks));
+        }
+        await ctx.close();
+      }
+    }
+    /* the blinds to come: first in from the seat that posts the big blind next hand */
+    {
+      const {ctx, p} = await room();
+      const RANKS = "AKQJT98765432";
+      const hand = (name) => ({r1: RANKS.indexOf(name[0]), r2: RANKS.indexOf(name[1]), suited: name[2] === "s"});
+      const put = async (patch) => { await p.evaluate((x) => window.MenloSix.set(x), patch); await calm(p); };
+      const onPage = () => p.evaluate(() => { const o = window.MenloSix.ask().answer(); return {code: Array.from(o.code), delta: Array.from(o.delta), close: Array.from(o.close), lee: o.lee ? o.lee.bb : 0}; });
+      const three = {game: "x4", n: 3, seat: 0, stacks: [4, 4.6, 6.4], prof: ["std", "std", "std"], line: "open", who: [], chips: 1, drill: null};
+      await put(Object.assign({}, three, hand("AA")));
+      let st = await table(p), want = direct(st), now = await onPage();
+      const lee = want.lee ? want.lee.bb : 0;
+      ok(lee > 0.1 && lee < 0.25 && Math.abs(now.lee - lee) < 1e-9, "on the button of three with 4bb something is counted for the big blind next hand: " + lee.toFixed(3) + "bb");
+      ok(JSON.stringify(now.code) === JSON.stringify(Array.from(want.code)) && now.delta.every((d, h) => Math.abs(d - want.delta[h]) < 1e-9), "... and all 169 answers on the page are the coach's");
+      /* a hand that moves in on it, one that would move in without it, one that only just moves in, and a fold */
+      const pickHand = (test) => { for (let h = 0; h < 169; h++) if (test(want.delta[h], want.delta[h] - lee, want.close[h], want.code[h])) return h; return -1; };
+      const turned = pickHand((d, alone, close) => d > 0 && alone <= 0 && !close), plain = pickHand((d, alone, close) => alone > want.band && !close);
+      const thin = pickHand((d, alone, close) => d > 0 && d < 0.5 * lee && d >= want.band && close), out = pickHand((d, alone, close) => d < -want.band);
+      ok(turned >= 0 && plain >= 0 && thin >= 0 && out >= 0, "there are hands of each sort at this table: " + [turned, plain, thin, out].map((h) => (h < 0 ? "none" : E.HANDS[h])).join(", "));
+      const told = async (h) => { await put(hand(E.HANDS[h])); return {why: await says(p, "#answer .why"), facts: await says(p, "#answer .facts"), verb: await says(p, "#answer .verb")}; };
+      const amount = lee.toFixed(2).replace(".", "\\.");
+      let x = await told(turned);
+      ok(/all-in/i.test(x.verb) && new RegExp(`Your big blind is next hand, and a fold leaves this stack to pay it: ${amount}bb is counted for that; by this hand alone it would be a fold \\([\u2212-]0\\.\\d\\dbb\\)\\.`).test(x.why) && !/Close/.test(x.why),
+         `a hand that moves in because of it says so, and what it would be by this hand alone (${E.HANDS[turned]}): ` + x.why);
+      ok(new RegExp(`Of that, the blinds to come ?\\+${amount}`).test(x.facts), "... and the figures under the answer name it: " + x.facts);
+      if (shots) await p.screenshot({path: path.join(shots, "six-phone-blinds-to-come.png"), fullPage: true});
+      x = await told(plain);
+      ok(/all-in/i.test(x.verb) && new RegExp(`${amount}bb is counted for that\\.`).test(x.why) && !/by this hand alone/.test(x.why), `a hand that moves in without it says only what was counted (${E.HANDS[plain]}): ` + x.why);
+      x = await told(thin);
+      ok(/all-in/i.test(x.verb) && /by this hand alone it would be a fold/.test(x.why) && /Close: the other play is nearly as good\./.test(x.why), `a hand that rests on less than half of it is marked close (${E.HANDS[thin]}): ` + x.why);
+      x = await told(out);
+      ok(/fold/i.test(x.verb) && new RegExp(`${amount}bb is counted for that, and it is not enough\\.`).test(x.why), `a fold says it was counted and is not enough (${E.HANDS[out]}): ` + x.why);
+      /* whoever the others are, the same is counted; fewer hands move in */
+      await put(Object.assign({prof: ["unknown", "unknown", "unknown"]}, hand(E.HANDS[plain])));
+      st = await table(p);
+      const vs = direct(st), nowVs = await onPage();
+      ok(Math.abs(nowVs.lee - 0.7 * lee) < 1e-9 && JSON.stringify(nowVs.code) === JSON.stringify(Array.from(vs.code)) && vs.code.filter((c) => c === "ALLIN").length < want.code.filter((c) => c === "ALLIN").length,
+         "against unknown players seven tenths of it is counted, and fewer hands move in: " + nowVs.lee.toFixed(3));
+      ok(new RegExp(`${(0.7 * lee).toFixed(2).replace(".", "\\.")}bb is counted for that`).test(await says(p, "#answer .why")), "... and the page says that figure: " + await says(p, "#answer .why"));
+      await put({prof: ["std", "chips", "chips"]});
+      ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")) && !/blinds to come/.test(await says(p, "#answer .facts")), "against players who play for chips nothing is counted: " + await says(p, "#answer .why"));
+      await put({prof: ["std", "chips", "std"]});
+      ok(Math.abs((await onPage()).lee - 0.5 * lee) < 1e-9, "one such player of two: half of it");
+      /* not in the other seats, not with a deeper stack, not against an all-in */
+      await put({seat: 1, prof: ["std", "std", "std"]});
+      ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")) && !/blinds to come/.test(await says(p, "#answer .facts")), "the small blind has nothing counted: " + await says(p, "#answer .why"));
+      await put({seat: 0, stacks: [15, 15, 15]});
+      ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")), "nor has a stack of 15 big blinds");
+      await put({n: 4, seat: 1, stacks: [4, 4, 4, 4], prof: ["std", "std", "std", "std"], line: "allin", who: [0]});
+      ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")), "nor has a call");
+      await put({seat: 0, line: "open", who: []});
+      st = await table(p);
+      ok((await onPage()).lee > 0.1 && JSON.stringify((await onPage()).code) === JSON.stringify(Array.from(direct(st).code)), "the first seat of four has it, and the page's answers are the coach's");
+      /* with four players the seat after it has something too, less: its big blind is two hands away */
+      {
+        const one = (await onPage()).lee;
+        await put({seat: 1});
+        st = await table(p);
+        const two = direct(st), nowTwo = await onPage();
+        ok(two.lee && two.lee.hands === 2 && Math.abs(nowTwo.lee - two.lee.bb) < 1e-9 && nowTwo.lee > 0.05 && nowTwo.lee < one,
+           "the seat after it has less counted, for the big blind in two hands: " + nowTwo.lee.toFixed(3) + "bb against " + one.toFixed(3));
+        ok(JSON.stringify(nowTwo.code) === JSON.stringify(Array.from(two.code)) && nowTwo.delta.every((d, h) => Math.abs(d - two.delta[h]) < 1e-9), "... and all 169 answers on the page are the coach's");
+        let h2 = -1;
+        for (let h = 0; h < 169 && h2 < 0; h++) if (two.delta[h] > 0 && two.delta[h] - two.lee.bb <= 0) h2 = h;
+        ok(h2 >= 0, "a hand moves in there because of it: " + (h2 < 0 ? "none" : E.HANDS[h2]));
+        if (h2 >= 0) {
+          const y = await told(h2);
+          ok(/all-in/i.test(y.verb) && new RegExp(`Your big blind is two hands away, and a fold leaves this stack to pay it: ${two.lee.bb.toFixed(2).replace(".", "\\.")}bb is counted for that; by this hand alone it would be a fold`).test(y.why),
+             `... and the page says so (${E.HANDS[h2]}): ` + y.why);
+        }
+        await put({seat: 2});
+        ok((await onPage()).lee === 0 && !/big blind is/.test(await says(p, "#answer .why")), "the small blind of four has nothing counted");
+        await put({n: 6, seat: 2, stacks: [4, 4, 4, 4, 4, 4], prof: ["std", "std", "std", "std", "std", "std"]});
+        ok((await onPage()).lee === 0, "nor a seat three hands from its big blind");
+      }
+      await put({n: 2, seat: 0, stacks: [4, 6], prof: ["std", "std"]});
+      ok((await onPage()).lee === 0, "heads-up nothing is counted");
+      ok(/The blinds to come: the solved game knows this hand only.*From the seat after it.*seven tenths/.test(await p.evaluate(() => document.querySelector("#notes-box").textContent.replace(/\s+/g, " "))), "the notes say what is counted");
+      await ctx.close();
+    }
+    /* the drill's spots */
+    {
+      const {ctx, p} = await room();
+      const deal = async () => { await p.waitForSelector(".choice[data-say]", {timeout: 120000}); return table(p); };
+      const options = () => p.$$eval(".choice[data-say]", (b) => b.map((e) => e.dataset.say));
+      const wantOf = (x, code) => (code === "RAISE_CALL" ? "RAISE" : code === "ALLIN" && x.line === "allin" ? "CALL" : code);
+      await p.click("#btn-drill");
+      let x = await deal();
+      ok(x.drill.what === "all" && (await p.$$eval(".drill .spots .chip", (b) => b.map((e) => e.innerText.trim() + (e.classList.contains("on") ? "*" : "")))).join(" | ") === "All* | An all-in | A raise | Near the money | Small blind, heads-up",
+         "the drill offers its spots, all of them to begin with: " + (await says(p, ".drill .spots")));
+      /* an answer under All, so that it has a score of its own */
+      await p.click(`.choice[data-say="${wantOf(x, direct(x).code[x.drill.hand])}"]`); await p.waitForSelector("#answer .slab");
+      /* an all-in in front */
+      await p.click('.drill [data-spots="calls"]');
+      for (let round = 0; round < 4; round++) {
+        x = await deal();
+        ok(x.drill.what === "calls" && x.line === "allin" && x.seat >= 1 && x.who.length === 1 && x.who[0] < x.seat && x.drill.score.n === round, `an all-in in front (${round + 1}): ` + JSON.stringify([x.n, x.seat, x.line, x.who]));
+        ok((await options()).join() === "CALL,FOLD", "... call or fold");
+        const code = direct(x).code[x.drill.hand], want = wantOf(x, code);
+        await p.click(`.choice[data-say="${round % 2 ? (want === "CALL" ? "FOLD" : "CALL") : want}"]`); await p.waitForSelector("#answer .slab");
+        const y = await table(p);
+        ok(y.drill.right === (round % 2 === 0) && y.drill.score.n === round + 1, "... and the coach's play is the right one: " + await says(p, ".drill .ask"));
+        await p.click('button[data-act="deal"]');
+      }
+      /* a raise in front: three plays */
+      await p.click('.drill [data-spots="raise"]');
+      let priced = 0, calls = 0;
+      for (let round = 0; round < 8; round++) {
+        x = await deal();
+        const from = x.who[0];
+        ok(x.drill.what === "raise" && x.line === "raise" && x.who.length === 1 && from < x.seat && x.stacks[from] >= 6 && x.stacks[x.seat] >= 3 && x.size === (x.n > 2 && from === x.n - 2 ? 2.5 : 2),
+           `a raise in front (${round + 1}): ` + JSON.stringify([x.n, x.seat, x.who, x.size, x.stacks]));
+        ok((await options()).join() === "ALLIN,CALL,FOLD" && /raise to 2(\.5)?bb/.test(await says(p, ".drill")), "... all-in, call or fold, and the question names the raise");
+        const truth = direct(x), code = truth.code[x.drill.hand], d = truth.delta[x.drill.hand], g = truth.gain[x.drill.hand];
+        ok(!truth.close[x.drill.hand] && ["ALLIN", "CALL", "FOLD"].includes(code), "... with a hand that is no coin flip: " + E.HANDS[x.drill.hand] + " " + code);
+        if (code === "CALL") calls++;
+        /* say it right on even rounds, wrong on odd ones: the other of fold and all-in, or a fold for a call */
+        const say = round % 2 === 0 ? code : code === "FOLD" ? "ALLIN" : "FOLD";
+        await p.click(`.choice[data-say="${say}"]`); await p.waitForSelector("#answer .slab");
+        const y = await table(p), verdict = await says(p, ".drill .ask");
+        if (round % 2 === 0) ok(y.drill.right && /Right:/.test(verdict), "... the coach's play is right: " + verdict);
+        else {
+          const cost = code === "FOLD" ? Math.max(0, -d) : code === "CALL" ? g + Math.max(0, d) : Math.max(0, d);
+          ok(!y.drill.right && /The play is/.test(verdict) && Math.abs(y.drill.cost - cost) < 1e-6 && (cost < 0.005 || verdict.includes(`That gives up ${cost.toFixed(2)}bb`)), `... a wrong play is told the play and what it gave up (${say} for ${code}, ${cost.toFixed(3)}bb): ` + verdict);
+          priced++;
+        }
+        if (round === 0 && shots) await p.screenshot({path: path.join(shots, "six-phone-drill-raise.png"), fullPage: true});
+        await p.click('button[data-act="deal"]');
+      }
+      /* a call where the page folds or moves in is wrong, and has no price */
+      for (let tries = 0; tries < 12; tries++) {
+        x = await deal();
+        const code = direct(x).code[x.drill.hand];
+        if (code === "CALL") { await p.click('.choice[data-say="CALL"]'); await p.waitForSelector("#answer .slab"); await p.click('button[data-act="deal"]'); continue; }
+        await p.click('.choice[data-say="CALL"]'); await p.waitForSelector("#answer .slab");
+        const y = await table(p), verdict = await says(p, ".drill .ask");
+        ok(!y.drill.right && y.drill.cost === 0 && /The play is (fold|all-in): you said call\.$/.test(verdict), "a call where the page folds or moves in is told the play, without a price: " + verdict);
+        await p.click('button[data-act="deal"]');
+        break;
+      }
+      /* near the money: one more player out means a prize */
+      await p.click('.drill [data-spots="money"]');
+      const left = [];
+      for (let round = 0; round < 6; round++) {
+        x = await deal();
+        left.push(x.n - Coach.GAMES[x.game].prizes.length);
+        if (round === 0) ok(x.drill.score.n === 0 && x.drill.what === "money", "near the money has a score of its own");
+        await p.click(`.drill [data-spots="money"]`);
+      }
+      ok(left.every((v) => v === 1), "near the money every spot has one player more than there are prizes: " + JSON.stringify(left));
+      /* the small blind first in, and heads-up */
+      await p.click('.drill [data-spots="blinds"]');
+      const kinds = [];
+      for (let round = 0; round < 8; round++) {
+        x = await deal();
+        kinds.push(x.n === 2 ? (x.seat === 0 ? x.line === "open" : x.line === "allin") : x.seat === x.n - 2 && x.line === "open");
+        await p.click(`.drill [data-spots="blinds"]`);
+      }
+      ok(kinds.every(Boolean), "the small blind first in, or heads-up: " + JSON.stringify(kinds));
+      /* each choice of spots keeps its score, beside the choice of players */
+      await p.click('.drill [data-spots="all"]');
+      x = await deal();
+      ok(x.drill.what === "all" && x.drill.score.n === 1 && x.drill.scores["unknown:calls"].n === 4 && x.drill.scores["unknown:raise"].n >= 9 && x.drill.scores.unknown.n === 1,
+         "each choice of spots keeps its own score: " + JSON.stringify(Object.keys(x.drill.scores).map((k) => [k, x.drill.scores[k].n])));
+      await p.click('.drill [data-table="std"]');
+      x = await deal();
+      await p.click('.drill [data-spots="calls"]');
+      x = await deal();
+      ok(x.drill.table === "std" && x.drill.what === "calls" && x.drill.score.n === 0 && x.prof.every((k) => k === "std") && x.line === "allin", "... for each choice of players: " + JSON.stringify([x.drill.table, x.drill.what, x.drill.score.n]));
+      /* a reload keeps the choice */
+      await p.click(`.choice[data-say="FOLD"]`); await p.waitForSelector("#answer .slab");
+      await p.reload(); await calm(p);
+      x = await table(p);
+      ok(!!x.drill && x.drill.what === "calls" && x.drill.table === "std" && /An all-in/.test(await says(p, ".drill .spots .chip.on")), "a reload keeps the drill's choice of spots");
+      const sideways = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      ok(sideways <= 0, `nothing sticks out of the phone's screen in the drill (${sideways}px)`);
+      if (shots) await p.screenshot({path: path.join(shots, "six-phone-drill-spots.png"), fullPage: true});
+      /* a narrow phone */
+      await p.setViewportSize({width: 320, height: 640});
+      await p.click('button[data-act="deal"]'); await deal();
+      const narrow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      ok(narrow <= 0, `... nor in a window 320 wide (${narrow}px)`);
+      if (shots) await p.screenshot({path: path.join(shots, "six-320-drill-spots.png"), fullPage: true});
+      await p.click("#btn-drill"); await calm(p);
+      ok(!(await table(p)).drill, "leaving the drill");
+      await ctx.close();
+    }
   }
   ok(errors.length === 0, "the page raised no errors: " + errors.join("; "));
   await browser.close();
