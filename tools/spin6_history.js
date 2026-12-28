@@ -402,12 +402,16 @@ function whole(g, opt) {
       else g.place = last.n - gone.filter((nm) => last.chips[nm] < last.chips[g.hero]).length;
     }
   }
-  /* the wheel: the summary's prize pool, the option, or (later) the recorded game the hands match */
+  /* the wheel: the summary's prize pool, the option, or (later) the recorded game the hands match.  Where nothing
+     says it, the chips and the clock may: of the wheels that start with these chips, the one whose levels the
+     hands are in (g.guessed; g.maybe: the wheels it can be, where that is not one) */
   const said = [];
   if (s && s.game) said.push(["the summary", s.game]);
   if (opt.game) said.push(["--game", opt.game]);
   if (said.length && said.some(([, w]) => w !== said[0][1])) say(`the wheel: ${said.map(([who, w]) => `${who} says ${w}`).join(", ")}`);
+  g.guessed = false; g.maybe = null;
   if (said.length) g.game = said[0][1];
+  else if (first && !g.problems.length) { const fits = byClock(g); if (fits.length === 1) { g.game = fits[0]; g.guessed = true; } else g.maybe = fits; }
   if (g.game && g.chips && K.GAMES[g.game].chips !== g.chips) say(`a ${g.game} game starts with ${K.GAMES[g.game].chips} chips, this one with ${g.chips}`);
   if (s) {
     if (first && s.players != null && s.players !== first.max) say(`the summary says ${s.players} players, the table seats ${first.max}`);
@@ -419,12 +423,28 @@ function whole(g, opt) {
   if (g.game && g.place != null) g.prize = R.prizeOf(K.GAMES[g.game].prizes, g.place);
 }
 
+/* The wheels a game can be by its chips and its clock: those that start with these chips and whose levels the
+   hands are in.  A level counted in minutes runs from the start of the game, and the first hand starts within a
+   few seconds of it (in the games whose levels pin the start down: within 11); a level counted in hands holds
+   so many hands. */
+const LEAD = 20;                          // seconds the first hand may start after the clock
+function byClock(g) {
+  const t0 = g.hands[0].time;
+  return WHEELS_BY_CHIPS(g.chips).filter((w) => {
+    const G = K.GAMES[w];
+    if (G.hands) return g.hands.every((h, i) => Math.floor(i / G.hands) + 1 === h.level);
+    for (let d = 0; d <= LEAD; d++) if (fitsLevels(g, t0 - d * 1000, G.minutes * 60)) return true;
+    return false;
+  });
+}
+
 /* ---------- your decisions before the flop ---------- */
 
 /* What happened before each of your actions before the flop, as the page would be told it.
    -> {n, seat, pos, stacks (big blinds, in the order of play), hand, decisions: [{line, who, size, did, to,
    notes}]}; a decision the page has no line for has line null and why.  No decision: the others folded to
    your big blind, or your last chips went in as a blind. */
+const COMMITS = 0.4;                      // a raise to this share of the raiser's chips or more is his all-in in all but name
 function spot(h, who) {
   const me = who || h.hero, n = h.n, play = h.play, seat = play.indexOf(me), bb = h.bb, nm = R.seatNames(n);
   const cards = me === h.hero ? h.holding : h.shown[me] ? chart(h.shown[me][0], h.shown[me][1]) : null;
@@ -432,9 +452,19 @@ function spot(h, who) {
   const inn = new Map(), raises = [], mine = [];        // inn: who has chips in by his own choice and has not folded
   const describe = () => {
     const others = Array.from(inn).filter(([name]) => name !== me).map(([name, v]) => Object.assign({name, k: play.indexOf(name)}, v));
-    const notes = [], last = raises[raises.length - 1], ks = (list) => list.map((p) => p.k).sort((a, b) => a - b);
+    const notes = [], ks = (list) => list.map((p) => p.k).sort((a, b) => a - b);
+    let last = raises[raises.length - 1];
+    /* a raise that is no all-in by name: one that commits the raiser, or one that is all your chips or more
+       (you can only call with everything or fold), is answered as his all-in */
+    for (const p of others) {
+      if (p.how !== "raise" || p.real) continue;
+      const mineAll = last && p.name === last.name && p.to >= h.chips[me];
+      if (p.allin) notes.push(`${nm[p.k]} raised to ${round(p.to / bb, 1)}bb, two fifths of his chips or more: counted as all-in`);
+      else if (mineAll) { p.allin = true; last = Object.assign({}, last, {allin: true}); notes.push(`${nm[p.k]} raised to ${round(p.to / bb, 1)}bb, all your chips or more: counted as all-in`); }
+    }
     if (mine.length) {
       const first = mine[0];
+      if (first.committed) return {line: null, why: "you had raised two fifths of your chips or more: what follows is no decision"};
       /* you raised small first in, and everybody still in has moved all-in (or called one) behind you */
       if (mine.length === 1 && first.act === "raise" && !first.allin && first.line === "open" && others.length && last && last.allin &&
           others.every((p) => p.k > seat && (p.allin || (p.how === "call" && p.since === raises.length)))) {
@@ -466,17 +496,19 @@ function spot(h, who) {
     return {line: "allin", who: ks(who), notes, left};
   };
   for (const a of h.pre) {
+    const commits = a.act === "raise" && !a.allin && a.to >= COMMITS * h.chips[a.name];
     if (a.name === me) {
-      const d = describe();
-      d.did = a.act === "fold" ? "FOLD" : a.act === "check" ? "CHECK" : a.act === "call" ? "CALL" : a.allin ? (d.line === "allin" || d.line === "re_allin" ? "CALL" : "ALLIN") : "RAISE";
+      const d = describe(), all = !!a.allin || commits;
+      d.did = a.act === "fold" ? "FOLD" : a.act === "check" ? "CHECK" : a.act === "call" ? "CALL" : all ? (d.line === "allin" || d.line === "re_allin" ? "CALL" : "ALLIN") : "RAISE";
       if (a.act === "raise") d.to = round(a.to / bb, 2);
       d.allin = !!a.allin;
+      if (commits && d.line) (d.notes = d.notes || []).push(`your raise to ${round(a.to / bb, 1)}bb is two fifths of your chips or more: counted as your all-in`);
       out.decisions.push(d);
-      mine.push({act: a.act, to: a.to, allin: !!a.allin, line: d.line});
+      mine.push({act: a.act, to: a.to, allin: !!a.allin, committed: commits, line: d.line});
     }
     if (a.act === "fold") inn.delete(a.name);
     else if (a.act === "call") inn.set(a.name, {how: raises.length ? "call" : "limp", allin: !!a.allin, since: raises.length});
-    else if (a.act === "raise") { raises.push({name: a.name, to: a.to, allin: !!a.allin}); inn.set(a.name, {how: "raise", allin: !!a.allin, since: raises.length}); }
+    else if (a.act === "raise") { raises.push({name: a.name, to: a.to, allin: !!a.allin || commits}); inn.set(a.name, {how: "raise", allin: !!a.allin || commits, real: !!a.allin, to: a.to, since: raises.length}); }
   }
   return out;
 }
@@ -546,7 +578,8 @@ const buyins = (g, s) => sum(K.GAMES[g.game].prizes) / sum(s.stacks);
 
 /* ---------- what the other players did ---------- */
 
-const noWheel = (g) => new Error(`tournament ${g.tournament}: the wheel is not known. Name the game's summary file with the hands, or say --game ${g.chips ? WHEELS_BY_CHIPS(g.chips).join(" or --game ") : "x4"}.`);
+const noWheel = (g) => new Error(`tournament ${g.tournament}: the wheel is not known` + (g.maybe && g.maybe.length > 1 ? ` (by its chips and its clock it can be ${g.maybe.join(" or ")})` : g.maybe ? " (its levels are those of no wheel that starts with its chips)" : "") +
+                                 `. Name the game's summary file with the hands, or say --game ${g.chips ? WHEELS_BY_CHIPS(g.chips).join(" or --game ") : "x4"}.`);
 
 /* The first thing each of the other players did in a hand, where the solved game has an answer for it: he was
    first in with a stack the page itself plays all-in or fold, or only players all-in were in the pot before him.
@@ -652,13 +685,13 @@ function recordOf(g, recorded) {
 /* ---------- the clock ---------- */
 
 /* The length of a level in seconds that the hands' own times allow: a hand of level a and a later one of level
-   b lie less than b - a + 1 levels apart, and more than b - a - 1.  -> {min, max} (max Infinity where no two
-   hands are two levels apart) */
+   b lie less than b - a + 1 levels apart (two hands of one level: less than a level), and more than b - a - 1.
+   -> {min, max} (max Infinity where no two hands are two levels apart) */
 function levelSeconds(g) {
   let min = 0, max = Infinity;
   for (let i = 0; i < g.hands.length; i++) for (let j = i + 1; j < g.hands.length; j++) {
     const dl = g.hands[j].level - g.hands[i].level, dt = (g.hands[j].time - g.hands[i].time) / 1000;
-    if (dl < 1) continue;
+    if (dl < 0) continue;
     min = Math.max(min, dt / (dl + 1));
     if (dl >= 2) max = Math.min(max, dt / (dl - 1));
   }
@@ -680,7 +713,7 @@ function handSeconds(games) {
 /* ---------- on the screen ---------- */
 
 const cardsOf = (h, name) => (h.shown[name] ? chart(h.shown[name][0], h.shown[name][1]) : null);
-const headOf = (g) => `Tournament ${g.tournament} \u00b7 ${g.name}${g.game ? " \u00b7 " + g.game : ""}${g.buyin ? ` \u00b7 $${g.buyin}` : ""} \u00b7 ${g.day} ${g.clock.slice(0, 5)} \u00b7 ${plural(g.hands.length, "hand")}` +
+const headOf = (g) => `Tournament ${g.tournament} \u00b7 ${g.name}${g.game ? " \u00b7 " + g.game + (g.guessed ? " by the clock" : "") : ""}${g.buyin ? ` \u00b7 $${g.buyin}` : ""} \u00b7 ${g.day} ${g.clock.slice(0, 5)} \u00b7 ${plural(g.hands.length, "hand")}` +
   (g.place ? ` \u00b7 ${R.ORDINAL[g.place - 1]}${g.prize != null ? (g.prize ? `, ${g.prize} buy-ins` : ", no prize") : ""}` : g.over ? "" : " \u00b7 the hands do not reach the end of the game");
 const DID = {FOLD: "fold", CHECK: "check", CALL: "call", RAISE: "raise", ALLIN: "all-in"};
 
@@ -694,7 +727,8 @@ function showHands(g) {
   const out = [headOf(g)];
   g.hands.forEach((h, i) => {
     const s = spot(h);
-    const what = s.decisions.length ? s.decisions.map((d) => `${before(s, d)} \u2192 ${DID[d.did]}${d.to && !d.allin ? " to " + d.to + "bb" : ""}`).join("; then ") : "no decision before the flop";
+    const did = (d) => (d.to && !d.allin ? `raise to ${d.to}bb${d.did === "RAISE" ? "" : ", as good as all-in"}` : DID[d.did]);
+    const what = s.decisions.length ? s.decisions.map((d) => `${before(s, d)} \u2192 ${did(d)}`).join("; then ") : "no decision before the flop";
     out.push(`  ${lead(i + 1, 2)}  ${h.clock}  ${pad(h.sb + "/" + h.bb, 8)}${pad(s.pos + " of " + s.n, 10)}${lead(round(s.stacks[s.seat], 1) + "bb", 7)}  ${pad(s.hand || "?", 4)} ${what}  [${ending(h)}]`);
   });
   return out;

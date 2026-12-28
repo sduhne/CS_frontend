@@ -105,13 +105,13 @@ class Histories(unittest.TestCase):
         file put beside them as it came fails here."""
         folder = os.path.join(ROOT, "tests", "six")
         names = sorted(os.listdir(folder))
-        self.assertEqual(names, ["history_1.txt", "history_2.txt", "summary_1.txt", "summary_2.txt"])
+        self.assertEqual(names, ["history_1.txt", "history_2.txt", "history_3.txt", "history_4.txt", "summary_1.txt", "summary_2.txt"])
         for name in names:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
                 text = fh.read()
-            self.assertEqual(set(re.findall(r"Tournament #(\d+)", text)) - {"900000001", "900000002"}, set(), name)
+            self.assertEqual(set(re.findall(r"Tournament #(\d+)", text)) - {"900000001", "900000002", "900000003", "900000004"}, set(), name)
             self.assertEqual([h for h in re.findall(r"Poker Hand #(\w+)", text) if not re.fullmatch(r"SG70000000\d\d", h)], [], name)
-            self.assertEqual(set(re.findall(r"Table '(\d+)'", text)) - {"501", "502"}, set(), name)
+            self.assertEqual(set(re.findall(r"Table '(\d+)'", text)) - {"501", "502", "503", "504"}, set(), name)
             self.assertEqual(set(re.findall(r"\d{4}/\d\d/\d\d", text)), {"2026/11/16"}, name)
             self.assertEqual(set(re.findall(r"Spin&Gold #(\d+)", text)), {"3"}, name)
             self.assertEqual(set(re.findall(r"\$[\d.,]+", text)) - {"$1", "$4", "$1.5", "$2.5"}, set(), name)

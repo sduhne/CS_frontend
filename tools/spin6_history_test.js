@@ -135,12 +135,14 @@ test("what happened before each of your plays, as the page would be told it", ()
 
 /* hands made by hand in the line forms of the real files, for what the two games did not have */
 const SEATS = ["a1a1a1a1", "b2b2b2b2", "c3c3c3c3", "Hero", "d5d5d5d5", "e6e6e6e6"];
+/* o.seats: [[seat, name, chips written as the files write them]] where the table is not six players with 300 */
 function made(o) {
-  const lines = [`Poker Hand #SG7000000${o.no}: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level1(10/20) - 2026/11/16 23:00:0${o.no % 10}`,
-                 `Table '503' 6-max Seat #${o.button} is the button`];
-  SEATS.forEach((name, i) => lines.push(`Seat ${i + 1}: ${name} (300 in chips)`));
+  const seats = o.seats || SEATS.map((name, i) => [i + 1, name, "300"]);
+  const lines = [`Poker Hand #SG7000000${o.no}: Tournament #900000009, Spin&Gold #3 Hold'em No Limit - ${o.level || "Level1(10/20)"} - 2026/11/16 23:00:0${o.no % 10}`,
+                 `Table '509' 6-max Seat #${o.button} is the button`];
+  for (const [seat, name, chips] of seats) lines.push(`Seat ${seat}: ${name} (${chips} in chips)`);
   lines.push(...o.posts, "*** HOLE CARDS ***");
-  SEATS.forEach((name) => lines.push(`Dealt to ${name} ${name === "Hero" ? "[Ah Kd]" : ""}`));
+  for (const [, name] of seats) lines.push(`Dealt to ${name} ${name === "Hero" ? o.cards || "[Ah Kd]" : ""}`);
   lines.push(...o.play, "*** SUMMARY ***", `Total pot ${o.pot} | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0`, ...o.rows);
   return lines.join("\n") + "\n";
 }
@@ -157,8 +159,8 @@ const CALLED_AND_RAISED = made({no: 102, button: 1, posts: ["b2b2b2b2: posts sma
   rows: ["Seat 1: a1a1a1a1 (button) folded before Flop (didn't bet)", "Seat 2: b2b2b2b2 (small blind) folded before Flop", "Seat 3: c3c3c3c3 (big blind) folded before Flop",
          "Seat 4: Hero folded before Flop", "Seat 5: d5d5d5d5 collected (70)", "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
 const RAISE_AND_RERAISE = made({no: 103, button: 3, posts: ["Hero: posts small blind 10", "d5d5d5d5: posts big blind 20"], pot: 110,
-  play: ["e6e6e6e6: raises 20 to 40", "a1a1a1a1: raises 80 to 120", "b2b2b2b2: folds", "c3c3c3c3: folds", "Hero: folds", "d5d5d5d5: folds", "e6e6e6e6: folds",
-         "Uncalled bet (80) returned to a1a1a1a1", "*** SHOWDOWN ***", "a1a1a1a1 collected 110 from pot"],
+  play: ["e6e6e6e6: raises 20 to 40", "a1a1a1a1: raises 60 to 100", "b2b2b2b2: folds", "c3c3c3c3: folds", "Hero: folds", "d5d5d5d5: folds", "e6e6e6e6: folds",
+         "Uncalled bet (60) returned to a1a1a1a1", "*** SHOWDOWN ***", "a1a1a1a1 collected 110 from pot"],
   rows: ["Seat 1: a1a1a1a1 collected (110)", "Seat 2: b2b2b2b2 folded before Flop (didn't bet)", "Seat 3: c3c3c3c3 (button) folded before Flop (didn't bet)",
          "Seat 4: Hero (small blind) folded before Flop", "Seat 5: d5d5d5d5 (big blind) folded before Flop", "Seat 6: e6e6e6e6 folded before Flop"]});
 const WALK = made({no: 104, button: 1, posts: ["b2b2b2b2: posts small blind 10", "c3c3c3c3: posts big blind 20"], pot: 20,
@@ -166,7 +168,65 @@ const WALK = made({no: 104, button: 1, posts: ["b2b2b2b2: posts small blind 10",
          "c3c3c3c3 collected 20 from pot"],
   rows: ["Seat 1: a1a1a1a1 (button) folded before Flop (didn't bet)", "Seat 2: b2b2b2b2 (small blind) folded before Flop", "Seat 3: c3c3c3c3 (big blind) collected (20)",
          "Seat 4: Hero folded before Flop (didn't bet)", "Seat 5: d5d5d5d5 folded before Flop (didn't bet)", "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
+/* hands of the later files (eleven games, December 2026) with what the first two games did not have, each made
+   again by hand in its own line forms with other players, chips and cards: a big blind posted with fewer chips
+   than the blind and an all-in over it; a raise that is no all-in by name and is all your chips or more; your own
+   raise of half your chips; a re-raise of most of the re-raiser's chips over your small raise */
+const SHORT_BLIND = made({no: 105, button: 2, level: "Level4(30/60)", cards: "[7d 4s]", pot: 86,
+  seats: [[1, "a1a1a1a1", "244"], [2, "b2b2b2b2", "281"], [3, "c3c3c3c3", "190"], [4, "Hero", "26"], [5, "d5d5d5d5", "541"], [6, "e6e6e6e6", "518"]],
+  posts: ["c3c3c3c3: posts small blind 30", "Hero: posts big blind 26"],
+  play: ["d5d5d5d5: raises 481 to 541 and is all-in", "e6e6e6e6: folds", "a1a1a1a1: folds", "b2b2b2b2: folds", "c3c3c3c3: folds", "Uncalled bet (511) returned to d5d5d5d5",
+         "d5d5d5d5: shows [Qh Ac]", "Hero: shows [7d 4s]", "*** FLOP *** [3c Tc Td]", "*** TURN *** [3c Tc Td] [9h]", "*** RIVER *** [3c Tc Td 9h] [Qd]", "*** SHOWDOWN ***",
+         "d5d5d5d5 collected 78 from pot", "d5d5d5d5 collected 8 from pot"],
+  rows: ["Board [3c Tc Td 9h Qd]", "Seat 1: a1a1a1a1 folded before Flop (didn't bet)", "Seat 2: b2b2b2b2 (button) folded before Flop (didn't bet)", "Seat 3: c3c3c3c3 (small blind) folded before Flop",
+         "Seat 4: Hero (big blind) showed [7d 4s] and lost with a pair of Tens", "Seat 5: d5d5d5d5 showed [Qh Ac] and won (86) with two pair, Queens and Tens",
+         "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
+const COVERED = made({no: 106, button: 2, level: "Level3(20/40)", cards: "[Kd 5c]", pot: "1,180",
+  seats: [[1, "Hero", "590"], [2, "b2b2b2b2", "2,410"]],
+  posts: ["b2b2b2b2: posts small blind 20", "Hero: posts big blind 40"],
+  play: ["b2b2b2b2: raises 660 to 700", "Hero: calls 550 and is all-in", "Uncalled bet (110) returned to b2b2b2b2", "b2b2b2b2: shows [Ks 8h]", "Hero: shows [Kd 5c]",
+         "*** FLOP *** [6c 3h Js]", "*** TURN *** [6c 3h Js] [4d]", "*** RIVER *** [6c 3h Js 4d] [7s]", "*** SHOWDOWN ***", "Hero collected 1,180 from pot"],
+  rows: ["Board [6c 3h Js 4d 7s]", "Seat 1: Hero (big blind) showed [Kd 5c] and won (1,180) with a straight, Seven to Three", "Seat 2: b2b2b2b2 (small blind) showed [Ks 8h] and lost with King high"]});
+const COMMITS = made({no: 107, button: 2, level: "Level6(50/100)", cards: "[Ad 2c]", pot: 250,
+  seats: [[1, "a1a1a1a1", "160"], [2, "Hero", "1,340"], [5, "d5d5d5d5", "300"]],
+  posts: ["d5d5d5d5: posts small blind 50", "a1a1a1a1: posts big blind 100"],
+  play: ["Hero: raises 600 to 700", "d5d5d5d5: folds", "a1a1a1a1: folds", "Uncalled bet (600) returned to Hero", "*** SHOWDOWN ***", "Hero collected 250 from pot"],
+  rows: ["Seat 1: a1a1a1a1 (big blind) folded before Flop", "Seat 2: Hero (button) collected (250)", "Seat 5: d5d5d5d5 (small blind) folded before Flop"]});
+const RERAISED = made({no: 108, button: 4, level: "Level3(20/40)", cards: "[Jh 8h]", pot: 220,
+  seats: [[1, "a1a1a1a1", "610"], [3, "Hero", "330"], [4, "d5d5d5d5", "420"], [5, "e6e6e6e6", "440"]],
+  posts: ["e6e6e6e6: posts small blind 20", "a1a1a1a1: posts big blind 40"],
+  play: ["Hero: raises 40 to 80", "d5d5d5d5: raises 260 to 340", "e6e6e6e6: folds", "a1a1a1a1: folds", "Hero: folds", "Uncalled bet (260) returned to d5d5d5d5", "*** SHOWDOWN ***",
+         "d5d5d5d5 collected 220 from pot"],
+  rows: ["Seat 1: a1a1a1a1 (big blind) folded before Flop", "Seat 3: Hero folded before Flop", "Seat 4: d5d5d5d5 (button) collected (220)", "Seat 5: e6e6e6e6 (small blind) folded before Flop"]});
 const one = (t) => { const r = H.readHistory(t); assert.deepStrictEqual(r.problems, []); assert.strictEqual(r.hands.length, 1); return r.hands[0]; };
+
+test("a big blind with fewer chips than the blind, and raises that are all-ins in all but name", () => {
+  /* the last chips go in as the blind: nothing to decide, and the all-in over it is a raise over the level's big blind */
+  const short = one(SHORT_BLIND);
+  assert.deepStrictEqual(H.spot(short).decisions, []);
+  assert.deepStrictEqual([short.put.Hero, short.put.d5d5d5d5, short.end.d5d5d5d5, short.end.Hero], [26, 30, 597, 0]);
+  const raiser = H.spot(short, "d5d5d5d5").decisions[0];
+  assert.deepStrictEqual([raiser.line, raiser.did], ["open", "ALLIN"]);
+  assert.ok(H.readHistory(SHORT_BLIND.replace("raises 481 to 541", "raises 515 to 541")).problems.some((p) => /raises 515 to 541 over a bet of 60/.test(p)), "the raise is counted from the level's big blind");
+  /* a raise that is no all-in by name, and all your chips or more: you call with everything or fold */
+  const cov = H.spot(one(COVERED)), d = cov.decisions[0];
+  assert.deepStrictEqual([cov.pos, cov.n, d.line, d.who, d.did, cov.decisions.length], ["BB", 2, "allin", [0], "CALL", 1]);
+  assert.ok(d.notes.length === 1 && /raised to 17\.5bb, all your chips or more: counted as all-in/.test(d.notes[0]), JSON.stringify(d.notes));
+  assert.strictEqual(H.before(cov, d), R.spot({n: 2, line: "allin", who: [0]}));
+  /* your own raise of two fifths of your chips or more is your all-in */
+  const com = H.spot(one(COMMITS)), e = com.decisions[0];
+  assert.deepStrictEqual([com.pos, e.line, e.did, e.to, e.allin], ["BTN", "open", "ALLIN", 7, false]);
+  assert.ok(e.notes.length === 1 && /your raise to 7bb is two fifths of your chips or more: counted as your all-in/.test(e.notes[0]), JSON.stringify(e.notes));
+  assert.ok(/first in \u2192 raise to 7bb, as good as all-in/.test(H.showHands({tournament: "1", name: "x", day: "d", clock: "00:00:00", hands: [one(COMMITS)], over: false}).join("\n")));
+  /* a re-raise of most of the re-raiser's chips over your small raise: the all-in behind your raise */
+  const re = H.spot(one(RERAISED));
+  assert.deepStrictEqual(re.decisions.map((x) => [x.line, x.who || null, x.did]), [["open", [], "RAISE"], ["re_allin", [1], "FOLD"]]);
+  assert.ok(/BTN raised to 8\.5bb, two fifths of his chips or more: counted as all-in/.test(re.decisions[1].notes.join(" ")), JSON.stringify(re.decisions[1].notes));
+  /* the same of any other player: the raiser of that hand was first in and is counted as all-in */
+  assert.deepStrictEqual(H.spot(one(RERAISED), "d5d5d5d5").decisions.map((x) => [x.line, x.did]), [["raise", "ALLIN"]]);
+  /* a small re-raise is no all-in: the spot stays one the page does not have */
+  assert.strictEqual(H.spot(one(RAISE_AND_RERAISE)).decisions[0].line, null);
+});
 
 test("a hand that goes on: your small raise and an all-in behind it; a spot the page does not have is not asked", () => {
   const s = H.spot(one(RAISED_AND_CALLED));
@@ -248,11 +308,24 @@ test("a game summary: the wheel is the prize pool over the buy-in, and the place
 });
 
 test("the hands and the summary are one game: what both say must agree, and without a summary the hands say how it ended", () => {
-  /* the hands alone: no wheel, and the place by the chips */
+  /* the hands alone: the wheel by the chips and the clock (300 chips and a level a minute), the place by the chips */
   const alone = H.gather(files(["history_1.txt", "history_2.txt"]));
   assert.deepStrictEqual(alone.problems, []);
-  assert.deepStrictEqual(alone.games.map((g) => [g.game, g.place, g.prize, g.over]), [[null, 2, null, true], [null, 1, null, true]]);
-  assert.throws(() => H.review(alone.games[0]), /the wheel is not known[\s\S]*--game x4 or --game x6/);
+  assert.deepStrictEqual(alone.games.map((g) => [g.game, g.guessed, g.place, g.prize, g.over]), [["x4", true, 2, 1.5, true], ["x4", true, 1, 2.5, true]]);
+  assert.ok(/ x4 by the clock /.test(H.showHands(alone.games[0])[0]), H.showHands(alone.games[0])[0]);
+  assert.deepStrictEqual(H.gather(files()).games.map((g) => [g.game, g.guessed]), [["x4", false], ["x4", false]]);
+  /* two later games: 300 chips and a level every two minutes is x6; 500 chips and a first level of ten hands
+     and four minutes is no level of 2 or 3 minutes, so x20.  Both ended without a prize. */
+  const more = H.gather(files(["history_3.txt", "history_4.txt"]));
+  assert.deepStrictEqual(more.problems, []);
+  assert.deepStrictEqual(more.games.map((g) => [g.game, g.guessed, g.chips, g.hands.length, g.place, g.prize]), [["x6", true, 300, 10, 5, 0], ["x20", true, 500, 10, 5, 0]]);
+  const ls = more.games.map((g) => H.levelSeconds(g));
+  assert.ok(ls[0].min > 100 && ls[0].max < 140 && ls[1].min > 240 && ls[1].max === Infinity, JSON.stringify(ls));
+  assert.ok(/5th, no prize/.test(H.showHands(more.games[0])[0]));
+  /* where the clock cannot tell: the first two hands of a game are in the first level of x4 and of x6 alike */
+  const few = H.gather(files(["history_1.txt"], {"history_1.txt": (t) => t.split(/\n\n+/).filter((b) => b.trim()).slice(-2).join("\n\n\n") + "\n"}));
+  assert.deepStrictEqual([few.problems, few.games[0].hands.length, few.games[0].game, few.games[0].maybe], [[], 2, null, ["x4", "x6"]]);
+  assert.throws(() => H.review(few.games[0]), /the wheel is not known \(by its chips and its clock it can be x4 or x6\)[\s\S]*--game x4 or --game x6/);
   const named = H.gather(files(["history_1.txt"]), {game: "x6"});
   assert.deepStrictEqual([named.problems, named.games[0].game, named.games[0].prize], [[], "x6", 2]);
   /* what does not fit */
@@ -391,7 +464,7 @@ test("the review: every decision asked of the coach at the real table, and set a
 let F1 = null, F2 = null;
 test("the other players: the first thing each did in a hand, beside a solid player's ranges and those of one who plays for chips", () => {
   F1 = H.field(G1); F2 = H.field(G2);
-  assert.deepStrictEqual([F1.length, F2.length], [36, 30]);
+  assert.deepStrictEqual([F1.length, F2.length], [40, 30]);
   /* the last hand of the first game: the small blind's call is every player's, the big blind's is a call for
      chips alone (he folds into second place if the small blind wins) */
   const last = F1.filter((x) => x.no === 13);
@@ -408,8 +481,11 @@ test("the other players: the first thing each did in a hand, beside a solid play
   assert.strictEqual(F2.filter((x) => x.no === 14).length, 0);
   assert.strictEqual(F1.filter((x) => x.no <= 2).length, 0, "15bb each: the page raises small there, and the big blind of hand 2 has a caller still to act before him");
   assert.strictEqual(F1.filter((x) => x.no === 3).length, 2, "the player who only called, and the one before him: not his call of the all-in that came then");
-  /* first in, a call or a small raise with a short stack is another way of playing the hand */
-  assert.deepStrictEqual(F1.filter((x) => x.did === "OTHER").map((x) => [x.no, x.pos, x.cards]), [[3, "HJ", "A4o"], [6, "HJ", null]]);
+  /* first in, a call or a small raise with a short stack is another way of playing the hand; a raise of two
+     fifths of the stack or more is the all-in (hand 6: to 3bb with 5.6bb), and the four players behind it are
+     counted as answering one */
+  assert.deepStrictEqual(F1.filter((x) => x.did === "OTHER").map((x) => [x.no, x.pos, x.cards]), [[3, "HJ", "A4o"]]);
+  assert.deepStrictEqual(F1.filter((x) => x.no === 6).map((x) => [x.pos, x.line, x.did]), [["HJ", "open", "IN"], ["CO", "allin", "OUT"], ["BTN", "allin", "OUT"], ["SB", "allin", "IN"], ["BB", "allin", "OUT"]]);
   assert.deepStrictEqual(F2.filter((x) => x.did === "OTHER").map((x) => [x.no, x.pos, x.cards]), [[7, "HJ", "KJo"]]);
   /* how wide the two kinds play is the coach's answer at that table, for the prizes and for one prize */
   const spotOf = F1.find((x) => x.no === 12 && x.pos === "BTN"), {E, C} = Games.coach(), stacks = H.spot(handOf(G1, 12)).stacks;
@@ -426,16 +502,17 @@ test("the other players: the first thing each did in a hand, beside a solid play
   assert.ok(spotOf.solid.width < 0.06 && spotOf.chips.width > 0.12, "near the money a player who plays for chips calls with several times the hands");
   /* counted */
   const all = F1.concat(F2), t = H.tally(all.filter((x) => x.line === "allin" && x.near)), early = H.tally(all.filter((x) => x.line === "open" && !x.near));
-  assert.deepStrictEqual([t.times, t.inn, t.other, early.times, early.inn, early.other], [11, 5, 0, 30, 6, 3]);
+  assert.deepStrictEqual([t.times, t.inn, t.other, early.times, early.inn, early.other], [11, 5, 0, 30, 7, 2]);
   assert.ok(near(t.solid, 3.75, 0.05) && near(t.chips, 7.04, 0.05), JSON.stringify(t));
   const shown = H.showField([G1, G2], [F1, F2]).join("\n");
-  for (const want of [/66 spots in 2 games/, /at most two players from the money +11 +5 +3\.7 +7\.0/, /earlier in the game +30 +6 +3 +9\.1 +10\.0/,
-                      /Their calls of an all-in are those of players who play for chips 0\.2\d of the time, give or take 0\.4\d \(the page takes 0\.3 for a player of whom nothing is known\)/,
+  for (const want of [/70 spots in 2 games/, /at most two players from the money +11 +5 +3\.7 +7\.0/, /earlier in the game +21 +4 +3\.6 +5\.3/, /earlier in the game +30 +7 +2 +9\.1 +10\.0/,
+                      /Their calls of an all-in are those of players who play for chips 0\.3\d of the time, give or take 0\.4\d \(the page takes 0\.3 for a player of whom nothing is known\)/,
                       /That margin is too wide to say anything\. About 1\d games like these would bring it to 0\.15\./,
                       /hand 13: BB of 3, 2\.4bb, BTN and SB all-in: +called with A6s +for chips only: a solid player folds it/,
                       /hand +7: HJ of 6, 4\.3bb, first in: +all-in with AJo +as a solid player does too/,
                       /13 hands: 12 in both ranges, 1 for chips only, 0 in the solved range only, 0 in neither\./]) assert.ok(want.test(shown), `${want}\n${shown}`);
-  assert.throws(() => H.field(H.gather(files(["history_1.txt"])).games[0]), /the wheel is not known/);
+  /* without the wheel nothing is counted: the first two hands of a game alone do not say it */
+  assert.throws(() => H.field(H.gather(files(["history_1.txt"], {"history_1.txt": (t) => t.split(/\n\n+/).filter((b) => b.trim()).slice(-2).join("\n\n\n") + "\n"})).games[0]), /the wheel is not known/);
 });
 
 test("the other players, counted: the share of play for chips that fits what they did, and what chance alone does to it", () => {
@@ -483,15 +560,22 @@ test("the command: what it prints, and how it ends", () => {
     const asked = run("review", bad, "--game", "x4");
     assert.strictEqual(asked.status, 1);
     assert.ok(/nothing is asked of files that are not read whole/.test(asked.stdout));
+    /* the first two hands of a game do not say the wheel: nothing is asked without it */
+    const few = path.join(dir, "few.txt");
+    fs.writeFileSync(few, text("history_1.txt").split(/\n\n+/).filter((b) => b.trim()).slice(-2).join("\n\n\n") + "\n");
+    const blind = run("review", few);
+    assert.strictEqual(blind.status, 1);
+    assert.ok(/the wheel is not known \(by its chips and its clock it can be x4 or x6\)/.test(blind.stderr), blind.stderr);
   } finally {
     fs.rmSync(dir, {recursive: true, force: true});
   }
   const others = run("field", paths[1], paths[3]);
   assert.strictEqual(others.status, 0, others.stderr);
   assert.ok(/30 spots in 1 game /.test(others.stdout) && /hand 12: BB of 3, 4bb, SB all-in: +called with A9o +as a solid player does too/.test(others.stdout), others.stdout);
-  const blind = run("review", paths[0]);
-  assert.strictEqual(blind.status, 1);
-  assert.ok(/the wheel is not known/.test(blind.stderr));
+  /* the hands without their summary: the wheel by the chips and the clock, and said to be so */
+  const alone = run("hands", paths[0], path.join(DIR, "history_3.txt"), path.join(DIR, "history_4.txt"));
+  assert.strictEqual(alone.status, 0, alone.stderr);
+  assert.ok(/ x4 by the clock /.test(alone.stdout) && / x6 by the clock .* 5th, no prize/.test(alone.stdout) && / x20 by the clock /.test(alone.stdout), alone.stdout.split("\n").filter((l) => /^Tournament/.test(l)).join("\n"));
   assert.strictEqual(run("review", paths[0], "--game", "x5").status, 1);
   assert.strictEqual(run("review", paths[0], "--speed", "1").status, 1);
   const usage = run();
