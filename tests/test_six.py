@@ -7,6 +7,9 @@ through its own buttons in a headless browser (skipped where Playwright is not i
 ``tools/spin6_check.py`` sets the solver against the exact one; that takes an hour and is not run here.
 ``tools/spin6_sim.js`` plays whole games with real cards; its own check (cards, pots, prizes, and its ways of
 playing against the page's answers) runs here in half a minute, its measurements take hours and do not.
+``tools/spin6_history.js`` reads the hand histories GGPoker hands out after a game; its tests
+(``tools/spin6_history_test.js``, half a minute) run here on ``tests/six/``: two real games with every number,
+name, date and amount replaced.
 """
 import os
 import re
@@ -95,11 +98,37 @@ class Page(unittest.TestCase):
         self.assertIn("window.MENLO_NO_FILES", page)
 
 
+class Histories(unittest.TestCase):
+    def test_the_sample_files_are_the_disguised_ones(self):
+        """The repository is public, and a file as GGPoker hands it out names a tournament, its hands, the other
+        players and what was paid.  The files the reader is tested on are a copy with all of that replaced: a
+        file put beside them as it came fails here."""
+        folder = os.path.join(ROOT, "tests", "six")
+        names = sorted(os.listdir(folder))
+        self.assertEqual(names, ["history_1.txt", "history_2.txt", "summary_1.txt", "summary_2.txt"])
+        for name in names:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                text = fh.read()
+            self.assertEqual(set(re.findall(r"Tournament #(\d+)", text)) - {"900000001", "900000002"}, set(), name)
+            self.assertEqual([h for h in re.findall(r"Poker Hand #(\w+)", text) if not re.fullmatch(r"SG70000000\d\d", h)], [], name)
+            self.assertEqual(set(re.findall(r"Table '(\d+)'", text)) - {"501", "502"}, set(), name)
+            self.assertEqual(set(re.findall(r"\d{4}/\d\d/\d\d", text)), {"2026/11/16"}, name)
+            self.assertEqual(set(re.findall(r"Spin&Gold #(\d+)", text)), {"3"}, name)
+            self.assertEqual(set(re.findall(r"\$[\d.,]+", text)) - {"$1", "$4", "$1.5", "$2.5"}, set(), name)
+
+
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class Solver(unittest.TestCase):
     def test_the_solver_and_the_coach(self):
         """... and the record of a game with the reader of its files (the same file holds their tests)."""
         run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_test.js")], capture_output=True, text=True, timeout=600)
+        self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
+        self.assertRegex(run.stdout, r"\d+ tests passed")
+
+    def test_the_reader_of_hand_histories(self):
+        """GGPoker's own files of two games: read whole, every chip accounted for, each of the player's decisions
+        asked of the coach, the other players' plays counted, a recorded game set beside the hands."""
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_history_test.js")], capture_output=True, text=True, timeout=600)
         self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
         self.assertRegex(run.stdout, r"\d+ tests passed")
 

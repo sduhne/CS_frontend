@@ -1616,15 +1616,25 @@ buy-in. Six buy-ins pay back 5.58 on average, so a player no better than the tab
     blog, 2023). GGPoker does not say that in words; its tables have no column for an ante. The x8 row and
     the levels counted in hands rest on this site and on guides: GGPoker's page of 2022 had 4, 5 and 8
     minutes in the last three rows.
-  - *Not found*: how many hands are dealt in a minute; what comes after the 26th level (no game gets
-    there: its big blind is 3,000 chips, and all the chips of a x4 game are 1,800); anything of GGPoker's
-    from 2026 that states the levels of 1 and 2 minutes. One post on GGPoker's blog (28 January 2026) says
-    500 chips to start and a level every 3 minutes, against its own table, the other site and every guide;
-    the tables are followed here. The hand history of one x4 and one x6 game would settle it.
+  - *GGPoker's own hand histories* (two x4 games of December 2026; "Reading the hand history", below): 300
+    chips to start, no ante, the first eight levels of the list, and a level a minute counted from the
+    start of the tournament. That settles the x4 row. Hands came at 1.7 to 2.3 a minute by the players
+    left, in 25 hands.
+  - *Not found*: what comes after the 26th level (no game gets there: its big blind is 3,000 chips, and
+    all the chips of a x4 game are 1,800); anything of GGPoker's from 2026 that states the level of 2
+    minutes in x6. One post on GGPoker's blog (28 January 2026) says 500 chips to start and a level every
+    3 minutes, against its own table, the other site and every guide; the tables are followed here. The
+    hand history of one x6 game would settle its row as the two x4 games settled theirs.
   - Earlier versions of this playbook had the first twelve levels only, from two guides, and "ten seconds
     to act": ten seconds is the time bank of the x4 and x6 games.
 - **Players out in the same hand** (GGPoker's rule): the one who started the hand with more chips finishes
-  higher; with the same chips, the one closer to the left of the button.
+  higher; with the same chips, the one closer to the left of the button. Seen once in the hand histories:
+  two players out against the third, and the one who had started the hand with more chips was second.
+- **The button** moves to the next player still in, and the two players after it post the blinds, whoever
+  went out (GGPoker's hand histories, seven players out in two games, five of them from a blind). So the
+  player after a big blind who goes out posts the small blind next and never that big blind, and after
+  the small blind goes out the big blind is the button next hand. A player with fewer chips than a blind
+  posts what is left. The simulator moves the button the same way.
 - **Insurance** costs one more buy-in ("Cost of insurance is equal to the buy-in") and pays when the wheel
   lands on the lowest multiplier: x4 with six players, x2 with three. What comes back is said in GGPoker's
   help centre ("Spin Insurance - Frequently Asked Questions", changed last on 8 December 2026): "If the
@@ -1792,7 +1802,8 @@ it at the solid x4 table, one in two gave up 2.7 ± 0.7.
   play for chips, give or take 1.5, on both wheels (240 games each). Nor is it explained why x6 favours the
   smaller share more than x4 does at every kind of table (by 2.3 ± 0.6 over the three); the wheels differ in
   the prizes and in the length of a level.
-- **The share is a choice, not a count.** Nobody has counted how many players ignore the prizes. Four
+- **The share is a choice, not a count.** Nobody has counted how many players ignore the prizes (a count
+  from hand histories has begun, with two games: "Reading the hand history", "The other players"). Four
   shares were played (never, three in ten, one in two, always), nothing between them, and these two wheels
   only.
 - **A table that shows what it is is still worth the tap.** Left on Unknown, a solid table costs 1 to 2% of
@@ -1932,7 +1943,9 @@ so the big blind is those chips over the big blinds on the table.
   half hands a minute with six players, rising to 2.9 heads-up, as the simulator takes it. Nobody
   publishes the figure. GGPoker's blog (December 2022) puts an average six-player game at about nine
   minutes; the simulated games last 15 to 18 hands (x4) and 21 to 25 (x6), which at that pace is of the
-  same order.
+  same order. The first two hand histories (x4; 13 and 14 hands) had 1.8 hands a minute with six players,
+  1.7 with five, 2.1 with four and 2.3 with three, where the clock takes 1.5, 1.85, 2.2 and 2.55: 25
+  hands, too few to change it.
 - **The drill** deals its tables the same way: all the chips of the game among the players left, at a
   level that fits how many are left, and its question names the blinds.
 - **The record** keeps no level either. The reader prints the blinds of every hand, read off its stacks
@@ -1994,22 +2007,13 @@ the other players did. It keeps what is tapped on the page and nothing else.
     figure.
   - *The other players*: only with the site's hand history. The record does not know what anybody else
     held; the history does, at every showdown. How often an all-in near the money is called with a hand
-    that is a call for the chips and not for the prizes is the count nobody has made, and the share behind
-    Unknown (three in ten) stays a guess until it is made.
-- **The hand history is not read yet.** GGPoker lets a player download the hands of their games as text
-  files: in PokerCraft, inside the client, choose the game type, the dates and the buy-in, Show, select the
-  sessions, Download History. Only the last three months can be downloaded (its help centre, "PokerCraft -
-  Frequently Asked Questions", December 2026). The button beside it, "Download Game Summaries", gives
-  another file: a game's number, its buy-in and prize pool, when it started, and the player's place and
-  prize, in seven lines and without a hand. A summary is enough to keep results with no tap on the page,
-  and not enough to review a play. In the Spin and Gold tab the games are taken one at a time (the same
-  help centre, "Spin and Gold tab - Frequently Asked Questions"). No hand history was at hand and its
-  format could not be confirmed from published sources, so no reader was written from memory. A record is
-  made to be matched to one: the game by its start (UTC, with the time zone) and its wheel, a hand by its
-  time, your cards, your seat and the players left. One recorded game and the hand history of the same
-  game are what the reader needs to be built and tested. With the history a game needs no tap while it
-  runs, if the file holds what such files hold (every hand with its stacks, blinds and actions): the
-  first one to come will show.
+    that is a call for the chips and not for the prizes is the count behind Unknown's three in ten. It
+    has begun, with two games, and says nothing yet ("Reading the hand history", "The other players").
+- **The hand history** is GGPoker's own record of the same games: every hand with its stacks, blinds and
+  actions and the cards that were shown. `tools/spin6_history.js` reads it; the next section says how.
+  With it a game needs no tap while it runs, and a review is made from the table as it was, not as it
+  was typed. The record keeps what the page said during the game: `review --record` sets the two side
+  by side, hand for hand.
 - **What a record is not.** It says what the page was asked, not what happened at the table: the stacks
   are what was typed, a hand that was not entered has no cards, a raise in front that was not tapped is
   not in it, and what you played is your word. It has nothing after the flop. It does not read the screen,
@@ -2018,7 +2022,8 @@ the other players did. It keeps what is tapped on the page and nothing else.
 - **The first file** (27 December 2026 by the user's clock; kept in `records/six/games.json`). Two x4 games
   recorded on the live page while they were played, seven and a half and eight minutes long, 14 and 13
   hands: a second place and a first. The file came whole by "Download the file", and all 25 hands that
-  have cards get the same answer when asked again. What it showed about a record made while a game runs:
+  have cards get the same answer when asked again. What it showed about a record made while a game runs
+  (the hand histories of the same two games came a day later: "The first review", in the next section):
   - *What was played is not in it.* "You played" was tapped in none of the 27 hands, so the record alone
     cannot say where the play differed from the page's. The hand history can.
   - *The stacks drift.* In 13 of the 27 hands the stacks on the page did not add up to the game's chips
@@ -2034,6 +2039,132 @@ the other players did. It keeps what is tapped on the page and nothing else.
     levels with their times.
   - *Two more games in the file* had no hands and a first place each: taps to try the buttons, said the
     user, who asked for them to be left out. They are not in the kept file.
+
+### Reading the hand history
+
+GGPoker keeps every hand of a game and hands the files out afterwards. `tools/spin6_history.js` reads them:
+it lists the hands, asks the coach about each of the player's decisions at the table as it was, sets a
+recorded game beside the hands, counts what the other players did, and reads the clock. The first files
+came on 28 December 2026: the two x4 games of the first recorded file, with their summaries. The reader
+was written on those files, not from memory of such files, and it says so when it meets a line they did
+not have.
+
+```bash
+node tools/spin6_history.js check  FILE...     # every line one the reader has seen, every chip accounted for
+node tools/spin6_history.js hands  FILE...     # every hand on a line: blinds, seat, stack, cards, what happened
+node tools/spin6_history.js review FILE... --record GAMES.json   # the decisions before the flop, asked of the coach
+node tools/spin6_history.js field  FILE...     # the other players, beside a solid player and one who plays for chips
+node tools/spin6_history.js pace   FILE...     # the levels by the clock, hands a minute
+node tools/spin6_history_test.js               # its tests, on tests/six/ (half a minute; tests/test_six.py runs them)
+```
+
+- **Getting the files.** In PokerCraft, inside the GGPoker client: the game type, the dates and the
+  buy-in, Show, select the games, "Download History": a zip with one text file a game. The button beside
+  it, "Download Game Summaries", gives a second zip with seven lines a game: its number, buy-in and prize
+  pool, when it started, the place and the prize. Both are wanted. The wheel is in neither by name; it is
+  the prize pool over the buy-in, which only the summary has (`--game x4` says it where there is none).
+  Only the last three months can be downloaded (GGPoker's help centre, "PokerCraft - Frequently Asked
+  Questions", December 2026). Hand histories and summaries can be named together in any order: the reader
+  puts them together by the tournament's number.
+- **What the files held.** Of a hand: its number and the tournament's, the level with its blinds, the
+  time by the player's own clock (the file's name has the start of the game in UTC), the table and the
+  button's seat; every seat with its player and chips; the blinds as they were posted; the player's own
+  two cards; every fold, check, call, bet and raise with its amount, and "and is all-in" where it is; a
+  bet that nobody called, returned; the cards that were shown; flop, turn and river; who collected what
+  from the pot, twice where there was a side pot; and a summary: the pot, the board, a row a seat. The
+  newest hand is first in the file. The player is "Hero"; every other player is a code of eight
+  characters, and none was the same in both games.
+- **What they did not hold**, so that the reader has not seen it: an ante (the game has none), a button
+  on an empty seat, a hand not shown at the showdown, a player sitting out, a hand folded round to the
+  big blind, any wheel but x4, a game that ended without a prize, a game of three players. A line the
+  reader has not seen stops it, with the line and its place in the file: the reader is then taught the
+  line from that file. It is not to be taught from memory. (A hand folded round to the big blind is read
+  if it is written with the lines the reader knows; no real one has been through it.)
+- **It checks its own reading against the file.** Every pot is what the players put in and what the
+  file's own total says; what was collected is the pot; a bet that comes back is the part nobody
+  matched; a hand starts with the chips the one before ended with, and the chips in play never change;
+  the summary's rows name the seats, the blinds, the winnings and the cards the play had; the blinds are
+  a level of GGPoker's list; the place the hands end in is the summary's, and its prize the wheel's for
+  that place. `check` prints what does not hold, and nothing is asked of a file with a finding.
+- **The review.** For each decision before the flop the reader makes the question the page would be asked
+  had the table been typed exactly: every stack as the hand began, in big blinds, and what happened
+  before the player (nobody in; players who only called; a raise with its size and its callers; players
+  all-in; after the player's own small raise, an all-in). The coach answers three times: for a table of
+  unknown players, which is what the page shows first, for solid players and for players who play for
+  chips. A play that is not the page's is listed with what it gave up by the page's numbers, in big
+  blinds' worth of prize money and in % of a buy-in, the costliest first. Nothing after the flop is
+  judged.
+- **Where the question is not quite the table**, the line of the hand says so. A player who only called
+  and has still to answer a raise is counted as a caller of the raise. A player who called an all-in
+  with chips behind is counted as all-in. A player all-in for less than a raise is its caller. The
+  player's own all-in over an all-in is its call: against an all-in the page has two plays. A spot the
+  page has no line for (a raise and a re-raise, a raise after the player's own call) is not asked.
+- **The first review** (the two x4 games: 13 and 14 hands, a second place and a first). Twenty-seven
+  decisions, all of them before the flop; 25 were the page's play at the table as it was.
+  - *One call that was a fold.* K3o in the big blind with 5.7bb, six players at 30/60, against an all-in
+    of 4.3bb from the second seat to act. The page folds by 0.41bb of prize money against unknown players
+    (0.45 against solid ones, 0.35 against players who play for chips): 5.5% of a buy-in. The hand has 34%
+    against the hands that seat moves in with, and the call needs 39% (36% by chips alone). During the
+    game the page had said call, because the all-in had been typed as the small blind's: at those stacks
+    a small blind moves in with about two hands in three, the second seat with little more than one in
+    four. Who moved in is the one thing to get right when a table is typed.
+  - *One all-in the page folds, and it is close.* A4s on the button with 3.1bb and three players left
+    (9.5bb and 2.4bb in the blinds): a fold by 0.22bb against unknown players, 5.8% of a buy-in; by 0.10
+    against solid players and 0.05 against players who play for chips. The stack was one hand from its
+    big blind, which would have taken a third of it, and the prize model does not count the hands to
+    come ("Limits"). Not shown to be a mistake.
+  - *Played right where the page, as typed, said otherwise*: K5o in the small blind with 3.1bb and four
+    left moved in, right by 0.62bb; the page had shown a fold, for an all-in in front that was a slip of
+    the tap.
+  - *The record beside the table.* None of the 27 hands had been typed as it was, mostly in the other
+    players' stacks; in three the page showed another play than the table called for; one hand was not
+    recorded, one entry had no hand, one hand was typed suited for offsuit. A record made while a game
+    runs is a note of what the page said. The review is made from the hand history.
+  - *The places* say nothing: two games.
+- **The other players** (`field`). For the first thing every other player did in a hand, where the solved
+  game has an answer for it (first in with a stack that is all-in or fold; or only players all-in before
+  them; three players or more), the reader works out how many hands a solid player plays there and how
+  many a player who plays for chips, at the same stacks, and counts what was done. The first count, two
+  games and 66 such spots:
+
+  | Facing an all-in | Times | They called | Solid players would have | Players for chips would have |
+  |---|---|---|---|---|
+  | At most two players from the money | 11 | 5 | 3.7 | 7.0 |
+  | Earlier in the game | 17 | 3 | 3.2 | 4.7 |
+
+  - *First in* the two kinds hardly differ at such stacks (38 spots: 9 all-ins, where solid players would
+    have made 12.0 and players for chips 13.2; three more hands were called or raised small). Only the
+    calls can tell the kinds apart.
+  - *As a share*: the calls are those of players who play for chips 0.22 of the time, give or take 0.40
+    (one standard error; the page takes 0.3). That says nothing. About 15 games bring the margin to 0.15
+    and about 32 to 0.10.
+  - *The cards that were shown* after an all-in or a call: 13 hands, 12 of them in the range of either
+    kind, and one a call for chips alone. Three players left, the other two all-in, and the big blind
+    called with A6s and 2.4bb. A solid player folds everything but aces there, and a player who plays for
+    chips calls with nearly everything: when the bigger stack wins, a fold is second place, and a call
+    that loses beside the other all-in is third, because the other player started the hand with more
+    chips. That is how the hand went; by the page's number for solid players the call gave up 2.7bb of
+    prize money.
+  - *What the count is.* Every player counts as one and a hand as one draw from a kind's range. The
+    ranges are the page's (the solved game, and the same table solved for chips), so the count measures
+    the page's guess in the page's own terms; a player who calls with other hands than either range is
+    not described by any share. Cards that were folded are never shown. Stacks deep enough for a small
+    raise are left out, and so is heads-up, where the two kinds are one.
+- **The clock** (`pace`). Both games: 300 chips each, no ante, and the first eight levels of the list,
+  10/20 to 75/150. Counted from the start the summary gives, every hand lies in its level with levels of
+  one minute; by the hands' own times a level lasted between 57 and 66 seconds in one game and between
+  59 and 63 in the other. Hands a minute, from the start of one hand to the start of the next: 1.8 with
+  six players (8 hands), 1.7 with five (10), 2.1 with four (4), 2.3 with three (3).
+- **What is kept, and where.** The repository is public, and a file as GGPoker hands it out names the
+  tournament, its hands, the day, what was paid and the other players' codes. The files stay out of it.
+  The reader's tests run on a copy of the two games in which every number, code, date and amount is
+  replaced and the suits are turned (`tests/six/`); a test fails when a file is put there as it came.
+  What a review finds is written here in words.
+- **Limits.** Two games of one wheel are all the reader has seen. It reviews the play before the flop,
+  by the page's numbers and with the page's limits: where the page goes by a rule and not by the solved
+  game (a small raise, a call of a raise) the review goes by that rule. "Gave up" is the page's figure
+  against players of one kind; the same play can be right against another kind, and the review prints
+  all three. The count of the other players needs the files of many games.
 
 ### What it was checked against
 
@@ -2109,6 +2240,17 @@ the other players did. It keeps what is tapped on the page and nothing else.
   window 320 wide, and that the row "You played" stays where it is while an answer is worked out. Each
   rule of the blinds was then bent once in a copy, twenty ways: the tests and checks stopped at nineteen,
   and a check was added for the twentieth (the step back after a stack was changed).
+- **The reader of hand histories** (`tools/spin6_history_test.js`, 15 tests on the disguised copy of the
+  two games). Both games read whole; the order of play and the blinds with six players down to two; what
+  happened before each of the 27 decisions; the question and its answer against the coach asked directly;
+  a hand that goes on after a raise; spots the page has no line for; two players out in one hand; the
+  summaries and the wheel; a recorded game set beside its hands, and the record of another game refused;
+  the clock; the other players' count against the coach's ranges for the prizes and for one prize, and its
+  arithmetic on made-up spots; the command. A file bent in one place (an ante, a hand not shown, a pot or
+  a call that is off, a hand missing or there twice, a blind from the wrong seat: about thirty ways) is
+  reported each time. Each rule of the reader was then bent once in a copy, 65 of them: the tests stopped
+  at 64, and the one they let through changes nothing (the hands' numbers put them in the order of their
+  times). Four hands of the real files were also put to the coach by hand: the reader's numbers.
 - **The simulator of whole games** (`tools/spin6_sim.js`) shares the solver with the page and nothing else:
   it has its own deck, hand evaluator, pots and side pots, order of finish and blinds clock. `node
   tools/spin6_sim.js check` (run by the tests) holds it to hands ranked by rule, 8,000 pairs of hands against
@@ -2149,8 +2291,11 @@ the other players did. It keeps what is tapped on the page and nothing else.
   blinds at 150/300; the simulator has the real list now, and the games were not played again.
   What an answer wins there says which answer is better against which players. It is not a forecast.
 - **Nothing here has been measured against results at the table**: what the answers are worth against real
-  players is not known. An even player loses the 7% fee. Recorded games are the first way to measure it:
-  two have been read (a second place and a first), which says nothing yet.
+  players is not known. An even player loses the 7% fee. Recorded games and hand histories are the first
+  way to measure it: two games have been read (a second place and a first), which says nothing yet.
+- **The hand histories read so far are two x4 games.** What they settle (the x4 level, no ante, how the
+  button moves) they settle for that wheel in December 2026; the hands a minute and the count of the
+  other players are a first look.
 - **A recorded game is what was typed**, kept in one browser until its file is taken, and what was typed
   while a game ran was often not the table: in the first file the stacks of half the hands did not add up
   to the game's chips. Taking the file was tried in headless Chromium, and once by the user on the live

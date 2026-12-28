@@ -1,0 +1,502 @@
+// What the reader of GGPoker's own files must keep doing: node tools/spin6_history_test.js  (tests/test_six.py runs it)
+//
+// tests/six/ holds two games as GGPoker writes them: a hand history and a game summary each.  They are real
+// files with everything that names a game or a player replaced (tournament, hand and table numbers, the
+// players' names, the date, the time, the game's number, the money) and every suit turned into the next one, so
+// each line has the form GGPoker gave it and none says whose game it was.  The hands written out in this file
+// are made by hand in the same line forms, for what those two games did not have.
+"use strict";
+const assert = require("assert");
+const fs = require("fs"), os = require("os"), path = require("path");
+const { spawnSync } = require("child_process");
+const TOOL = path.join(__dirname, "spin6_history.js");
+const H = require(TOOL), Games = require(path.join(__dirname, "spin6_games.js"));
+const six = path.join(__dirname, "..", "guide", "six");
+const R = require(path.join(six, "record.js")), K = require(path.join(six, "coach.js"));
+const DIR = path.join(__dirname, "..", "tests", "six");
+const done = [];
+const test = (name, fn) => { fn(); done.push(name); };
+const text = (name) => fs.readFileSync(path.join(DIR, name), "utf8");
+const FILES = ["history_1.txt", "history_2.txt", "summary_1.txt", "summary_2.txt"];
+const files = (names, change) => (names || FILES).map((name) => ({name, text: change && change[name] ? change[name](text(name)) : text(name)}));
+const near = (a, b, tol) => Math.abs(a - b) <= (tol == null ? 1e-9 : tol);
+/* one hand of a file, by its number in the game (1 the first) */
+const handOf = (g, no) => g.hands[no - 1];
+/* the findings of a reading, with one change made to one of the files */
+const findings = (name, change, opt) => H.gather(files(null, {[name]: change}), opt).problems;
+const swap = (from, to) => (t) => { assert.ok(t.includes(from), `the file has no ${JSON.stringify(from)}`); return t.replace(from, to); };
+
+const whole = H.gather(files());
+const [G1, G2] = whole.games;
+
+test("the two games are read whole: every line is known and every chip is accounted for", () => {
+  assert.deepStrictEqual(whole.problems, []);
+  assert.strictEqual(whole.games.length, 2);
+  assert.deepStrictEqual([G1.hands.length, G2.hands.length], [13, 14]);
+  for (const g of [G1, G2]) {
+    assert.strictEqual(g.hero, "Hero");
+    assert.deepStrictEqual([g.chips, g.total, g.players, g.game, g.buyin], [300, 1800, 6, "x4", 1]);
+    assert.ok(g.over);
+    for (const h of g.hands) {
+      assert.strictEqual(Object.values(h.end).reduce((a, x) => a + x, 0), 1800, `hand ${h.id}`);
+      assert.strictEqual(h.bb, K.BLINDS[h.level - 1]);
+    }
+  }
+  assert.deepStrictEqual([G1.place, G1.prize, G2.place, G2.prize], [2, 1.5, 1, 2.5]);
+  assert.deepStrictEqual([G1.tournament, G2.tournament], ["900000001", "900000002"]);
+  /* the newest hand is the first in a file: the hands are put in the order they were played */
+  assert.ok(G1.hands.every((h, i) => !i || h.time > G1.hands[i - 1].time));
+  assert.ok(text("history_1.txt").indexOf(handOf(G1, 13).id) < text("history_1.txt").indexOf(handOf(G1, 1).id));
+});
+
+test("a hand: the order of play, the blinds, the cards and the chips it ends with", () => {
+  /* three players, two of them out in the hand: a main pot and a side pot */
+  const last = handOf(G1, 13), [btn, sb, bb] = last.play;
+  assert.deepStrictEqual([last.n, last.level, last.sb, last.bb, btn], [3, 7, 60, 120, "Hero"]);
+  assert.deepStrictEqual([last.chips[btn], last.chips[sb], last.chips[bb]], [372, 1135, 293]);
+  assert.deepStrictEqual([last.holding, last.cards.length, last.board.length], ["A4s", 2, 5]);
+  assert.deepStrictEqual(last.taken.map((t) => t.amount), [879, 158]);
+  assert.deepStrictEqual([last.end[btn], last.end[sb], last.end[bb]], [0, 1800, 0]);
+  assert.deepStrictEqual([H.chart(...last.shown[sb]), H.chart(...last.shown[bb])], ["TT", "A6s"]);
+  /* six players: the order of play starts after the big blind and ends with the blinds */
+  const first = handOf(G1, 1);
+  assert.deepStrictEqual([first.n, first.button, first.play.indexOf("Hero"), first.holding], [6, 1, 5, "95o"]);
+  assert.strictEqual(first.pre.length, 7, "the calls and raises before the flop, not the bets after it");
+  assert.deepStrictEqual(first.streets.map((s) => s.street), ["flop"]);
+  /* heads-up the button is the small blind and acts first */
+  const duel = handOf(G2, 14);
+  assert.deepStrictEqual([duel.n, duel.play[1], duel.play.indexOf(duel.seats.find((s) => s.seat === duel.button).name)], [2, "Hero", 0]);
+  /* a blind of a player's last chips, and the pot he can win shown apart from the rest */
+  const short = handOf(G2, 13), poor = short.play[1];
+  assert.deepStrictEqual([short.posts[0].amount, short.chips[poor], short.put[poor]], [55, 55, 55]);
+  assert.deepStrictEqual([short.taken.map((t) => t.amount), short.end.Hero], [[165, 130], 1025]);
+  /* chips that nobody matched go back and are not in the pot */
+  const stolen = handOf(G1, 2);
+  assert.deepStrictEqual([stolen.total.pot, stolen.put.Hero, stolen.end.Hero - stolen.chips.Hero], [60, 20, 40]);
+});
+
+test("cards as the chart writes a hand", () => {
+  assert.deepStrictEqual([H.chart("Ah", "4h"), H.chart("4h", "Ah"), H.chart("7c", "Kd"), H.chart("Td", "Th"), H.chart("2s", "3s")], ["A4s", "A4s", "K7o", "TT", "32s"]);
+});
+
+/* every decision of the two games as the page is told it: the seat, the stack, the cards, what happened, the play */
+const told = (g) => g.hands.map((h) => {
+  const s = H.spot(h);
+  return `${s.pos} of ${s.n} ${s.stacks[s.seat]} ${s.hand}: ` + s.decisions.map((d) => `${H.before(s, d)} > ${d.did}`).join("; ");
+});
+test("what happened before each of your plays, as the page would be told it", () => {
+  assert.deepStrictEqual(told(G1), [
+    "BB of 6 15 95o: CO raised to 2bb, UTG called > FOLD",
+    "SB of 6 14 KQo: CO only called > ALLIN",
+    "BTN of 6 10.67 A5o: HJ only called > ALLIN",
+    "CO of 6 11.4 52o: first in > FOLD",
+    "HJ of 6 8.55 K5o: UTG all-in > FOLD",
+    "UTG of 6 8.55 K5o: first in > FOLD",
+    "BB of 6 5.7 K3o: HJ all-in > CALL",
+    "SB of 5 10.45 K4s: first in > ALLIN",
+    "BTN of 5 6.53 75s: first in > FOLD",
+    "CO of 5 6.53 K7o: HJ all-in > FOLD",
+    "BB of 4 5.22 93s: BTN all-in > FOLD",
+    "SB of 4 4.22 K8o: CO all-in > FOLD",
+    "BTN of 3 3.1 A4s: first in > ALLIN",
+  ]);
+  assert.deepStrictEqual(told(G2), [
+    "BTN of 6 15 J9o: CO raised to 3.5bb > FOLD",
+    "CO of 5 15 T9o: HJ only called > FOLD",
+    "HJ of 5 10 K3o: first in > FOLD",
+    "BB of 5 10 94o: CO all-in > FOLD",
+    "SB of 5 6.75 82o: first in > FOLD",
+    "BTN of 5 6.25 T3s: HJ all-in > FOLD",
+    "CO of 5 4.17 Q2o: HJ raised to 3.5bb > FOLD",
+    "HJ of 5 3.13 96o: first in > FOLD",
+    "SB of 4 3.13 K5o: first in > ALLIN",
+    "BTN of 4 3.3 QJo: first in > ALLIN",
+    "BB of 3 6.4 TT: BTN all-in > CALL",
+    "SB of 3 3.54 AQs: first in > ALLIN",
+    "BTN of 3 7.08 AKo: first in > ALLIN",
+    "BB of 2 6.83 Q8s: SB all-in > CALL",
+  ]);
+  /* the stacks are every player's own at the start of the hand, in big blinds, in the order of play */
+  const s = H.spot(handOf(G1, 7));
+  assert.deepStrictEqual(s.stacks, [1.75, 4.25, 6.08, 7.05, 5.17, 5.7]);
+  assert.deepStrictEqual(s.decisions[0].who, [1]);
+  /* a player who only called and has still to answer the raise is counted as its caller, and that is said */
+  const d = H.spot(handOf(G1, 1)).decisions[0];
+  assert.deepStrictEqual([d.line, d.who, d.size], ["raise", [2, 0], 2]);
+  assert.ok(/UTG only called before the raise/.test(d.notes[0]));
+  /* an all-in over an all-in is its call: the page has two plays against an all-in */
+  const over = handOf(G1, 10), sb = over.play[3], act = over.pre.find((a) => a.name === sb);
+  assert.deepStrictEqual([act.act, act.allin, H.spot(over, sb).decisions[0].line, H.spot(over, sb).decisions[0].did], ["raise", true, "allin", "CALL"]);
+  /* any player's decision can be told the same way: the big blind who called the last all-in of the first game */
+  const last = handOf(G1, 13), other = H.spot(last, last.play[2]);
+  assert.deepStrictEqual([other.pos, other.hand, other.decisions[0].line, other.decisions[0].who, other.decisions[0].did], ["BB", "A6s", "allin", [0, 1], "CALL"]);
+  assert.strictEqual(H.spot(last, last.play[1]).decisions[0].notes.length, 0);
+});
+
+/* hands made by hand in the line forms of the real files, for what the two games did not have */
+const SEATS = ["a1a1a1a1", "b2b2b2b2", "c3c3c3c3", "Hero", "d5d5d5d5", "e6e6e6e6"];
+function made(o) {
+  const lines = [`Poker Hand #SG7000000${o.no}: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level1(10/20) - 2026/11/16 23:00:0${o.no % 10}`,
+                 `Table '503' 6-max Seat #${o.button} is the button`];
+  SEATS.forEach((name, i) => lines.push(`Seat ${i + 1}: ${name} (300 in chips)`));
+  lines.push(...o.posts, "*** HOLE CARDS ***");
+  SEATS.forEach((name) => lines.push(`Dealt to ${name} ${name === "Hero" ? "[Ah Kd]" : ""}`));
+  lines.push(...o.play, "*** SUMMARY ***", `Total pot ${o.pot} | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0`, ...o.rows);
+  return lines.join("\n") + "\n";
+}
+const RAISED_AND_CALLED = made({no: 101, button: 1, posts: ["b2b2b2b2: posts small blind 10", "c3c3c3c3: posts big blind 20"], pot: 630,
+  play: ["Hero: raises 20 to 40", "d5d5d5d5: folds", "e6e6e6e6: folds", "a1a1a1a1: raises 260 to 300 and is all-in", "b2b2b2b2: folds", "c3c3c3c3: folds",
+         "Hero: calls 260 and is all-in", "Hero: shows [Ah Kd]", "a1a1a1a1: shows [Qs Qc]", "*** FLOP *** [2d 7c 9h]", "*** TURN *** [2d 7c 9h] [Ks]",
+         "*** RIVER *** [2d 7c 9h Ks] [3d]", "*** SHOWDOWN ***", "Hero collected 630 from pot"],
+  rows: ["Board [2d 7c 9h Ks 3d]", "Seat 1: a1a1a1a1 (button) showed [Qs Qc] and lost with a pair of Queens", "Seat 2: b2b2b2b2 (small blind) folded before Flop",
+         "Seat 3: c3c3c3c3 (big blind) folded before Flop", "Seat 4: Hero showed [Ah Kd] and won (630) with a pair of Kings",
+         "Seat 5: d5d5d5d5 folded before Flop (didn't bet)", "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
+const CALLED_AND_RAISED = made({no: 102, button: 1, posts: ["b2b2b2b2: posts small blind 10", "c3c3c3c3: posts big blind 20"], pot: 70,
+  play: ["Hero: calls 20", "d5d5d5d5: raises 60 to 80", "e6e6e6e6: folds", "a1a1a1a1: folds", "b2b2b2b2: folds", "c3c3c3c3: folds", "Hero: folds",
+         "Uncalled bet (60) returned to d5d5d5d5", "*** SHOWDOWN ***", "d5d5d5d5 collected 70 from pot"],
+  rows: ["Seat 1: a1a1a1a1 (button) folded before Flop (didn't bet)", "Seat 2: b2b2b2b2 (small blind) folded before Flop", "Seat 3: c3c3c3c3 (big blind) folded before Flop",
+         "Seat 4: Hero folded before Flop", "Seat 5: d5d5d5d5 collected (70)", "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
+const RAISE_AND_RERAISE = made({no: 103, button: 3, posts: ["Hero: posts small blind 10", "d5d5d5d5: posts big blind 20"], pot: 110,
+  play: ["e6e6e6e6: raises 20 to 40", "a1a1a1a1: raises 80 to 120", "b2b2b2b2: folds", "c3c3c3c3: folds", "Hero: folds", "d5d5d5d5: folds", "e6e6e6e6: folds",
+         "Uncalled bet (80) returned to a1a1a1a1", "*** SHOWDOWN ***", "a1a1a1a1 collected 110 from pot"],
+  rows: ["Seat 1: a1a1a1a1 collected (110)", "Seat 2: b2b2b2b2 folded before Flop (didn't bet)", "Seat 3: c3c3c3c3 (button) folded before Flop (didn't bet)",
+         "Seat 4: Hero (small blind) folded before Flop", "Seat 5: d5d5d5d5 (big blind) folded before Flop", "Seat 6: e6e6e6e6 folded before Flop"]});
+const WALK = made({no: 104, button: 1, posts: ["b2b2b2b2: posts small blind 10", "c3c3c3c3: posts big blind 20"], pot: 20,
+  play: ["Hero: folds", "d5d5d5d5: folds", "e6e6e6e6: folds", "a1a1a1a1: folds", "b2b2b2b2: folds", "Uncalled bet (10) returned to c3c3c3c3", "*** SHOWDOWN ***",
+         "c3c3c3c3 collected 20 from pot"],
+  rows: ["Seat 1: a1a1a1a1 (button) folded before Flop (didn't bet)", "Seat 2: b2b2b2b2 (small blind) folded before Flop", "Seat 3: c3c3c3c3 (big blind) collected (20)",
+         "Seat 4: Hero folded before Flop (didn't bet)", "Seat 5: d5d5d5d5 folded before Flop (didn't bet)", "Seat 6: e6e6e6e6 folded before Flop (didn't bet)"]});
+const one = (t) => { const r = H.readHistory(t); assert.deepStrictEqual(r.problems, []); assert.strictEqual(r.hands.length, 1); return r.hands[0]; };
+
+test("a hand that goes on: your small raise and an all-in behind it; a spot the page does not have is not asked", () => {
+  const s = H.spot(one(RAISED_AND_CALLED));
+  assert.deepStrictEqual(s.decisions.map((d) => [d.line, d.who || null, d.size || null, d.did, d.to || null]),
+                         [["open", [], null, "RAISE", 2], ["re_allin", [3], 2, "CALL", null]]);
+  assert.strictEqual(H.before(s, s.decisions[1]), R.spot({n: 6, line: "re_allin", who: [3], size: 2}));
+  /* you only called, and a player raised */
+  const c = H.spot(one(CALLED_AND_RAISED));
+  assert.deepStrictEqual(c.decisions.map((d) => [d.line, d.did]), [["open", "CALL"], [null, "FOLD"]]);
+  assert.ok(/only called and a player raised/.test(c.decisions[1].why));
+  /* a raise and a re-raise before you */
+  const r = H.spot(one(RAISE_AND_RERAISE));
+  assert.deepStrictEqual(r.decisions.map((d) => [d.line, d.did]), [[null, "FOLD"]]);
+  assert.ok(/a raise and a re-raise/.test(r.decisions[0].why));
+  /* everybody folds to the big blind: he has nothing to decide, and each of the others was first in */
+  const w = one(WALK);
+  assert.deepStrictEqual(H.spot(w, "c3c3c3c3").decisions, []);
+  assert.deepStrictEqual(H.spot(w, "b2b2b2b2").decisions.map((d) => [d.line, d.did]), [["open", "FOLD"]]);
+  assert.strictEqual(w.end.c3c3c3c3, 310);
+});
+
+test("what this reader has not seen in a real file is said, and so is a chip that is not accounted for", () => {
+  const one = (name, change, want, opt) => {
+    const found = findings(name, change, opt);
+    assert.ok(found.length && found.some((p) => want.test(p)), `${want}: ${JSON.stringify(found.slice(0, 3))}`);
+    return found;
+  };
+  /* lines of kinds that were never in a real file */
+  one("history_1.txt", swap("\n*** HOLE CARDS ***", "\nHero: posts the ante 10\n*** HOLE CARDS ***"), /before the cards are dealt, a line this reader has not seen/);
+  one("history_1.txt", swap("Hero: folds", "Hero: mucks hand"), /in the play of the hand, a line this reader has not seen/);
+  one("history_1.txt", swap("Dealt to Hero [As 4s]", "Dealt to Hero [As 4s 9d]"), /cards dealt in a way this reader has not seen/);
+  one("history_1.txt", swap(" folded before Flop (didn't bet)", " is sitting out"), /in the summary, a line this reader has not seen/);
+  one("history_1.txt", swap("Table '501' 6-max Seat #3 is the button", "Table '501' 6-max (Play Money) Seat #3 is the button"), /the table and the button are not on the second line/);
+  one("history_2.txt", swap("Rake 0 | Jackpot 0", "Rake 5 | Jackpot 0"), /something is taken from the pot/);
+  one("history_2.txt", swap("Seat #3 is the button\nSeat 3: ", "Seat #4 is the button\nSeat 3: "), /the button is on seat 4, where nobody sits/);
+  one("summary_1.txt", swap("6 Players", "6 Players\nRe-entries: 0"), /in a game summary, a line this reader has not seen/);
+  /* chips */
+  one("history_1.txt", swap("cbbbdd86: calls 312", "cbbbdd86: calls 311"), /a call of 311 that does not match the bet of 372/);
+  one("history_1.txt", swap("Total pot 1,037 ", "Total pot 1,036 "), /the pot is said to be 1036, and 1037 was collected/);
+  one("history_1.txt", swap("cbbbdd86 collected 158 from pot", "cbbbdd86 collected 157 from pot"), /1037 went into the pot and 1036 came out of it/);
+  one("history_1.txt", swap("Hero: raises 252 to 372 and is all-in", "Hero: raises 252 to 370 and is all-in"), /raises 252 to 370 over a bet of 120/);
+  one("history_1.txt", swap("Uncalled bet (260) returned to Hero", "Uncalled bet (250) returned to Hero"), /250 returned to Hero: not the part of the highest bet that nobody matched/);
+  one("history_1.txt", swap("Seat 3: Hero (372 in chips)", "Seat 3: Hero (472 in chips)"), /all-in, and not every chip is in/);
+  one("history_1.txt", swap("Level7(60/120)", "Level7(70/140)"), /level 7 is 70\/140 here, not the level of GGPoker's list/);
+  one("history_1.txt", swap("Dealt to 4acd9803 \n", "Dealt to 4acd9803 [2c 2d]\n"), /2 players are dealt cards that are shown/);
+  one("history_1.txt", swap("4acd9803 (big blind) showed [6c Ac] and lost", "4acd9803 (big blind) showed [6c Ad] and lost"), /the summary and the play do not show the same cards/);
+  one("history_1.txt", swap("Seat 3: Hero (button) showed", "Seat 3: Hero (small blind) showed"), /the summary calls Hero small blind/);
+  one("history_1.txt", swap("and won (1,037) with", "and won (1,036) with"), /the summary says cbbbdd86 won 1036, the play 1037/);
+  one("history_1.txt", swap("Seat 6: cbbbdd86 (small blind) showed", "Seat 5: cbbbdd86 (small blind) showed"), /the summary seats cbbbdd86 on seat 5/);
+  one("history_1.txt", swap("\nDealt to cbbbdd86 \n", "\n"), /not every player is dealt cards once/);
+  one("history_1.txt", swap("cbbbdd86: posts small blind 60\n4acd9803: posts big blind 120", "4acd9803: posts small blind 60\ncbbbdd86: posts big blind 120"), /the blinds are not posted by the two seats after the button/);
+  one("history_2.txt", swap("0a6f8eb1: posts small blind 55", "0a6f8eb1: posts small blind 50"), /a blind that is neither the level's nor the player's last chips/);
+  one("history_1.txt", swap("*** RIVER *** [Jd 2d 8s Jc] [4d]", "*** RIVER *** [Jd 2d 8s Jh] [4d]"), /the river repeats another board than the one dealt/);
+  /* a hand that is not there: the next one does not start with the chips the one before ended with */
+  const cut = (no) => (t) => { const blocks = t.split(/\n\n+/).filter((b) => b.trim()); const at = blocks.findIndex((b) => b.includes(handOf(G1, no).id + ":")); blocks.splice(at, 1); return blocks.join("\n\n\n") + "\n"; };
+  one("history_1.txt", cut(5), /hand 5 does not start with the chips hand 4 ended with: a hand is missing between them/);
+  one("history_1.txt", cut(1), /the first hand here is not the game's first/);
+  one("history_1.txt", (t) => t + "\n\n" + t.split(/\n\n+/)[0] + "\n", /a hand is there twice/);
+  one("history_1.txt", (t) => t.split("*** SUMMARY ***")[0], /the hand that starts here ends before its summary/);
+  /* a file of another kind */
+  assert.ok(/neither a hand history nor a game summary/.test(H.gather([{name: "notes.txt", text: "Hello\n"}]).problems[0]));
+  assert.deepStrictEqual([H.kindOf(text("history_1.txt")), H.kindOf(text("summary_2.txt")), H.kindOf("{}")], ["history", "summary", null]);
+});
+
+test("a game summary: the wheel is the prize pool over the buy-in, and the place and the prize must fit it", () => {
+  const s = H.readSummary(text("summary_1.txt"));
+  assert.deepStrictEqual(s.problems, []);
+  assert.deepStrictEqual([s.summary.tournament, s.summary.buyin, s.summary.pool, s.summary.players, s.summary.game, s.summary.place, s.summary.prize, s.summary.clock],
+                         ["900000001", 1, 4, 6, "x4", 2, 1.5, "22:02:20"]);
+  assert.deepStrictEqual([H.wheelOf(5, 20), H.wheelOf(0.25, 1.5), H.wheelOf(20, 160), H.wheelOf(1, 10), H.wheelOf(3, 60), H.wheelOf(1, 100), H.wheelOf(1, 200)],
+                         ["x4", "x6", "x8", "x10", "x20", "x100", "x100"]);
+  assert.deepStrictEqual([H.wheelOf(1, 3), H.wheelOf(1, 5), H.wheelOf(0, 4), H.wheelOf(1, 0)], [null, null, null, null]);
+  const said = (change) => H.readSummary(change(text("summary_1.txt"))).problems.join("\n");
+  assert.ok(/place 2 of a x4 game pays 1.5 buy-ins, the summary says 2.5/.test(said(swap("Hero, $1.5", "Hero, $2.5"))));
+  assert.ok(/paid as 2, finished as 3/.test(said(swap("finished in 2nd", "finished in 3rd"))));
+  assert.ok(/a prize pool of 5 buy-ins: no wheel the page knows/.test(said(swap("Pool: $4", "Pool: $5"))));
+  assert.ok(/does not say buy-in, prize pool and place/.test(said(swap("Buy-in: $1\n", ""))));
+  assert.ok(/a second summary of tournament 900000001/.test(H.gather(files().concat(files(["summary_1.txt"]))).problems.join("\n")));
+});
+
+test("the hands and the summary are one game: what both say must agree, and without a summary the hands say how it ended", () => {
+  /* the hands alone: no wheel, and the place by the chips */
+  const alone = H.gather(files(["history_1.txt", "history_2.txt"]));
+  assert.deepStrictEqual(alone.problems, []);
+  assert.deepStrictEqual(alone.games.map((g) => [g.game, g.place, g.prize, g.over]), [[null, 2, null, true], [null, 1, null, true]]);
+  assert.throws(() => H.review(alone.games[0]), /the wheel is not known[\s\S]*--game x4 or --game x6/);
+  const named = H.gather(files(["history_1.txt"]), {game: "x6"});
+  assert.deepStrictEqual([named.problems, named.games[0].game, named.games[0].prize], [[], "x6", 2]);
+  /* what does not fit */
+  assert.ok(/the wheel: the summary says x4, --game says x6/.test(H.gather(files(), {game: "x6"}).problems.join("\n")));
+  assert.ok(/a x8 game starts with 500 chips, this one with 300/.test(H.gather(files(["history_1.txt"]), {game: "x8"}).problems.join("\n")));
+  assert.ok(/the hands end in place 2, the summary says 1/.test(findings("summary_1.txt", (t) => t.replace("2nd : Hero, $1.5", "1st : Hero, $2.5").replace("in 2nd", "in 1st")).join("\n")));
+  assert.ok(/the first hand does not start within two minutes of the start the summary gives/.test(findings("summary_1.txt", swap("22:02:20", "21:02:20")).join("\n")));
+  /* a history that stops before the end of the game says so */
+  const part = H.gather(files(["history_2.txt"], {"history_2.txt": (t) => t.split(/\n\n+/).filter((b) => b.trim()).slice(3).join("\n\n\n") + "\n"}), {game: "x4"});
+  assert.deepStrictEqual([part.problems, part.games[0].hands.length, part.games[0].over, part.games[0].place], [[], 11, false, null]);
+  assert.ok(/the hands do not reach the end of the game/.test(H.showHands(part.games[0])[0]));
+});
+
+/* three players, two of them out in one hand to the third: you with mine chips, the other with theirs */
+function twoOut(mine, theirs) {
+  const big = 1800 - mine - theirs, top = Math.max(mine, theirs), low = Math.min(mine, theirs);
+  const play = [`Hero: raises ${mine - 100} to ${mine} and is all-in`,
+                theirs > mine ? `xxxx0001: raises ${theirs - mine} to ${theirs} and is all-in` : `xxxx0001: calls ${theirs - 50} and is all-in`,
+                `yyyy0002: calls ${top - 100}`, "Hero: shows [Ah Kd]", "xxxx0001: shows [Qs Qc]", "yyyy0002: shows [9s 9c]",
+                "*** FLOP *** [2d 7c 9h]", "*** TURN *** [2d 7c 9h] [4s]", "*** RIVER *** [2d 7c 9h 4s] [3d]", "*** SHOWDOWN ***", `yyyy0002 collected ${3 * low} from pot`];
+  if (top > low) play.push(`yyyy0002 collected ${2 * (top - low)} from pot`);
+  return ["Poker Hand #SG7000000201: Tournament #900000004, Spin&Gold #3 Hold'em No Limit - Level6(50/100) - 2026/11/16 23:30:00", "Table '504' 6-max Seat #1 is the button",
+          `Seat 1: Hero (${mine} in chips)`, `Seat 2: xxxx0001 (${theirs} in chips)`, `Seat 3: yyyy0002 (${big.toLocaleString("en-US")} in chips)`,
+          "xxxx0001: posts small blind 50", "yyyy0002: posts big blind 100", "*** HOLE CARDS ***", "Dealt to Hero [Ah Kd]", "Dealt to xxxx0001 ", "Dealt to yyyy0002 ",
+          ...play, "*** SUMMARY ***", `Total pot ${(mine + theirs + top).toLocaleString("en-US")} | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0`, "Board [2d 7c 9h 4s 3d]",
+          "Seat 1: Hero (button) showed [Ah Kd] and lost with Ace high", "Seat 2: xxxx0001 (small blind) showed [Qs Qc] and lost with a pair of Queens",
+          `Seat 3: yyyy0002 (big blind) showed [9s 9c] and won (${(mine + theirs + top).toLocaleString("en-US")}) with three of a kind, Nines`].join("\n") + "\n";
+}
+test("two players out in one hand: the one who started it with more chips finishes higher", () => {
+  const ended = (mine, theirs) => {
+    const r = H.gather([{name: "made.txt", text: twoOut(mine, theirs)}], {game: "x4"});
+    assert.deepStrictEqual(r.problems.filter((p) => !/the first hand here is not the game's first/.test(p) && !/not worked out/.test(p)), []);
+    return [r.games[0].place, r.games[0].prize, r.problems.some((p) => /same chips: the place is not worked out/.test(p))];
+  };
+  assert.deepStrictEqual(ended(400, 300), [2, 1.5, false]);
+  assert.deepStrictEqual(ended(300, 400), [3, 0, false]);
+  assert.deepStrictEqual(ended(300, 300), [null, null, true]);
+  assert.strictEqual(G1.place, 2, "the first game of the files ended that way: 372 chips against 293");
+});
+
+test("the clock: a level's length by the hands' own times, and the hands a minute", () => {
+  const ls = H.levelSeconds(G1), ls2 = H.levelSeconds(G2);
+  assert.ok(ls.min > 57 && ls.min < 60 && ls.max > 60 && ls.max < 66, JSON.stringify(ls));
+  assert.ok(ls2.min > 58 && ls2.min < 60 && ls2.max > 60 && ls2.max < 63, JSON.stringify(ls2));
+  for (const g of [G1, G2]) assert.deepStrictEqual([30, 60, 120, 180].map((sec) => H.fitsLevels(g, g.summary.started, sec)), [false, true, false, false]);
+  const by = H.handSeconds([G1, G2]);
+  assert.deepStrictEqual([6, 5, 4, 3, 2].map((n) => (by.has(n) ? [by.get(n).hands, by.get(n).seconds] : null)), [[8, 267], [10, 343], [4, 112], [3, 77], null]);
+  /* too few levels to bound a level from above */
+  const few = Object.assign({}, G1, {hands: G1.hands.slice(0, 3)});
+  assert.strictEqual(H.levelSeconds(few).max, Infinity);
+  const shown = H.showPace([G1, G2]).join("\n");
+  assert.ok(/every hand is in its level with levels of 1 minute; the page takes 1 minute for x4/.test(shown));
+  assert.ok(/6 players +8 hands +1\.8 a minute \(33 seconds a hand\)/.test(shown));
+});
+
+/* a game as the page would have recorded it, from the real spots: typed is what was put in, by the hand's number */
+function recorded(g, typed, o) {
+  const first = g.hands[0].time, rec = R.newGame({now: first + 360 * 60000 - 24000, zone: 360, page: 11, game: g.game || "x4", prizes: [2.5, 1.5], buyin: 1, rnd: (o && o.rnd) || 0.25});
+  let no = 0;
+  g.hands.forEach((h, i) => {
+    const s = H.spot(h), d = s.decisions[0], t = Object.assign({hand: s.hand, line: d.line, who: d.who, stacks: s.stacks, n: s.n, seat: s.seat}, typed[i + 1] || {});
+    if (t.skip) return;
+    rec.hands.push(R.hand({no: ++no, t: h.time + 360 * 60000 + 5000, game: rec.game, n: t.n, seat: t.seat, stacks: t.stacks, kinds: t.stacks.map(() => "unknown"), hand: t.hand,
+                           line: t.line, who: t.who, size: d.size || 2, page: t.page || null, did: null}));
+  });
+  for (const extra of (o && o.extra) || []) rec.hands.push(R.hand(Object.assign({no: ++no, t: g.hands[g.hands.length - 1].time + 360 * 60000 + 60000, game: rec.game, kinds: extra.stacks.map(() => "unknown"), who: [], size: 2}, extra)));
+  return R.finish(rec, {now: g.hands[g.hands.length - 1].time + 360 * 60000 + 90000, place: g.place});
+}
+
+test("a recorded game beside the hands: which hand was which, and how far what was typed was from the table", () => {
+  /* typed with the slips of a record made while a game runs: other suits, no cards, a hand left out, another player all-in, stacks that are off, a hand too many */
+  const rec = recorded(G1, {
+    10: {hand: "K7s", line: "open", who: []},
+    4: {hand: null},
+    6: {skip: true},
+    7: {who: [4], stacks: [2, 6.6, 9.6, 10.6, 4.6, 8.8], page: R.answer({play: "CALL", delta: 0.3, close: false, line: "allin"})},
+    13: {stacks: [4.7, 9.9, 6.8]},
+  }, {extra: [{n: 2, seat: 1, stacks: [9.9, 4.7], hand: null, line: "open"}]});
+  const other = recorded(G2, {}, {rnd: 0.75});
+  assert.ok(R.sound(rec) && R.sound(other), R.problems([rec, other]).join("; "));
+  const found = H.recordOf(G1, [other, rec]);
+  assert.strictEqual(found.record, rec);
+  assert.deepStrictEqual(found.pairs, [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [-1, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, -1]]);
+  assert.strictEqual(H.recordOf(G2, [rec, other]).record, other);
+  assert.strictEqual(H.recordOf(G2, [rec]), null, "another game's record is not taken for this one's");
+  /* ... nor one that shares three hands with it in their order, as two unlike games can by chance */
+  const chance = recorded(G2, Object.assign({}, ...[1, 2, 5, 6, 7, 8, 10, 11, 12, 13, 14].map((no) => ({[no]: {hand: "72o"}}))), {rnd: 0.6});
+  assert.deepStrictEqual([H.pair(chance.hands, G2.hands.map((h) => H.spot(h)), G2.hands).score, H.recordOf(G2, [chance])], [12, null]);
+  /* the page's answer at the real table for the hand whose record held another: asked for that hand alone */
+  const rows = G1.hands.map((h, i) => ({no: i + 1, hand: h, spot: H.spot(h), decisions: []}));
+  rows[6].decisions = [{page: R.answer({play: "FOLD", delta: -0.4, close: false, line: "allin"})}];
+  const shown = H.showRecord(G1, found, rows).join("\n");
+  for (const want of [/its record began 24 seconds before the first hand/, /hand +1 = recorded hand +1: as it was/, /hand +4 = recorded hand +4: no cards typed/,
+                      /hand +6: not recorded \(UTG of 6, K5o\)/, /hand +10 = recorded hand +9: typed K7s, dealt K7o; typed "first in", it was "HJ all-in"/,
+                      /hand +7 = recorded hand +6: stacks typed 2 6\.6 9\.6 10\.6 4\.6 8\.8, they were 1\.8 4\.3 6\.1 7\.1 5\.2 5\.7; typed "SB all-in", it was "HJ all-in"; the page said call then; at the real table it says fold/,
+                      /hand +13 = recorded hand +12: stacks typed 4\.7 9\.9 6\.8, they were 3\.1 9\.5 2\.4/, /recorded hand 13: no such hand in the history/,
+                      /12 of the 13 hands are in the record, 8 of them as they were/]) assert.ok(want.test(shown), `${want}\n${shown}`);
+  /* how well a recorded hand fits a real one, and hands paired in their order */
+  const s = H.spot(handOf(G1, 10));
+  assert.deepStrictEqual([{hand: "K7o"}, {hand: "K7s"}, {hand: "K8o"}, {hand: null, n: 5, seat: 1}, {hand: null, n: 5, seat: 2}].map((r) => H.fit(r, handOf(G1, 10), s)), [4, 2, 0, 1, 0]);
+  const spots = G1.hands.map((h) => H.spot(h));
+  assert.deepStrictEqual(H.pair([{hand: "K5o"}], spots, G1.hands).score, 4);
+  assert.deepStrictEqual(H.pair([{hand: "A4s"}, {hand: "95o"}], spots, G1.hands).score, 4, "the hands of a record are in the order they were played");
+});
+
+test("the review: every decision asked of the coach at the real table, and set against what was played", () => {
+  const rows1 = H.review(G1), rows2 = H.review(G2);
+  const marks = (rows) => rows.map((r) => r.decisions.map((d) => (d.judge.same ? "=" : d.judge.fine ? "~" : "x")).join("")).join("");
+  assert.strictEqual(marks(rows1), "======x=====x");
+  assert.strictEqual(marks(rows2), "==============");
+  const call = rows1[6].decisions[0], last = rows1[12].decisions[0];
+  assert.deepStrictEqual([call.did, call.page.play, last.did, last.page.play], ["CALL", "FOLD", "ALLIN", "FOLD"]);
+  assert.ok(near(call.judge.cost, 0.415, 0.02) && near(last.judge.cost, 0.218, 0.02), `${call.judge.cost} ${last.judge.cost}`);
+  /* the answer is the coach's, asked directly with the table typed exactly */
+  const {E, C} = Games.coach(), U = K.PROFILES.unknown, kind = {bet: U.bet, call: U.call, chips: U.chips};
+  const direct = C.table({stacks: [1.75, 4.25, 6.08, 7.05, 5.17, 5.7], prizes: [2.5, 1.5], profiles: [kind, kind, kind, kind, kind, null]}).ask({hero: 5, line: "allin", from: [1]});
+  while (!direct.step(1000)) { /* until it is solved */ }
+  const out = direct.answer(), i = E.HAND_INDEX.K3o;
+  assert.deepStrictEqual([call.answers.unknown.play, out.code[i]], ["FOLD", "FOLD"]);
+  assert.ok(near(call.answers.unknown.delta, out.delta[i], 1e-9));
+  assert.ok(near(call.answers.unknown.facts.need, 0.394, 0.002) && near(call.answers.unknown.facts.chips, 3.25 / 9, 1e-6), "a call needs 39% for the prizes and 36% for the chips");
+  /* against solid players and against players who play for chips the numbers are others; heads-up the kinds are one */
+  assert.ok(call.answers.std.delta < call.answers.unknown.delta && call.answers.unknown.delta < call.answers.chips.delta);
+  const duel = rows2[13].decisions[0];
+  assert.ok(duel.answers.std === duel.answers.unknown && duel.answers.chips === duel.answers.unknown);
+  /* in buy-ins: a big blind's worth of prize money is the prizes over the big blinds in play */
+  assert.ok(near(H.buyins(G1, rows1[6].spot), 4 / 30, 1e-6) && near(H.buyins(G1, rows1[12].spot), 4 / 15, 1e-9));
+  const shown = H.showReview(G1, rows1).join("\n");
+  assert.ok(/13 decisions asked: the page's play in 11, as good in 0 \(a close hand\), another in 2\./.test(shown));
+  /* the costliest first, counted in buy-ins: 0.22bb with three left is more than 0.41bb with six */
+  assert.ok(shown.indexOf("hand 13: BTN of 3") > 0 && shown.indexOf("hand 13: BTN of 3") < shown.indexOf("hand 7: BB of 6"), shown);
+  assert.ok(/hand 7: BB of 6 · 5\.7bb · K3o · HJ all-in: you call, the page fold: 0\.4\dbb given up, 5\.\d% of a buy-in/.test(shown));
+  assert.ok(/14 decisions asked: the page's play in 14/.test(H.showReview(G2, rows2).join("\n")));
+});
+
+let F1 = null, F2 = null;
+test("the other players: the first thing each did in a hand, beside a solid player's ranges and those of one who plays for chips", () => {
+  F1 = H.field(G1); F2 = H.field(G2);
+  assert.deepStrictEqual([F1.length, F2.length], [36, 30]);
+  /* the last hand of the first game: the small blind's call is every player's, the big blind's is a call for
+     chips alone (he folds into second place if the small blind wins) */
+  const last = F1.filter((x) => x.no === 13);
+  assert.deepStrictEqual(last.map((x) => [x.pos, x.n, x.line, x.told, x.did, x.cards, x.near, x.solid.plays, x.chips.plays]),
+                         [["SB", 3, "allin", "BTN all-in", "IN", "TT", true, true, true], ["BB", 3, "allin", "BTN and SB all-in", "IN", "A6s", true, false, true]]);
+  assert.ok(last[1].solid.width < 0.02 && last[1].chips.width > 0.95, JSON.stringify(last[1]));
+  /* a blind with hardly a chip behind calls with everything, whoever he is */
+  const blind = F1.find((x) => x.no === 12 && x.pos === "BB");
+  assert.deepStrictEqual([blind.stack, blind.did, blind.cards], [1.7, "IN", "95o"]);
+  assert.ok(near(blind.solid.width, 1, 1e-9) && near(blind.chips.width, 1, 1e-9));
+  /* not counted: your own plays, heads-up (the kinds are one there), a stack deeper than all-in or fold, a
+     player with another still to answer the bet before him, a player's second play of a hand */
+  assert.strictEqual(F1.concat(F2).filter((x) => x.pos === H.spot(handOf(x.no <= 13 && F1.includes(x) ? G1 : G2, x.no)).pos).length, 0);
+  assert.strictEqual(F2.filter((x) => x.no === 14).length, 0);
+  assert.strictEqual(F1.filter((x) => x.no <= 2).length, 0, "15bb each: the page raises small there, and the big blind of hand 2 has a caller still to act before him");
+  assert.strictEqual(F1.filter((x) => x.no === 3).length, 2, "the player who only called, and the one before him: not his call of the all-in that came then");
+  /* first in, a call or a small raise with a short stack is another way of playing the hand */
+  assert.deepStrictEqual(F1.filter((x) => x.did === "OTHER").map((x) => [x.no, x.pos, x.cards]), [[3, "HJ", "A4o"], [6, "HJ", null]]);
+  assert.deepStrictEqual(F2.filter((x) => x.did === "OTHER").map((x) => [x.no, x.pos, x.cards]), [[7, "HJ", "KJo"]]);
+  /* how wide the two kinds play is the coach's answer at that table, for the prizes and for one prize */
+  const spotOf = F1.find((x) => x.no === 12 && x.pos === "BTN"), {E, C} = Games.coach(), stacks = H.spot(handOf(G1, 12)).stacks;
+  const wide = (prizes) => {
+    const a = C.table({stacks, prizes, profiles: stacks.map(() => null)}).ask({hero: 1, line: "allin", from: [0]});
+    while (!a.step(1000)) { /* until it is solved */ }
+    const out = a.answer();
+    let w = 0;
+    for (let k = 0; k < 169; k++) if (out.code[k] !== "FOLD") w += E.COMBOS[k] / 1326;
+    return w;
+  };
+  assert.deepStrictEqual([spotOf.line, spotOf.told, spotOf.did], ["allin", "CO all-in", "OUT"]);
+  assert.ok(near(spotOf.solid.width, wide([2.5, 1.5]), 1e-9) && near(spotOf.chips.width, wide([1]), 1e-9));
+  assert.ok(spotOf.solid.width < 0.06 && spotOf.chips.width > 0.12, "near the money a player who plays for chips calls with several times the hands");
+  /* counted */
+  const all = F1.concat(F2), t = H.tally(all.filter((x) => x.line === "allin" && x.near)), early = H.tally(all.filter((x) => x.line === "open" && !x.near));
+  assert.deepStrictEqual([t.times, t.inn, t.other, early.times, early.inn, early.other], [11, 5, 0, 30, 6, 3]);
+  assert.ok(near(t.solid, 3.75, 0.05) && near(t.chips, 7.04, 0.05), JSON.stringify(t));
+  const shown = H.showField([G1, G2], [F1, F2]).join("\n");
+  for (const want of [/66 spots in 2 games/, /at most two players from the money +11 +5 +3\.7 +7\.0/, /earlier in the game +30 +6 +3 +9\.1 +10\.0/,
+                      /Their calls of an all-in are those of players who play for chips 0\.2\d of the time, give or take 0\.4\d \(the page takes 0\.3 for a player of whom nothing is known\)/,
+                      /That margin is too wide to say anything\. About 1\d games like these would bring it to 0\.15\./,
+                      /hand 13: BB of 3, 2\.4bb, BTN and SB all-in: +called with A6s +for chips only: a solid player folds it/,
+                      /hand +7: HJ of 6, 4\.3bb, first in: +all-in with AJo +as a solid player does too/,
+                      /13 hands: 12 in both ranges, 1 for chips only, 0 in the solved range only, 0 in neither\./]) assert.ok(want.test(shown), `${want}\n${shown}`);
+  assert.throws(() => H.field(H.gather(files(["history_1.txt"])).games[0]), /the wheel is not known/);
+});
+
+test("the other players, counted: the share of play for chips that fits what they did, and what chance alone does to it", () => {
+  const some = (n, did, solid, chips, more) => Array.from({length: n}, (_, i) => Object.assign({no: i + 1, n: 3, pos: "BB", stack: 5, line: "allin", told: "SB all-in", near: true, did, cards: null,
+                                                                                               solid: {width: solid, plays: null}, chips: {width: chips, plays: null}}, more));
+  /* ten spots in which a solid player calls one time in ten and one who plays for chips three: two calls are half-way */
+  const t = H.tally(some(2, "IN", 0.1, 0.3).concat(some(8, "OUT", 0.1, 0.3)));
+  assert.deepStrictEqual([t.times, t.inn, t.other], [10, 2, 0]);
+  assert.ok(near(t.solid, 1) && near(t.chips, 3) && near(t.share, 0.5), JSON.stringify(t));
+  assert.ok(near(t.spread, Math.sqrt(10 * 0.16 * 0.84)) && near(t.error, Math.sqrt(10 * 0.16 * 0.84) / 2), "the spread of a player who plays for chips three times in ten");
+  /* where the two kinds play alike nothing can be said */
+  const flat = H.tally(some(4, "IN", 1, 1));
+  assert.deepStrictEqual([flat.share, flat.error], [null, null]);
+  assert.ok(/No spot here in which the two kinds call differently/.test(H.showField([{tournament: "1"}], [some(4, "IN", 1, 1)]).join("\n")));
+  /* fewer calls than solid players make, more than players for chips make, and a margin that says something */
+  const game = [{tournament: "1"}], say = (list) => H.showField(game, [list]).join("\n");
+  assert.ok(/They called an all-in less often than solid players would have \(0 times against 4\.0\): as a share of play for chips that is -0\.50/.test(say(some(40, "OUT", 0.1, 0.3))));
+  assert.ok(/They called an all-in more often than players who play for chips would have \(20 times against 12\.0\): as a share of play for chips that is 2\.00/.test(say(some(20, "IN", 0.1, 0.3).concat(some(20, "OUT", 0.1, 0.3)))));
+  const many = say(some(160, "IN", 0.1, 0.3).concat(some(840, "OUT", 0.1, 0.3)));
+  assert.ok(/play for chips 0\.30 of the time, give or take 0\.06/.test(many) && !/too wide/.test(many), many);
+  /* the cards that were shown, by the two ranges */
+  const cards = say([["AA", true, true], ["K2o", false, true], ["J9s", true, false], ["72o", false, false]].map(([c, a, b], i) =>
+    Object.assign(some(1, "IN", 0.1, 0.3)[0], {no: i + 1, cards: c, solid: {width: 0.1, plays: a}, chips: {width: 0.3, plays: b}})).concat(some(1, "OUT", 0.1, 0.3, {cards: "QQ"})));
+  for (const want of [/called with AA +as a solid player does too/, /called with K2o +for chips only: a solid player folds it/, /called with J9s +as a solid player does; one who plays for chips folds it/,
+                      /called with 72o +in neither range/, /4 hands: 1 in both ranges, 1 for chips only, 1 in the solved range only, 1 in neither\./]) assert.ok(want.test(cards), `${want}\n${cards}`);
+  assert.ok(!/QQ/.test(cards), "cards of a hand that was folded are not a play to judge");
+});
+
+test("the command: what it prints, and how it ends", () => {
+  const run = (...args) => spawnSync(process.execPath, [TOOL, ...args], {encoding: "utf8"});
+  const paths = FILES.map((name) => path.join(DIR, name));
+  const ok = run("check", ...paths);
+  assert.strictEqual(ok.status, 0, ok.stderr);
+  assert.ok(/2 games, 27 hands: every line is one this reader has seen, and every chip is accounted for\./.test(ok.stdout));
+  const hands = run("hands", paths[1], paths[3]);
+  assert.strictEqual(hands.status, 0, hands.stderr);
+  assert.ok(/ 14  22:17:26  75\/150 +BB of 2 +6\.8bb  Q8s  SB all-in → call  \[shown: SB Q4o; \+775 chips\]/.test(hands.stdout), hands.stdout);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "six-history-"));
+  try {
+    const bad = path.join(dir, "bad.txt");
+    fs.writeFileSync(bad, text("history_1.txt").replace("Hero: folds", "Hero: mucks hand"));
+    const no = run("check", bad);
+    assert.strictEqual(no.status, 1);
+    assert.ok(/findings?:\n {2}bad\.txt: line \d+: in the play of the hand, a line this reader has not seen: "Hero: mucks hand"/.test(no.stdout), no.stdout);
+    const asked = run("review", bad, "--game", "x4");
+    assert.strictEqual(asked.status, 1);
+    assert.ok(/nothing is asked of files that are not read whole/.test(asked.stdout));
+  } finally {
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+  const others = run("field", paths[1], paths[3]);
+  assert.strictEqual(others.status, 0, others.stderr);
+  assert.ok(/30 spots in 1 game /.test(others.stdout) && /hand 12: BB of 3, 4bb, SB all-in: +called with A9o +as a solid player does too/.test(others.stdout), others.stdout);
+  const blind = run("review", paths[0]);
+  assert.strictEqual(blind.status, 1);
+  assert.ok(/the wheel is not known/.test(blind.stderr));
+  assert.strictEqual(run("review", paths[0], "--game", "x5").status, 1);
+  assert.strictEqual(run("review", paths[0], "--speed", "1").status, 1);
+  const usage = run();
+  assert.ok(usage.status === 0 && /node tools\/spin6_history\.js check/.test(usage.stdout));
+  assert.strictEqual(run("sum", paths[0]).status, 1);
+});
+
+console.log(`${done.length} tests passed`);

@@ -301,7 +301,7 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {load, collect, sum, hands, blindsAt, askAgain, firstOf, again, add, KEPT};
+module.exports = {load, collect, sum, hands, blindsAt, coach, tableOf, askAgain, firstOf, again, add, KEPT};
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
 }
