@@ -1460,6 +1460,19 @@ function directCalls(st, size) {
       ok(g.place === null && g.prize === null, "... and later the same place again takes it away, as the page says: " + JSON.stringify([g.place, g.prize]));
       await ctx.close();
     }
+
+    /* the day of a kept game is written in the page's own language, whatever the browser's */
+    {
+      const {ctx, first: p} = await room(null, {locale: "de-DE", timezoneId: "Europe/Berlin"});
+      await p.click(".recstart");
+      await hand(p, 0, 1);
+      await p.click("#btn-drill");
+      await p.click('#rec [data-rec="place:2"]');
+      await calm(p);
+      const when = await says(p, "#games .ghead .when"), there = await p.evaluate(() => new Date(0).toLocaleDateString([], {month: "long"}));
+      ok(there === "Januar" && /^\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec), \d\d:\d\d$/.test(when), "in a browser set to German the day of a kept game reads as everywhere: " + when);
+      await ctx.close();
+    }
   }
   await third();
 

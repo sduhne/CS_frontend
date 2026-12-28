@@ -743,8 +743,9 @@
   const num = (x) => String(Math.round(x * 100) / 100);
   const plus = (x) => (x > 0 ? "+" : x < 0 ? "&minus;" : "") + num(Math.abs(x));
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const clockTime = (t) => new Date(t).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
-  const dayTime = (t) => new Date(t).toLocaleDateString([], {day: "numeric", month: "short"}) + ", " + clockTime(t);
+  /* in the page's own language, whatever the browser's: "27 Dec, 20:09" */
+  const clockTime = (t) => new Date(t).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", hourCycle: "h23"});
+  const dayTime = (t) => new Date(t).toLocaleDateString("en-GB", {day: "numeric", month: "short"}) + ", " + clockTime(t);
   const startStack = (game) => GAMES[game].chips / 20;                  // the first level is 10/20
   /* what is known of the hand on the page beside the page's choices: the plays that were said (did, by what
      happened) and the cards and seat they were said of (at); the answer that was seen first in (open, with
@@ -1163,7 +1164,7 @@
       const how = g.place ? `${R.ORDINAL[g.place - 1]}: ${g.prize ? num(g.prize) + " buy-ins" : "no prize"}` : "no place";
       return `<div class="card recform done" role="group" aria-label="The game that was kept">
         <div class="head"><span class="eyebrow">Kept</span><span class="hint">${esc(wheelOf(g))} &middot; ${count(g.hands.length, "hand")} &middot; ${how}</span></div>
-        ${placesHtml(g.prizes, g.place, "fix:" + g.id)}
+        ${placesHtml(g.prizes, g.place, "fix:" + esc(g.id))}
         <p class="hint subhint">Not the right place? Tap the right one (the same again: no place).</p>
         <div class="recacts"><button class="mini go" data-rec="start"><i class="dot"></i>Record the next game</button><button class="mini" data-rec="close">Close</button></div>${lostHtml()}</div>`;
     }
@@ -1175,14 +1176,14 @@
     const can = !rec.cur;               // while a game is being recorded its table stays on the page
     const hands = g.hands.map((h, i) => {
       const j = R.judge(h), cls = j && !j.same && !j.fine ? " miss" : "", text = `<b>${i + 1}</b><span>${esc(R.words(h))}</span>`;
-      return can && h.hand ? `<button class="hrow${cls}" data-rec="load:${g.id}:${i + 1}">${text}</button>` : `<span class="hrow${cls}">${text}</span>`;
+      return can && h.hand ? `<button class="hrow${cls}" data-rec="load:${esc(g.id)}:${i + 1}">${text}</button>` : `<span class="hrow${cls}">${text}</span>`;
     }).join("");
     const sure = recUi.sure === "del:" + g.id;
-    return `<div class="gbody">${placesHtml(g.prizes, g.place, "fix:" + g.id)}
+    return `<div class="gbody">${placesHtml(g.prizes, g.place, "fix:" + esc(g.id))}
       ${hands ? `<div class="hands">${hands}</div>${can ? '<p class="hint subhint">Tap a hand to see it on the page again.</p>' : ""}` : '<p class="hint subhint">No hand was entered.</p>'}
-      <div class="sub"><span class="eyebrow">Its buy-in</span><div class="chips">${buyinChips(g.buyin, "paid:" + g.id)}</div></div>
-      <input class="recnote" data-gnote="${g.id}" type="text" maxlength="200" placeholder="A note (optional)" value="${esc(g.note || "")}" aria-label="A note on this game">
-      <div class="recacts"><button class="mini${sure ? " hot" : ""}" data-rec="del:${g.id}">${sure ? "Tap again: the game is gone" : "Delete this game"}</button></div></div>`;
+      <div class="sub"><span class="eyebrow">Its buy-in</span><div class="chips">${buyinChips(g.buyin, "paid:" + esc(g.id))}</div></div>
+      <input class="recnote" data-gnote="${esc(g.id)}" type="text" maxlength="200" placeholder="A note (optional)" value="${esc(g.note || "")}" aria-label="A note on this game">
+      <div class="recacts"><button class="mini${sure ? " hot" : ""}" data-rec="del:${esc(g.id)}">${sure ? "Tap again: the game is gone" : "Delete this game"}</button></div></div>`;
   }
   /* the games that were kept: what they came to, the list, the file */
   function gamesHtml() {
@@ -1202,7 +1203,7 @@
     const order = games.slice().reverse(), shown = recUi.all ? order : order.slice(0, 5);
     const rows = shown.map((g) => {
       const open = recUi.open === g.id, placed = g.place >= 1;
-      return `<div class="grow${open ? " open" : ""}"><button class="ghead" data-rec="open:${g.id}" aria-expanded="${open}"><span class="when">${esc(dayTime(g.started))}</span><span class="wheel">${esc(wheelOf(g))}</span>` +
+      return `<div class="grow${open ? " open" : ""}"><button class="ghead" data-rec="open:${esc(g.id)}" aria-expanded="${open}"><span class="when">${esc(dayTime(g.started))}</span><span class="wheel">${esc(wheelOf(g))}</span>` +
         `<b class="${g.prize > 0 ? "paid" : ""}">${placed ? R.ORDINAL[g.place - 1] : "&ndash;"}</b><span class="net">${placed ? plus((g.prize || 0) - 1) : ""}</span><span class="hn">${count(g.hands.length, "hand")}</span></button>${open ? gameHtml(g) : ""}</div>`;
     }).join("");
     const fresh = games.filter((g) => Math.max(g.ended || g.started, g.edited || 0) > rec.outAt).length;
@@ -1230,7 +1231,7 @@
         : h.asked ? "The page asked who it was and was not told: it gave no answer." : "The answer was not worked out when the hand was put away.";
       const you = h.did ? ` You played: ${esc(R.playWord(h.did, h.line))}${j && !j.same ? (j.fine ? ", as good" : j.cost > 0 ? `, which gave up ${j.cost.toFixed(2)}bb` : "") : ""}.` : "";
       return `<div class="played view" role="group" aria-label="A recorded hand"><span class="eyebrow">Hand ${no} of ${g.hands.length} &middot; ${esc(dayTime(g.started))}</span>
-        <span class="hint">${was}${you}</span><span class="recacts">${before ? `<button class="mini" data-rec="load:${g.id}:${before}">&larr; Hand ${before}</button>` : ""}${after ? `<button class="mini" data-rec="load:${g.id}:${after}">Hand ${after} &rarr;</button>` : ""}</span></div>`;
+        <span class="hint">${was}${you}</span><span class="recacts">${before ? `<button class="mini" data-rec="load:${esc(g.id)}:${before}">&larr; Hand ${before}</button>` : ""}${after ? `<button class="mini" data-rec="load:${esc(g.id)}:${after}">Hand ${after} &rarr;</button>` : ""}</span></div>`;
     }
     const cur = rec.cur, h = handIndex(st);
     if (!cur || st.drill || h == null || asks(st) || (ask && ask.ready && ask.answer().none)) return "";
