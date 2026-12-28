@@ -588,7 +588,16 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     sessions, Download History (text files; only the last three months can be downloaded).
   - It keeps what is tapped. Nothing that reads the screen, the client or a file while a game runs; a hand
     history is read afterwards, as a review.
-  - Tried in headless Chromium only. If "Download the file" does nothing on the user's phone, "Copy it"
+  - The first file came on 27 December 2026 by the user's clock (kept in `records/six/games.json`): two x4
+    games recorded on the live page while they were played, a second place and a first, 27 hands. Two more
+    games with no hands were taps to try the buttons and were left out, as the user asked. "You played"
+    was tapped in none of the hands, and in 13 of the 27 the stacks did not add up to the game's chips (a
+    player out and their chips given to nobody; "Blinds up" then lands on a level with every stack off).
+    So in a record made while a game runs the user's own stack is about right and the others roughly: do
+    not judge a play near the money from its recorded answer alone, ask for the hand history. The
+    playbook has the details ("The first file").
+  - Tried in headless Chromium, and "Download the file" once by the user on the live page (their own
+    browser; the device was not said): the file came whole. If it does nothing on the user's phone, "Copy it"
     and a paste here is the way; if the page says the browser is not keeping the record, the file has to
     be taken before the page is closed. A few hundred games fit in a browser's store (the card says when
     they take a good part of it): the file first, then "Delete all". Tell the user to take the file every
@@ -656,10 +665,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
   server (page 11: 23 of 23, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
-  (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and that two
-  games had been played with it; the device was not said either time. Whether those two games were
-  recorded is not known here until their file comes: they are in the user's browser, and nobody has
-  tapped "Download the file" or "Copy it" outside headless Chromium). What the browser kept from page 8 is taken
+  (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and then the
+  file of two games recorded with it, taken with "Download the file"; the device was not said either time,
+  and nothing was said of how the page looks there or of "Copy it"). What the browser kept from page 8 is taken
   over once, its Standard players as Unknown; what it kept under page 9 stays as it is. Page 11 uses the
   same choices and keeps its recorded games beside them under names of their own, which the earlier pages
   do not touch: a swap back loses no game.

@@ -2008,6 +2008,25 @@ the other players did. It keeps what is tapped on the page and nothing else.
   not in it, and what you played is your word. It has nothing after the flop. It does not read the screen,
   the poker client or any file, and is not to be made to: a hand history is read after the game, as a
   review.
+- **The first file** (27 December 2026 by the user's clock; kept in `records/six/games.json`). Two x4 games
+  recorded on the live page while they were played, seven and a half and eight minutes long, 14 and 13
+  hands: a second place and a first. The file came whole by "Download the file", and all 25 hands that
+  have cards get the same answer when asked again. What it showed about a record made while a game runs:
+  - *What was played is not in it.* "You played" was tapped in none of the 27 hands, so the record alone
+    cannot say where the play differed from the page's. The hand history can.
+  - *The stacks drift.* In 13 of the 27 hands the stacks on the page did not add up to the game's chips
+    (`hands` marks those blinds with ~). A player goes out and their chips are given to nobody: five
+    players with 15bb each, where the table holds 90bb. "Blinds up" then lands on a level all the same, by
+    proportion, and every stack is off: 12bb each, where the table must have had about 10bb in four
+    stacks and 20bb in one. The user's own stack is the one that was kept up. So those answers were
+    answers to another table, and near the money, where the other stacks decide the play, a recorded
+    answer is not yet a verdict on the play.
+  - *The blinds that were stepped through* keep pace with a level a minute, a level behind at most: 60/120
+    on the page seven and a half minutes into one game, between 75/150 and 90/180 eight minutes into the
+    other. That is the user's taps following the table, not a measurement: the hand history has the
+    levels with their times.
+  - *Two more games in the file* had no hands and a first place each: taps to try the buttons, said the
+    user, who asked for them to be left out. They are not in the kept file.
 
 ### What it was checked against
 
@@ -2123,10 +2142,12 @@ the other players did. It keeps what is tapped on the page and nothing else.
   blinds at 150/300; the simulator has the real list now, and the games were not played again.
   What an answer wins there says which answer is better against which players. It is not a forecast.
 - **Nothing here has been measured against results at the table**: what the answers are worth against real
-  players is not known. An even player loses the 7% fee. Recorded games are the first way to measure it,
-  and none have been read yet.
-- **A recorded game is what was typed**, kept in one browser until its file is taken. Taking the file was
-  tried in headless Chromium only: on a phone the download may go another way, and "Copy it" is there for
-  that.
+  players is not known. An even player loses the 7% fee. Recorded games are the first way to measure it:
+  two have been read (a second place and a first), which says nothing yet.
+- **A recorded game is what was typed**, kept in one browser until its file is taken, and what was typed
+  while a game ran was often not the table: in the first file the stacks of half the hands did not add up
+  to the game's chips. Taking the file was tried in headless Chromium, and once by the user on the live
+  page ("Download the file" in their own browser; which device was not said): on a phone the download may
+  go another way, and "Copy it" is there for that.
 - Checked in headless Chromium on Linux only.
 - A study aid. GGPoker forbids charts and outside help during play.
