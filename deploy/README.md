@@ -97,15 +97,18 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-4233171 (page 10: a player of whom nothing is known is taken to ignore the
-prizes three times in ten, where page 9 took one in two; since 27 December
-2026, 13:40 UTC); the one before it (page 9, commit fc691e3: the six-player
-page with the kinds of player Unknown, Solid and For chips; live from 26
-December 2026, 22:25 UTC) is kept beside it as
-`/opt/menlo-guide.old_20261227_134042` for a swap back. Earlier copies
-were kept the same way: page 8 (commit 0b21d89: the page for Spin & Gold
-with six players as `index.html`, the earlier guide as `classic.html`; live
-from 26 December 2026, 18:51 UTC) as `/opt/menlo-guide.old_20261226_222533`,
+5a7998b (page 11: a game can be recorded, and the blinds are read off the
+stacks and put up with a button; since 28 December 2026, 01:45 UTC); the
+one before it (page 10, commit 4233171: a player of whom nothing is known
+is taken to ignore the prizes three times in ten, where page 9 took one in
+two; live from 27 December 2026, 13:40 UTC) is kept beside it as
+`/opt/menlo-guide.old_20261228_014531` for a swap back. Earlier copies
+were kept the same way: page 9 (commit fc691e3: the six-player page with
+the kinds of player Unknown, Solid and For chips; live from 26 December
+2026, 22:25 UTC) as `/opt/menlo-guide.old_20261227_134042`, page 8 (commit
+0b21d89: the page for Spin & Gold with six players as `index.html`, the
+earlier guide as `classic.html`; live from 26 December 2026, 18:51 UTC) as
+`/opt/menlo-guide.old_20261226_222533`,
 page 7 (commit f1500e3: the Spin & Go game beside the tournament, tables v3
 and spin tables v1; live from 25 November 2026)
 as `/opt/menlo-guide.old_20261226_185104`, page 6 (commit 6676241) as
@@ -214,13 +217,16 @@ reported). A swap back to page 9 is the two folders moved, on the owner's
 word.
 
 Page 11 (commit 5a7998b: a game can be recorded, and the blinds are read off
-the stacks and put up with a button) is in the repository and has not gone
-up: it was asked for in the Menlo Gaming session on 27 December 2026
-and waits for the owner's word there. Against page 10 four files change
-(`index.html`, `six/six.js`, `six/six.css`, `six/coach.js`) and one is new
-(`six/record.js`), 23 files in all. The server needs nothing else: no
-program, no storage, no new header. The page asks only for its own files,
-with the `?v=11` marks. That session reports the same day: 23 of 23 files by
+the stacks and put up with a button) went up on 28 December 2026 at 01:45:31
+UTC, on the owner's word in the Menlo Gaming session (which quotes it: "Go
+live"). It had been asked for there on 27 December. Against page 10 four
+files change (`index.html`, `six/six.js`, `six/six.css`, `six/coach.js`) and
+one is new (`six/record.js`), 23 files in all. The server needs nothing
+else: no program, no storage, no new header, and nothing in Caddy was
+changed (the login is as it was). The page asks only for its own files,
+with the `?v=11` marks.
+
+Before the swap that session reports, on 27 December: 23 of 23 files by
 sha256 against the list sent; the folder put beside the live one at 21:22
 UTC, the live page untouched; and from a local preview at phone width: no
 message in the console, requests only for the page's own files, the foot
@@ -228,8 +234,24 @@ message in the console, requests only for the page's own files, the foot
 10bb each and "15/30 level 2" after Blinds up and 15bb again after the
 minus, a game recorded from "Record a game" to its place and listed in the
 card; `classic.html` opens as before. It did not tap "Download the file" or
-"Copy it". Not checked by anybody: the page signed in on the live address,
-and on a phone.
+"Copy it".
+
+After the swap it reports: 23 of 23 files by sha256 on the live folder,
+read back at 01:46 UTC, and `const PAGE = 11` in it; and without a login,
+from outside: `/poker` redirects, and the page, the seven files of `six/`,
+`classic.html`, `guide.js` and `data.js` answer 401 (on the server itself
+the same, where `six/eq.js`, `six/three.js` and `guide.js` were not asked),
+and a wrong login is refused. From this repository's session at 01:48 UTC:
+the same redirect, and 401 for the page, `six/six.js`, `six/record.js`,
+`six/coach.js`, `six/engine.js`, `six/six.css`, `classic.html` and
+`data.js`. A 401 says that the login is asked for, not which page is behind
+it: that the page served is page 11 rests on the hashes. Not checked by
+anybody but the owner: the page signed in on the live address, and on a
+phone. A swap back to page 10 is the two folders moved, on the owner's
+word; the games a browser has recorded stay in that browser, under names
+page 10 does not touch. That session counts nine older copies beside the
+live folder (seven are named above) and removes none without the owner's
+word.
 
 Two small things that session noticed, for the next page (neither holds
 this one back). The list of recorded games writes the day in the browser's

@@ -640,24 +640,25 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client.
-- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 10
-  (commit 4233171: Unknown as three in ten) is live there since 27 December 2026, 13:40 UTC, on the
-  owner's word in the Menlo Gaming session. Page 11, this page (commit 5a7998b: a game can be recorded, and
-  the blinds; 23 files, `six/record.js` is new), is in the repository and
-  was asked for there on 27 December 2026; that session compared the files (23 of 23), looked at the page
-  in a preview and put the folder beside the live one the same day. It is not on the site until the owner
-  says so in that session. Until then the user's page says page 10 and has no "Record a game" and no
-  "Blinds up": say so if they look for the buttons. Page 9 (commit fc691e3: the kinds Unknown, Solid and For chips,
-  the drill's "Against"; its Unknown was one in two) went up on 26 December at 22:25 UTC and is kept on the
-  server for a swap back. The foot of the page gives its number: if the user's page says page 9, its
-  answers against unknown players are a little tighter near the money (a swap back, or a copy the browser
-  kept: a reload brings the new one); if it shows no Unknown it is page 8.
+- **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 11, this
+  page (commit 5a7998b: a game can be recorded, and the blinds; 23 files, `six/record.js` is new), is live
+  there since 28 December 2026, 01:45 UTC, on the owner's word in the Menlo Gaming session, which had
+  compared the files (23 of 23), looked at the page in a preview and put the folder beside the live one
+  the day before. Page 10 (commit 4233171: Unknown as three in ten; live from 27 December, 13:40 UTC) is
+  kept on the server for a swap back, and so is page 9 (commit fc691e3: the kinds Unknown, Solid and For
+  chips, the drill's "Against"; its Unknown was one in two; live from 26 December, 22:25 UTC). The foot of
+  the page gives its number. If the user's page says page 10, it has no "Record a game" and no "Blinds up"
+  (a copy the browser kept: a reload brings the new one; or a swap back): say so if they look for the
+  buttons. If it says page 9, its answers against unknown players are a little tighter near the money as
+  well; if it shows no Unknown it is page 8.
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session, which asks
   the owner. Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 10: 22 of 22). Nobody but the owner has opened it signed in on the live address or on a
-  phone: say so, and treat what they report from the phone as the evidence (27 December: "it shows page
-  10"; the device was not said, and nothing else was reported). What the browser kept from page 8 is taken
+  server (page 11: 23 of 23, on the live folder after the swap). Nobody but the owner has opened it signed
+  in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
+  (27 December, of page 10: "it shows page 10"; the device was not said, and nothing else was reported; of
+  page 11 nothing has been reported yet, and nobody has tapped "Download the file" or "Copy it" outside
+  headless Chromium). What the browser kept from page 8 is taken
   over once, its Standard players as Unknown; what it kept under page 9 stays as it is. Page 11 uses the
   same choices and keeps its recorded games beside them under names of their own, which the earlier pages
   do not touch: a swap back loses no game.
