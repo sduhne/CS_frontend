@@ -2089,8 +2089,8 @@ before any of them was called a mistake.
   - A hand that moves in on less than half of what is counted is marked close. The line under the answer
     says what was counted and what the play would be by this hand alone ("Your big blind is next hand, and
     a fold leaves this stack to pay it: 0.16bb is counted for that; by this hand alone it would be a fold").
-    An amount under half a hundredth of a big blind is written to the thousandth, so that nothing "loses
-    0.00bb".
+    An amount under half a hundredth of a big blind is written to the thousandth, and one under half a
+    thousandth in words ("loses less than 0.001bb"), so that nothing "loses 0.00bb".
 - **What it changes.** The solved range's border is flat in these seats, so a tenth of a big blind moves
   many hands. The share of hands that move in first (x4), against solid players and against unknown ones,
   by the one hand alone and now:
@@ -2224,7 +2224,8 @@ tables that come with the page. Nothing is solved there, so the answer is on the
   ("A8o here: all-in with 12bb or less, raise with 15bb or more"). Then the whole range of the spot, in the
   chart and in words ("22+, A2s+, K9s+, Q9s+, J9s+, T8s+, 98s, A2o+, KTo+, QJo"); a table of how wide every
   seat plays at every stack, in hands out of 100, where a tap on a number goes to that seat and stack (for
-  a call: by the seat the all-in came from); and seven rules of thumb.
+  a call: by the seat the all-in came from; in a wide window the table sits under the choices, so the
+  chart beside it shows the hands at once); and seven rules of thumb.
 - **Where the answers come from.** `guide/six/quick.js`, made by `tools/build_spin6_quick.js`: the coach's
   own answer to all 169 hands at a table at which every player has the same stack. One table for each of
   495 decisions (the wheels by what they pay: x4 and x8, x6, x10 and x20; the two kinds of table; two to
@@ -2947,7 +2948,7 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 621 checks); at twenty-one of them all
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 633 checks); at twenty-one of them all
   169 answers on the page are compared with the coach asked directly, and at fifteen more the quick tab's. Twelve of the checks take a player
   off the table while a line is on the page (a named seat that stays before the user, one that ends up
   behind, the named player himself, two all-ins, a raise with its caller, a seat that was never tapped).
@@ -2959,7 +2960,7 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   three parts to seven, and that what is counted for the blinds to come is the table's figure for the
   seat, the table size and the stack, times what a big blind is worth there, less by the share of play
   for chips among the other players, and nothing anywhere else.
-- **Page 13**, in the same browser run (106 of the checks). The wheel: each wheel's chips and first
+- **Page 13**, in the same browser run (108 of the checks). The wheel: each wheel's chips and first
   level, the line that names them, a table with a player out left as it is, stacks that were set or that
   the blinds have gone over staying as they are, a recorded x20 game, and a table kept by an earlier page
   (six stacks of 15 at a x10 wheel follow the wheel once; a table of three, or one with other stacks, does
@@ -2968,11 +2969,12 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   either way, an all-in only for it, a fold all the same); a fifth against unknown players, six tenths
   with one unknown player of two, nothing with one player of two who plays for chips or against a table
   that does; nothing in the small blind, three hands from the big blind, heads-up or with 15bb; an amount
-  under half a hundredth written to the thousandth; the notes. The drill's spots: each choice deals
+  under half a hundredth written to the thousandth, and one under half a thousandth in words; the notes.
+  The drill's spots: each choice deals
   only its kind (a call or fold; a raise in front, with its three plays and a call that has no price;
   one player more than there are prizes; the small blind first in or heads-up), the coach's play is the
   right one, each choice and each kind of table keeps a score of its own, and a reload keeps the choice.
-- **The quick tab**, in the same browser run (127 of the checks; `--quick` runs them alone). The two
+- **The quick tab**, in the same browser run (137 of the checks; `--quick` runs them alone). The two
   tabs, and that each shows its own view; the cards by the buttons, the keys and the chart; Next hand
   and the key N round the table to the big blind, where the tab asks who moved all-in and shows no chart
   until a seat is tapped; fewer players, with the seats keeping their names; fifteen spots set through
@@ -2982,8 +2984,12 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   raise with 3bb read as the all-in; heads-up the same chart for every wheel; the table of widths and a
   tap on a number; that nothing of the table view's is written (its choices, a game being recorded and
   its hands, the kept games), that a reload comes back to the tab as it was, and that back at the table
-  view the hand and its answer are as they were; windows 390 and 320 wide, and the answer staying under
-  the bar while the page is scrolled. `tests/test_six.py` asks 30 of the 4,540 tables again of the coach,
+  view the hand and its answer are as they were; a game that ends in a second window while this one is
+  in the quick tab; windows 390 and 320 wide, the answer staying under
+  the bar while the page is scrolled, and at both widths the five seats of "Who moved all-in?" in one
+  row (in the table view too), nothing cut in the table of widths ("100" and the seats' names among
+  it), the names in a column of their own and each number in the middle of its cell.
+  `tests/test_six.py` asks 30 of the 4,540 tables again of the coach,
   so tables that have gone stale after a change to the coach fail (`build_spin6_quick.js --check`).
 - **The recorder**, in the same browser run: two games recorded through the buttons from "Record a game"
   to the place (the wheel set after the start, what was played, a hand that goes on, a hand without cards,
@@ -3026,7 +3032,15 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   must hold its choices, and no tap there may change the table view's table or its record. Three runs
   on that page, one on the one-file page and one with two windows: 1,846 taps, 614 of them in the quick
   tab, 23 games finished, 119 recorded answers asked again, each the coach's, 100 players taken off,
-  none failed.
+  none failed. After the corrections to the table of widths a run with two windows stopped at a line the
+  tool took for the page's: a game had ended in one window while the other was in the quick tab, where
+  the line under the bar is out of sight and keeps its words until the table view draws it again. The
+  page was right and the tool's rule was not: it now holds that the line is out of sight in the quick
+  tab, and the page's own check takes that way back (two windows, the game ended in the other one: no
+  line in sight, and at the table view no game being recorded and the game kept). Three runs on the
+  corrected page, that one again among them, two with two windows and two on the one-file page: 1,816
+  taps, 624 of them in the quick tab, 14 games finished, 102 recorded answers asked again, each the
+  coach's, 78 players taken off, none failed.
 - **The blinds.** The list was read level by level off GGPoker's table as printed in 2022 and off the
   other site's table of today (both are pictures). The tests take a starting stack through twelve levels
   to the tenth of a big blind, every wheel's first level, stacks between two levels, deeper than a game

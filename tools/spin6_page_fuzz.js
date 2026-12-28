@@ -56,6 +56,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
               owed: window.MenloSix.owed(), asking: window.MenloSix.asks(), slab: !!document.querySelector("#answer .slab.asking"), whom: document.querySelectorAll("#answer .whom button[data-who]").length,
               played: !!document.querySelector(".played:not(.view) .chip"),
               text: window.MenloSix.text(), bar: document.querySelector("#rec").innerText.replace(/\s+/g, " ").trim(), drill: document.querySelector("#btn-drill").innerText.trim(),
+              recShown: getComputedStyle(document.querySelector("#rec")).display !== "none" && !!document.querySelector("#rec").innerText.trim(),
               odd: (document.querySelector("#guide").innerText.match(/undefined|NaN|\[object|null/) || [null])[0],
               wide: document.documentElement.scrollWidth - window.innerWidth,
               quick: JSON.parse(JSON.stringify(window.MenloSix.quick())), qstore: get("menlo.six.quick.v1"),
@@ -135,7 +136,12 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       if (!q.on && !/^(Recording hand \d+|How did the game end)/i.test(s.bar)) fail("recording, and the line under the bar says: " + s.bar.slice(0, 60));
       const want = rec.cur.hands.length + 1;
       if (!q.on && /^Recording hand/.test(s.bar) && !new RegExp("^Recording hand " + want + " ").test(s.bar)) fail("the line counts hand " + s.bar.slice(0, 20) + ", the record has " + rec.cur.hands.length);
-    } else if (/^Recording|How did the game end/i.test(s.bar)) fail("not recording, and the line under the bar says: " + s.bar.slice(0, 60));
+    } else if (!q.on && /^Recording|How did the game end/i.test(s.bar)) fail("not recording, and the line under the bar says: " + s.bar.slice(0, 60));
+    /* (In the quick tab the line under the bar is out of sight and is not drawn: after a game has ended in another
+       window it still holds the words it had, until the table view is back and draws it again.  That it is out
+       of sight there is held above, with the one view at a time; that it is right on the way back, by the
+       page's own check of the quick tab.) */
+    if (q.on && s.recShown) fail("in the quick tab, and the line under the bar is in sight");
     /* the kept games are a file by the record's rules, and the file's text is theirs */
     let file = null;
     try { file = JSON.parse(s.text); } catch (e) { fail("the file's text does not parse: " + e.message); }

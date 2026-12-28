@@ -330,7 +330,7 @@ back to page 11 with a game of page 12 in the store (page 11's `record.js`
 read such a game in Node, no more).
 
 Page 13 was asked for in the Menlo Gaming session on 28 December 2026, in
-two steps. Its first commit (aadce54: the wheel sets the starting stacks,
+three steps. Its first commit (aadce54: the wheel sets the starting stacks,
 the drill's "Spots", the blinds to come counted for a short stack first in,
 with seven tenths of them against players of unknown kind) was staged by
 that session as `/opt/menlo-guide.new_aadce54`. Within the hour this
@@ -338,9 +338,24 @@ session asked for a hold: whole games at tables where half the players call
 for chips had come back against the seven tenths. By that session's word
 the folder stayed staged and aadce54 was never served.
 
-The page that replaces it is the next commit on the branch ("Page 13: the
-quick tab ..."; its hash and the sha256 of its files were sent with the
-request). It is still page 13 (`const PAGE = 13`, `?v=13` marks) and has
+The page that replaces it came in two commits the same evening. 52508f3
+("Page 13: the quick tab ...") was sent with the sha256 of its 24 files and
+held within minutes, before anything was staged: the numbers in the quick
+tab's table of widths were left-aligned, and in a wide window the table sat
+below the chart, out of sight. That session went on with its preview of
+52508f3 meanwhile and reported: all 24 names and hashes equal to the list
+from a fresh clone, the whole change against aadce54 read, the five cases
+sent with the request passing at phone width, the quick tab drawn in 1,440
+states through its own buttons with nothing amiss, a game being recorded
+untouched by the quick tab, and page 12's files reading this page's store
+without loss. It named three small things, none of them blocking: the
+names' column of the table of widths had no width of its own (a table of
+fixed layout takes its columns from the first row), so "UTG" was cut at 320
+wide; an amount under half a thousandth of a big blind still read "loses
+0.00bb"; and at 320 wide the five seats of "Who moved all-in?" broke into
+two rows. The commit after it ("Quick tab: the table of widths ...")
+corrects all five in two files (`six/six.js`, `six/six.css`) and is the one
+asked for. It is still page 13 (`const PAGE = 13`, `?v=13` marks) and has
 24 files: against page 12 four are changed (`index.html`, `six/six.js`,
 `six/coach.js`, `six/six.css`) and one is new (`six/quick.js`, the quick
 tab's tables, loaded by `index.html` before `six/six.js`). The server needs

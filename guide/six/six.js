@@ -60,8 +60,11 @@
   const prizeWords = (prizes) => prizes.join(", ").replace(/, ([^,]*)$/, " and $1");
   const bbText = (x) => (Math.round(x * 10) / 10) + "bb";
   /* big blinds to the hundredth; an amount that would then read as nothing, to the thousandth */
-  const fig = (x) => { const a = Math.abs(x); return a.toFixed(a < 0.005 && a >= 0.0005 ? 3 : 2); };
-  const signed = (x) => (x >= 0 ? "+" : "&minus;") + fig(x) + "bb";
+  /* an amount in big blinds: to the hundredth; under half a hundredth to the thousandth; under half a thousandth in
+     words, so that no play "loses 0.00bb" (with its sign the same amount is "0.000") */
+  const hair = (x) => x !== 0 && Math.abs(x) < 0.0005;
+  const fig = (x) => { const a = Math.abs(x); return hair(x) ? "less than 0.001" : a.toFixed(a < 0.005 && a >= 0.0005 ? 3 : 2); };
+  const signed = (x) => (x >= 0 ? "+" : "&minus;") + (hair(x) ? "0.000" : fig(x)) + "bb";
   const names = (st) => G.seatNames(st.n);
   const handName = (h) => C.HANDS[h];
   const weight = (h) => (h % 14 === 0 ? 6 : Math.floor(h / 13) < h % 13 ? 4 : 12);
@@ -1841,8 +1844,11 @@
       <p class="hint">Every answer here is the table view's answer at a table where all stacks are the same, worked out beforehand. On the 649 decisions of 44 real games that it has a table for, read at the stack in play, it gave the table view's play 19 times in 20. A study aid, like the rest of the page.</p></div>`;
   }
   function quickHtml(q) {
-    return `<div class="cols"><div class="col left">${quickInputs(q)}${quickRules()}</div>
-      <div class="col right"><div class="qans" aria-live="polite">${quickSlab(q)}</div>${quickChart(q)}${quickWidths(q)}</div></div>`;
+    /* The table of widths is in the left column: in a wide window that column scrolls with the page while the
+       answer and the chart stay in sight, so a tap on a number shows its hands at once.  On a phone the parts
+       come in the order of their classes (answer, choices, chart, widths, rules), wherever they are here. */
+    return `<div class="cols"><div class="col left">${quickInputs(q)}${quickWidths(q)}${quickRules()}</div>
+      <div class="col right"><div class="qans" aria-live="polite">${quickSlab(q)}</div>${quickChart(q)}</div></div>`;
   }
   let tabsDrawn = null;
   function drawTabs() {
@@ -1942,6 +1948,6 @@
   }
   window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C,
                      set(patch) { Object.assign(state, patch); if (Array.isArray(patch.who) && patch.who.length && !("named" in patch)) nameSeats(state); render(); }, handIndex, asks: () => asks(state), record: () => rec, text: recText, calls: () => planCalls(),
-                     owed: () => owed.map((o) => o.game.id + ":" + o.hand.no), boxes: () => boxes, quick: () => quick, rangeWords};
+                     owed: () => owed.map((o) => o.game.id + ":" + o.hand.no), boxes: () => boxes, quick: () => quick, rangeWords, fig, signed};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

@@ -2004,6 +2004,16 @@ function directCalls(st, size) {
           ok(new RegExp(`(loses|gains) ${want3}bb of prize money`).test(x.why) && new RegExp(`An all-in is worth ?[+\u2212-]${want3}bb`).test(x.facts) && !/0\.00bb/.test(x.why + x.facts),
              `... and it is written to the thousandth (${E.HANDS[tiny]}): ` + x.why + " | " + x.facts);
         }
+        /* under half a thousandth the thousandth is nothing too: the amount is said in words, and with its sign as 0.000 */
+        const figs = await p.evaluate(() => [0.0004, -0.0004, 0.0006, 0.0049, 0.0051, 0.02, -0.25, 0].map((v) => window.MenloSix.fig(v) + " | " + window.MenloSix.signed(v)));
+        ok(JSON.stringify(figs) === JSON.stringify(["less than 0.001 | +0.000bb", "less than 0.001 | &minus;0.000bb", "0.001 | +0.001bb", "0.005 | +0.005bb", "0.01 | +0.01bb", "0.02 | +0.02bb", "0.25 | &minus;0.25bb", "0.00 | +0.00bb"]),
+           "an amount under half a thousandth of a big blind is said in words: " + figs.join("; "));
+        const least = pickHand((d) => d !== 0 && Math.abs(d) < 0.0005);
+        if (least >= 0) {
+          x = await told(least);
+          ok(/(loses|gains) less than 0\.001bb of prize money/.test(x.why) && /An all-in is worth ?[+\u2212-]0\.000bb/.test(x.facts) && !/0\.00bb/.test(x.why + x.facts),
+             `... and on the page (${E.HANDS[least]}): ` + x.why + " | " + x.facts);
+        } else console.log("  (no hand at this table is worth under half a thousandth of a big blind: the page's words for it were not seen)");
       }
       /* whoever the others are, the same is counted; fewer hands move in */
       await put(Object.assign({prof: ["unknown", "unknown", "unknown"]}, hand(E.HANDS[plain])));
@@ -2271,6 +2281,27 @@ function directCalls(st, size) {
       ok(JSON.stringify(after) === JSON.stringify(game) && rec.on && rec.hands === 0, "taps in the quick tab while a game is recorded put no hand away and change nothing of the record: " + JSON.stringify(rec));
       x = await quick(p);
       ok(x.on && x.n === 6 && x.seat === 3 && x.stack === 10 && x.r1 === null, "Reset in the quick tab puts its own choices back, and stays there: " + JSON.stringify(x));
+      /* The page open in a second window, where the game ends while this window is in the quick tab.  The line
+         under the bar is out of sight here and is not drawn, so it still holds its words; back at the table
+         view it is drawn again, and says nothing of a game that is over.  (Random taps in two windows met the
+         old words and took them for the page's.) */
+      const second = await ctx.newPage();
+      second.on("pageerror", (e) => errors.push(e.message));
+      await second.goto(page0);
+      await second.waitForFunction(() => window.MenloSix && window.MenloSix.record().cur && document.querySelector("#quick .qin"), null, {timeout: 120000});
+      await second.click('[data-tab="full"]');
+      await second.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      const strip2 = await says(second, "#rec");
+      await second.click("#btn-drill"); await second.click('#rec [data-rec="place:1"]');
+      await p.waitForFunction(() => !window.MenloSix.record().cur, null, {timeout: 20000});
+      x = await quick(p);
+      ok(/^Recording hand 1 /.test(strip2) && x.on && !(await p.isVisible("#rec")) && await p.isVisible("#quick .qin"),
+         "a game that ends in another window leaves this one in the quick tab, with no line of a game in sight: the other window said " + strip2.slice(0, 40));
+      await p.click('[data-tab="full"]');
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      const strip1 = await says(p, "#rec"), kept1 = await p.evaluate(() => { const r = window.MenloSix.record(); return {cur: !!r.cur, games: r.games.length, place: r.games.length ? r.games[r.games.length - 1].place : null}; });
+      ok(!/Recording hand|How did the game end/i.test(strip1) && !kept1.cur && kept1.games === 1, "... and back at the table view the line is the page's again: no game is being recorded, and the game is kept (" + JSON.stringify(kept1) + "): " + strip1.slice(0, 60));
+      await second.close();
       await ctx.close();
     }
 
@@ -2375,6 +2406,29 @@ function directCalls(st, size) {
       const box = await p.evaluate(() => { const r = document.querySelector("#quick .qans").getBoundingClientRect(), bar = document.getElementById("top").getBoundingClientRect(); return {top: r.top, bar: bar.bottom, y: window.scrollY}; });
       ok(box.y > 300 && Math.abs(box.top - box.bar) <= 2, `scrolled down, the answer stays under the bar (${JSON.stringify(box)})`);
       if (shots) await p.screenshot({path: path.join(shots, `six-quick-${width}.png`), fullPage: true});
+      /* The big blind of six, asked who moved all-in: five seats to tap, and a table of widths that has "100" in it.
+         The seats stay in one row, nothing is cut, the names have a column of their own (a table of fixed layout
+         takes its columns from its first row, the head) and the numbers sit in the middle of theirs. */
+      await p.evaluate(() => window.scrollTo(0, 0));
+      await tap(p, {n: 6}); await tap(p, {kind: "unknown"}); await tap(p, {stack: 10}); await tap(p, {seat: 5});
+      const fit = (root) => p.evaluate((sel) => {
+        const cut = [], middle = (el) => { const r = document.createRange(); r.selectNodeContents(el); const t = r.getBoundingClientRect(), c = el.getBoundingClientRect(); return (t.left + t.right) / 2 - (c.left + c.right) / 2; };
+        for (const el of document.querySelectorAll(`${sel} .qm th, ${sel} .qm td button, ${sel} .whom .chip`)) if (el.scrollWidth > el.clientWidth) cut.push((el.textContent || "").trim());
+        return {cut, cols: Array.from(document.querySelectorAll(`${sel} .qm thead th`)).map((th) => Math.round(th.getBoundingClientRect().width)),
+                seats: Array.from(document.querySelectorAll(`${sel} .whom .chip`)).map((c) => Math.round(c.getBoundingClientRect().top)),
+                texts: Array.from(document.querySelectorAll(`${sel} .qm td button`)).map((b) => b.textContent.trim()),
+                off: Math.max(0, ...Array.from(document.querySelectorAll(`${sel} .qm td button`)).map((b) => Math.abs(middle(b))))};
+      }, root);
+      const f = await fit("#quick");
+      ok(/who moved all-in/i.test(await says(p, "#quick .qans .verb")) && f.seats.length === 5 && new Set(f.seats).size === 1, `in a window ${width} wide the five seats of "Who moved all-in?" stay in one row (${f.seats.join(", ")})`);
+      ok(f.texts.includes("100") && f.texts.length === 50 && f.cut.length === 0, `... and nothing in the table of widths is cut, "100" and the seats' names among it (cut: ${f.cut.join(", ") || "nothing"})`);
+      ok(f.cols.length === 11 && f.cols[0] >= f.cols[1] + 6 && f.off <= 1, `... the names have a column of their own, and a number sits in the middle of its cell (${f.cols[0]} and ${f.cols[1]}px, ${f.off.toFixed(1)}px off)`);
+      /* the table view asks with the same seats: they stay in one row there too */
+      await p.click('[data-tab="full"]');
+      await p.evaluate(() => window.MenloSix.set({seat: 5, line: "allin", who: [4], named: null}));
+      await p.waitForFunction(() => window.MenloSix.asks(), null, {timeout: 20000});
+      const t = await fit("#answer");
+      ok(t.seats.length === 5 && new Set(t.seats).size === 1 && t.cut.length === 0, `... and so do the five seats of the table view's question (${t.seats.join(", ")}; cut: ${t.cut.join(", ") || "nothing"})`);
       await ctx.close();
     }
   }

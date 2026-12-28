@@ -918,11 +918,11 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 621 checks, twenty-one of them all 169 answers against the
+  buttons in a browser (`tools/spin6_page_check.js`, 633 checks, twenty-one of them all 169 answers against the
   coach asked directly and fifteen more the quick tab's chart against the coach at equal stacks; two games
   are recorded through the buttons, and every answer in their file is asked again in Node; `--third`,
-  `--levels`, `--page13` and `--quick` run the recorder's later checks, the blinds', page 13's (106) and the
-  quick tab's (127) alone) and by
+  `--levels`, `--page13` and `--quick` run the recorder's later checks, the blinds', page 13's (108) and the
+  quick tab's (137) alone) and by
   random taps while games are recorded, the quick tab among them (`tools/spin6_page_fuzz.js`; the playbook
   has the runs); the quick tab's tables by a sample asked again of the coach in the tests; the simulator
   by its own check (its hand evaluator against a slow one, dealt
@@ -979,8 +979,15 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     reports it up. Its first commit (aadce54: no quick tab, seven tenths of the blinds to come against
     unknown players) was asked for there on 28 December 2026 and staged; a hold was sent the same hour,
     when the whole games at mixed tables came back against the seven tenths, and that session confirmed
-    it staged and never served. The page that replaces it was asked for with its commit and the hashes
-    of all 24 files (the commit is in `git log`: "Page 13: the quick tab ..."). The Artifact has it.
+    it staged and never served. The page that replaces it was asked for the same evening in two steps:
+    52508f3 ("Page 13: the quick tab ...", with the hashes of all 24 files), held within minutes for
+    corrections, and then the commit after it ("Quick tab: the table of widths ..."), which is the one
+    to go up. The corrections: in the quick tab's table of widths the numbers centred and the names in a
+    column of their own, and in a wide window the table under the choices, so that the chart stays in
+    sight; the five seats of "Who moved all-in?" in one row at 320 wide (the table view's too); an
+    amount under half a thousandth of a big blind in words ("loses less than 0.001bb"). The last three
+    came from that session's preview of 52508f3, in which the five cases sent with the request passed.
+    Neither aadce54 nor 52508f3 was served. The Artifact has the last one.
     Until the foot of the user's page says page 13 they have page 12: no "Quick" tab, every wheel starts
     with 15bb, the drill has no "Spots", and a short stack before its big blind is answered by the one
     hand alone (the button of three with 5bb each moves in with 26% of hands against solid players, where
