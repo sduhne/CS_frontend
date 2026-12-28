@@ -302,6 +302,11 @@ before the user stays said). It was staged beside the live folder on 28
 December 2026 between 06:45:26 and 06:45:42 UTC
 (`/opt/menlo-guide.new_f2f9e3b`), and the staged folder of 705aa4c was
 removed. The owner had been asked and had not answered as this is written.
-Not checked there: the second case (a seat that was never tapped), the page
-signed in on the live address or on a phone, and a swap back to page 11
-with a game of page 12 in the store.
+The second case was tried there afterwards, in a preview of the same file:
+second to act against an all-in (nothing asked, nothing said), the x on the
+cutoff's row, then the seat to the big blind: the page asks, with four
+seats. (With the x on the button's row the order turns by one, the user is
+first to act and the line goes back to "nobody in": that variant does not
+show the fix.) Not checked there: the page signed in on the live address
+or on a phone, and a swap back to page 11 with a game of page 12 in the
+store.

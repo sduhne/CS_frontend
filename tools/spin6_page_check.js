@@ -1541,7 +1541,7 @@ function directCalls(st, size) {
         ok(x.n === 5 && x.seat === 1 && x.named == null && !(await asking(p)), "... a player behind taken off: still the only seat, still not said: " + JSON.stringify([x.seat, x.who, x.named]));
         await tap(p, chip({seat: 4}));
         x = await table(p);
-        ok(x.named == null && (await asking(p)), "... and in the big blind, where five seats can be meant, the page asks: " + JSON.stringify([x.seat, x.line, x.who, x.named]));
+        ok(x.named == null && (await asking(p)), "... and in the big blind of five, where four seats can be meant, the page asks: " + JSON.stringify([x.seat, x.line, x.who, x.named]));
         await ctx.close();
       }
     }
