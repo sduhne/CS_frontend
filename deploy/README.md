@@ -247,11 +247,13 @@ the same redirect, and 401 for the page, `six/six.js`, `six/record.js`,
 `data.js`. A 401 says that the login is asked for, not which page is behind
 it: that the page served is page 11 rests on the hashes. Not checked by
 anybody but the owner: the page signed in on the live address, and on a
-phone. A swap back to page 10 is the two folders moved, on the owner's
-word; the games a browser has recorded stay in that browser, under names
-page 10 does not touch. That session counts nine older copies beside the
-live folder (seven are named above) and removes none without the owner's
-word.
+phone. The owner reported the same day that the live page shows "page 11"
+and that two games had been played with it (on which device was not said;
+the games themselves are in that browser and had not been seen here). A
+swap back to page 10 is the two folders moved, on the owner's word; the
+games a browser has recorded stay in that browser, under names page 10 does
+not touch. That session counts nine older copies beside the live folder
+(seven are named above) and removes none without the owner's word.
 
 Two small things that session noticed, for the next page (neither holds
 this one back). The list of recorded games writes the day in the browser's

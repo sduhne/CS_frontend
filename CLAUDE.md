@@ -656,9 +656,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
   server (page 11: 23 of 23, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
-  (27 December, of page 10: "it shows page 10"; the device was not said, and nothing else was reported; of
-  page 11 nothing has been reported yet, and nobody has tapped "Download the file" or "Copy it" outside
-  headless Chromium). What the browser kept from page 8 is taken
+  (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and that two
+  games had been played with it; the device was not said either time. Whether those two games were
+  recorded is not known here until their file comes: they are in the user's browser, and nobody has
+  tapped "Download the file" or "Copy it" outside headless Chromium). What the browser kept from page 8 is taken
   over once, its Standard players as Unknown; what it kept under page 9 stays as it is. Page 11 uses the
   same choices and keeps its recorded games beside them under names of their own, which the earlier pages
   do not touch: a swap back loses no game.
