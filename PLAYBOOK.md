@@ -1999,10 +1999,17 @@ the other players did. It keeps what is tapped on the page and nothing else.
 - **The hand history is not read yet.** GGPoker lets a player download the hands of their games as text
   files: in PokerCraft, inside the client, choose the game type, the dates and the buy-in, Show, select the
   sessions, Download History. Only the last three months can be downloaded (its help centre, "PokerCraft -
-  Frequently Asked Questions", December 2026). No such file was at hand and its format could not be
-  confirmed from published sources, so no reader was written from memory. A record is made to be matched to one: the game by its start (UTC,
-  with the time zone) and its wheel, a hand by its time, your cards, your seat and the players left. One
-  recorded game and the hand history of the same game are what the reader needs to be built and tested.
+  Frequently Asked Questions", December 2026). The button beside it, "Download Game Summaries", gives
+  another file: a game's number, its buy-in and prize pool, when it started, and the player's place and
+  prize, in seven lines and without a hand. A summary is enough to keep results with no tap on the page,
+  and not enough to review a play. In the Spin and Gold tab the games are taken one at a time (the same
+  help centre, "Spin and Gold tab - Frequently Asked Questions"). No hand history was at hand and its
+  format could not be confirmed from published sources, so no reader was written from memory. A record is
+  made to be matched to one: the game by its start (UTC, with the time zone) and its wheel, a hand by its
+  time, your cards, your seat and the players left. One recorded game and the hand history of the same
+  game are what the reader needs to be built and tested. With the history a game needs no tap while it
+  runs, if the file holds what such files hold (every hand with its stacks, blinds and actions): the
+  first one to come will show.
 - **What a record is not.** It says what the page was asked, not what happened at the table: the stacks
   are what was typed, a hand that was not entered has no cards, a raise in front that was not tapped is
   not in it, and what you played is your word. It has nothing after the flop. It does not read the screen,

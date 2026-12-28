@@ -569,7 +569,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   - The games stay in the user's browser and nowhere else. "Download the file" or "Copy it" in the card
     "Recorded games" is how they reach this session: ask for the file, or the copied text pasted here.
   - When a file comes: save it, run `check FILE --ask`, then `sum` and `hands --other`, then `add FILE` and
-    commit `records/six/games.json` (the user's results are to be kept). Report as a review: the plays that
+    commit `records/six/games.json` (the user's results are to be kept; first read the note on the public
+    repository, four points down). Report as a review: the plays that
     differ from the page's by size, biggest first, and the pattern they share; then the places and prizes
     with the margin `sum` prints.
   - Do not read results into a few games: one game swings by about 1.5 buy-ins, 100 games place the return
@@ -585,7 +586,17 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     not be confirmed, so no reader was written: do not write one from memory. Ask for one recorded game
     and the hand history of the same game, and build and test the reader on those. The user gets it in
     PokerCraft, inside the GGPoker client: the game type, the dates and the buy-in, Show, select the
-    sessions, Download History (text files; only the last three months can be downloaded).
+    sessions, Download History (text files; only the last three months can be downloaded). The button
+    beside it, "Download Game Summaries", gives seven lines a game (its number, buy-in, prize pool, start,
+    the place and the prize) and no hands: enough to keep results without a tap on the page, not enough to
+    review a play. The user sent summaries when the history was asked for (28 December 2026): if that
+    happens again, name the other button. With the history a game needs no tap while it runs: say so when
+    the user finds a game too fast to record.
+  - The repository is public on GitHub (checked on 28 December 2026), and GGPoker's own files carry
+    tournament numbers, amounts and the other players' names. Put none of them into it as they came: keep
+    them in the session, say so to the user, and build a reader's tests on a copy with numbers and names
+    replaced. Whether recorded games go on being kept in `records/six/` was put to the user that day:
+    until they answer, add none.
   - It keeps what is tapped. Nothing that reads the screen, the client or a file while a game runs; a hand
     history is read afterwards, as a review.
   - The first file came on 27 December 2026 by the user's clock (kept in `records/six/games.json`): two x4
@@ -648,7 +659,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   reports from either game.
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
-  the poker client.
+  the poker client. The rule was named to the user once more on 28 December 2026, with the review of the
+  hand history offered in its place: do not say it again. If they ask for help with keeping up while a
+  game runs, the answer is that review, which needs no tap, and the drill between sessions.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 11, this
   page (commit 5a7998b: a game can be recorded, and the blinds; 23 files, `six/record.js` is new), is live
   there since 28 December 2026, 01:45 UTC, on the owner's word in the Menlo Gaming session, which had
