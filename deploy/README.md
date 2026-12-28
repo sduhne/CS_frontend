@@ -97,13 +97,17 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-5a7998b (page 11: a game can be recorded, and the blinds are read off the
-stacks and put up with a button; since 28 December 2026, 01:45 UTC); the
-one before it (page 10, commit 4233171: a player of whom nothing is known
-is taken to ignore the prizes three times in ten, where page 9 took one in
-two; live from 27 December 2026, 13:40 UTC) is kept beside it as
-`/opt/menlo-guide.old_20261228_014531` for a swap back. Earlier copies
-were kept the same way: page 9 (commit fc691e3: the six-player page with
+f2f9e3b (page 12: the page asks who moved all-in, raised or called, a
+player taken off leaves the button where it is, and the blinds clock goes
+by the pace of real games; since 28 December 2026, 13:18 UTC); the one
+before it (page 11, commit 5a7998b: a game can be recorded, and the blinds
+are read off the stacks and put up with a button; live from 28 December
+2026, 01:45 UTC) is kept beside it as
+`/opt/menlo-guide.old_20261228_131757` for a swap back. Earlier copies
+were kept the same way: page 10 (commit 4233171: a player of whom nothing
+is known is taken to ignore the prizes three times in ten, where page 9
+took one in two; live from 27 December 2026, 13:40 UTC) as
+`/opt/menlo-guide.old_20261228_014531`, page 9 (commit fc691e3: the six-player page with
 the kinds of player Unknown, Solid and For chips; live from 26 December
 2026, 22:25 UTC) as `/opt/menlo-guide.old_20261227_134042`, page 8 (commit
 0b21d89: the page for Spin & Gold with six players as `index.html`, the
@@ -264,10 +268,10 @@ into two attributes as it is (`data-rec="open:..."` and `data-gnote`), where
 the record's own check asks only that it is text; only this page writes
 those ids.
 
-Page 12 (commit f2f9e3b) was asked for in the Menlo Gaming session on 28
-December 2026, with the hashes of its 23 files. It is not up as this is
-written: until that session reports the swap, the live page is page 11.
-What it changes: the page asks who moved all-in, raised or called where page
+Page 12 (commit f2f9e3b) went up on 28 December 2026 at 13:17:57 UTC, on
+the owner's word in the Menlo Gaming session ("Go live"). It had been asked
+for there the same day, with the hashes of its 23 files; the last
+paragraph below has the swap. What it changes: the page asks who moved all-in, raised or called where page
 11 answered its own guess (the seat before the player's); a player taken off
 the table leaves the button with the player who has it; the blinds clock
 counts the hands of a level by the pace of the owner's own games; and the
@@ -301,12 +305,26 @@ asks "Who moved all-in?" and answers once it is told; a seat that is still
 before the user stays said). It was staged beside the live folder on 28
 December 2026 between 06:45:26 and 06:45:42 UTC
 (`/opt/menlo-guide.new_f2f9e3b`), and the staged folder of 705aa4c was
-removed. The owner had been asked and had not answered as this is written.
+removed. The owner was asked then.
 The second case was tried there afterwards, in a preview of the same file:
 second to act against an all-in (nothing asked, nothing said), the x on the
 cutoff's row, then the seat to the big blind: the page asks, with four
 seats. (With the x on the button's row the order turns by one, the user is
 first to act and the line goes back to "nobody in": that variant does not
-show the fix.) Not checked there: the page signed in on the live address
-or on a phone, and a swap back to page 11 with a game of page 12 in the
-store.
+show the fix.)
+
+The swap, as that session reported it: its script built and checked the
+staged folder once more and then swapped. Read back on the live folder at
+13:20:28 UTC: `const PAGE = 12`, 23 files, 23 of 23 hashes equal to the
+list for f2f9e3b, and against page 11 exactly the five files changed. Page
+11 is kept as `/opt/menlo-guide.old_20261228_131757` (23 files); a swap
+back is the two folders renamed. From outside, signed out, at 13:18:07
+UTC: 308 for `/poker`; 401 for `/poker/`, for the page's files with their
+`?v=12` marks, for `eq.js` and `three.js`, for `classic.html` with its
+files, and for a wrong login; 200 for the site's front page. Caddy was not
+changed. No staged folder is left, and 705aa4c was never served. This
+session saw the 308 and the 401 from outside at 13:21 UTC, which is all it
+can see without the login. Not checked by anybody: the page signed in on
+the live address or on a phone, which is the owner's to do, and a swap
+back to page 11 with a game of page 12 in the store (page 11's `record.js`
+read such a game in Node, no more).

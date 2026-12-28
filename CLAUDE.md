@@ -764,19 +764,19 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   game runs, the answer is that review, which needs no tap, and the drill between sessions.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`). Page 12, this
   page (commit f2f9e3b: the page asks who it was, a player out leaves the button where it is, the clock by
-  the pace of real games; 23 files, five of them changed), was asked for in the Menlo Gaming session on
-  28 December 2026. Until that session says it is live, the site shows page 11: say so, and that the
-  Artifact has page 12. A first commit (705aa4c) was staged there and held back: that session's preview
-  found the page answering its own guess after a player was taken off mid-hand, and f2f9e3b puts it
-  right. By that session's word f2f9e3b is staged beside the live folder since 28 December, 06:45 UTC
-  (23 of 23 hashes, its own case tried again in a preview) and waits for the owner's word there. Page 11 (commit 5a7998b: a game can be recorded, and the blinds; `six/record.js`
-  was new) is live there since 28 December 2026, 01:45 UTC, on the owner's word in the Menlo Gaming
-  session, which had compared the files (23 of 23), looked at the page in a preview and put the folder
-  beside the live one the day before. If the user's page says page 11, it answers an all-in, a raise or a
-  call as if it came from the seat before theirs until that seat is tapped, and its blinds clock is the
-  harsher one. Page 10 (commit 4233171: Unknown as three in ten; live from 27 December, 13:40 UTC) is
-  kept on the server for a swap back, and so is page 9 (commit fc691e3: the kinds Unknown, Solid and For
-  chips, the drill's "Against"; its Unknown was one in two; live from 26 December, 22:25 UTC). The foot of
+  the pace of real games; 23 files, five of them changed), is live there since 28 December 2026, 13:18 UTC,
+  on the owner's word ("Go live") in the Menlo Gaming session, which had compared the files (23 of 23, read
+  back on the live folder after the swap), read the change and tried the page in a preview. A first commit
+  (705aa4c) was staged there and held back: that session's preview found the page answering its own guess
+  after a player was taken off mid-hand. f2f9e3b puts it right, and 705aa4c was never served. Nobody has yet
+  said how page 12 looks signed in or on a phone: ask the user what the foot of their page says, and whether
+  the question "Who moved all-in?" shows as it should. Page 11 (commit 5a7998b: a game can be recorded, and
+  the blinds; `six/record.js` was new; live from 28 December, 01:45 UTC) is kept on the server for a swap
+  back. If the user's page says page 11 (a copy the browser kept: a reload brings the new one), it answers
+  an all-in, a raise or a call as if it came from the seat before theirs until that seat is tapped, and its
+  blinds clock is the harsher one. Page 10 (commit 4233171: Unknown as three in ten; live from 27 December,
+  13:40 UTC) and page 9 (commit fc691e3: the kinds Unknown, Solid and For chips, the drill's "Against"; its
+  Unknown was one in two; live from 26 December, 22:25 UTC) were kept on the server the same way. The foot of
   the page gives its number. If the user's page says page 10, it has no "Record a game" and no "Blinds up"
   (a copy the browser kept: a reload brings the new one; or a swap back): say so if they look for the
   buttons. If it says page 9, its answers against unknown players are a little tighter near the money as
@@ -784,7 +784,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session, which asks
   the owner. Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 11: 23 of 23, on the live folder after the swap). Nobody but the owner has opened it signed
+  server (page 12: 23 of 23, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
   (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and then the
   file of two games recorded with it, taken with "Download the file"; the device was not said either time,
