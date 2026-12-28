@@ -97,14 +97,18 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-f2f9e3b (page 12: the page asks who moved all-in, raised or called, a
-player taken off leaves the button where it is, and the blinds clock goes
-by the pace of real games; since 28 December 2026, 13:18 UTC); the one
-before it (page 11, commit 5a7998b: a game can be recorded, and the blinds
-are read off the stacks and put up with a button; live from 28 December
-2026, 01:45 UTC) is kept beside it as
-`/opt/menlo-guide.old_20261228_131757` for a swap back. Earlier copies
-were kept the same way: page 10 (commit 4233171: a player of whom nothing
+6d23603 (page 13: a second view, the quick tab, which reads push or fold
+off tables that come with the page; the wheel sets the starting stacks;
+the blinds to come are counted for a short stack first in; since 28
+December 2026, 22:51 UTC); the one before it (page 12, commit f2f9e3b: the
+page asks who moved all-in, raised or called, a player taken off leaves
+the button where it is, and the blinds clock goes by the pace of real
+games; live from 28 December 2026, 13:18 UTC) is kept beside it as
+`/opt/menlo-guide.old_20261228_225116` for a swap back. Earlier copies
+were kept the same way: page 11 (commit 5a7998b: a game can be recorded,
+and the blinds are read off the stacks and put up with a button; live from
+28 December 2026, 01:45 UTC) as `/opt/menlo-guide.old_20261228_131757`,
+page 10 (commit 4233171: a player of whom nothing
 is known is taken to ignore the prizes three times in ten, where page 9
 took one in two; live from 27 December 2026, 13:40 UTC) as
 `/opt/menlo-guide.old_20261228_014531`, page 9 (commit fc691e3: the six-player page with
@@ -353,9 +357,9 @@ names' column of the table of widths had no width of its own (a table of
 fixed layout takes its columns from the first row), so "UTG" was cut at 320
 wide; an amount under half a thousandth of a big blind still read "loses
 0.00bb"; and at 320 wide the five seats of "Who moved all-in?" broke into
-two rows. The commit after it ("Quick tab: the table of widths ...")
-corrects all five in two files (`six/six.js`, `six/six.css`) and is the one
-asked for. It is still page 13 (`const PAGE = 13`, `?v=13` marks) and has
+two rows. The commit after it, 6d23603 ("Quick tab: the table of widths
+..."), corrects all five in two files (`six/six.js`, `six/six.css`) and is
+the one that was asked for and went up. It is still page 13 (`const PAGE = 13`, `?v=13` marks) and has
 24 files: against page 12 four are changed (`index.html`, `six/six.js`,
 `six/coach.js`, `six/six.css`) and one is new (`six/quick.js`, the quick
 tab's tables, loaded by `index.html` before `six/six.js`). The server needs
@@ -371,3 +375,30 @@ swap. Still the owner's own word there: logins and passwords, taking the
 guide down, the landing page's Poker button, and removing the kept old
 copies. So a request from this session is sent only for a commit that has
 passed every check here and is meant to go live.
+
+The swap of page 13, as that session reported it. 6d23603 was fetched
+fresh (the branch's tip, its parent 52508f3): all 24 names and hashes equal
+to the list; against the live page 12 four files changed and one new, 19
+the same. The change against 52508f3 was read whole (two files). In a
+preview of the commit's files: at 320 wide the five seats of "Who moved
+all-in?" in one row, the names' column of the table of widths 34px with
+"UTG" whole, "100" in the first column of numbers uncut, each number within
+a pixel of the middle of its cell; at 1280 wide the table of widths in the
+left column, a tap on a number changing the chart beside it; T6o on the
+button of 4, 4.6 and 6.4bb among solid players reading "loses less than
+0.001bb"; and the quick tab once more in 1,440 states at 375 wide, with the
+plays it had on 52508f3. It went up on 28 December 2026 at 22:51 UTC, under
+the owner's standing word and with no separate one. Read back on the live
+folder a minute later: `const PAGE = 13`, 24 files, 24 of 24 hashes equal
+to the list for 6d23603. Page 12 is kept as
+`/opt/menlo-guide.old_20261228_225116` (23 files, 23 of 23 against the list
+for f2f9e3b); a swap back is the two folders renamed. The staged folder of
+aadce54 was removed, and 52508f3 was never on the server. From outside,
+signed out: 308 for `/poker`; 401 for `/poker/`, for the page's files with
+their `?v=13` marks (`six/quick.js` among them), for `eq.js` and
+`three.js`, for `classic.html` with its files, and for a wrong login; 200
+for the site's front page. Caddy was not changed. This session saw the 308
+and the 401 (for the page and for `six/quick.js`) from outside at 22:52
+UTC, which is all it can see without the login. Not checked by anybody:
+the page signed in on the live address or on a phone, which is the owner's
+to do.

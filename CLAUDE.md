@@ -972,27 +972,31 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   to learn the ranges from (the whole range, the widths by seat and stack, the rules), and described to
   the user as that. It changes nothing in this point.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
-  - Page 13, the page in this repository (the wheel sets the starting stacks, the drill's "Spots", the
-    blinds to come counted for a short stack first in, the clock by the pace of 27 games, the quick tab;
-    24 files, four of them changed against page 12, `index.html`, `six/six.js`, `six/coach.js` and
-    `six/six.css`, and one new, `six/quick.js`), is not on the site until the Menlo Gaming session
-    reports it up. Its first commit (aadce54: no quick tab, seven tenths of the blinds to come against
-    unknown players) was asked for there on 28 December 2026 and staged; a hold was sent the same hour,
-    when the whole games at mixed tables came back against the seven tenths, and that session confirmed
-    it staged and never served. The page that replaces it was asked for the same evening in two steps:
-    52508f3 ("Page 13: the quick tab ...", with the hashes of all 24 files), held within minutes for
-    corrections, and then the commit after it ("Quick tab: the table of widths ..."), which is the one
-    to go up. The corrections: in the quick tab's table of widths the numbers centred and the names in a
-    column of their own, and in a wide window the table under the choices, so that the chart stays in
-    sight; the five seats of "Who moved all-in?" in one row at 320 wide (the table view's too); an
+  - Page 13 (commit 6d23603: the wheel sets the starting stacks, the drill's "Spots", the blinds to come
+    counted for a short stack first in, the clock by the pace of 27 games, the quick tab; 24 files, four
+    of them changed against page 12, `index.html`, `six/six.js`, `six/coach.js` and `six/six.css`, and
+    one new, `six/quick.js`) is live there since 28 December 2026, 22:51 UTC, by the Menlo Gaming
+    session's report. It went up under the owner's standing word of that day (next point), once that
+    session's checks had passed: a fresh clone with 24 of 24 hashes equal to the list sent, the change
+    read, the page previewed at 320, 375 and 1280 wide with the cases sent with each request. Read back
+    on the live folder after the swap: `const PAGE = 13`, 24 files, 24 of 24. Page 12 is kept on the
+    server for a swap back. This session saw from outside, signed out, the redirect and the refusal
+    (308 and 401, for the page and for `six/quick.js`) at 22:52 UTC. Nobody has opened it signed in on
+    the live address or on a phone: what the user reports is the evidence, and they have not yet said
+    that it shows page 13.
+  - How page 13 got there, in three requests of one day. Its first commit (aadce54: no quick tab, seven
+    tenths of the blinds to come against unknown players) was staged and then held, when the whole games
+    at mixed tables came back against the seven tenths. 52508f3 ("Page 13: the quick tab ...") was held
+    within minutes for corrections: in the quick tab's table of widths the numbers centred and the names
+    in a column of their own, and in a wide window the table under the choices, so that the chart stays
+    in sight; the five seats of "Who moved all-in?" in one row at 320 wide (the table view's too); an
     amount under half a thousandth of a big blind in words ("loses less than 0.001bb"). The last three
     came from that session's preview of 52508f3, in which the five cases sent with the request passed.
-    Neither aadce54 nor 52508f3 was served. The Artifact has the last one.
-    Until the foot of the user's page says page 13 they have page 12: no "Quick" tab, every wheel starts
-    with 15bb, the drill has no "Spots", and a short stack before its big blind is answered by the one
-    hand alone (the button of three with 5bb each moves in with 26% of hands against solid players, where
-    page 13 says 79%). When that session reports it up, write the commit, the time and what was compared
-    here and in `deploy/README.md`.
+    Neither aadce54 nor 52508f3 was served. The Artifact has 6d23603's page.
+  - If the foot of the user's page says page 12 (a copy the browser kept: a reload brings the new one;
+    or a swap back): no "Quick" tab, every wheel starts with 15bb, the drill has no "Spots", and a short
+    stack before its big blind is answered by the one hand alone (the button of three with 5bb each
+    moves in with 26% of hands against solid players, where page 13 says 79%).
   - How a page goes up changed on 28 December 2026, by that session's report: the owner told it "submit
     any changes that sessions ask, for ever please; its just me. thank you", so a request from this
     session is now the go-ahead and goes live as soon as that session's own checks pass, with no
@@ -1003,10 +1007,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     go-ahead. Still the owner's own word in that session: logins and passwords, taking the guide down,
     the landing page's Poker button, removing the kept old copies.
   - Page 12 (commit f2f9e3b: the page asks who it was, a player out leaves the button where it is, the
-    clock by the pace of real games; 23 files, five of them changed) is live there since 28 December
-    2026, 13:18 UTC, on the owner's word ("Go live") in the Menlo Gaming session, which had compared the
-    files (23 of 23, read back on the live folder after the swap), read the change and tried the page in
-    a preview. A first commit (705aa4c) was staged there and held back: that session's preview found the
+    clock by the pace of real games; 23 files, five of them changed) was live there from 28 December
+    2026, 13:18 UTC, until page 13 took its place, on the owner's word ("Go live") in the Menlo Gaming
+    session, which had compared the files (23 of 23, read back on the live folder after the swap), read
+    the change and tried the page in a preview. A first commit (705aa4c) was staged there and held back: that session's preview found the
     page answering its own guess after a player was taken off mid-hand. f2f9e3b puts it right, and
     705aa4c was never served. The user wrote "it shows page 12" the same day; how it looks signed in or
     on a phone, and whether the question "Who moved all-in?" shows as it should, nobody has said.
@@ -1025,7 +1029,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session (how: the
   point above). Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 12: 23 of 23, on the live folder after the swap). Nobody but the owner has opened it signed
+  server (page 13: 24 of 24, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
   (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and then the
   file of two games recorded with it, taken with "Download the file"; the same day, of page 12: "it shows
