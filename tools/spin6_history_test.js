@@ -513,7 +513,18 @@ test("the other players: the first thing each did in a hand, beside a solid play
                       /13 hands: 12 in both ranges, 1 for chips only, 0 in the solved range only, 0 in neither\./,
                       /First in they moved all-in with 0\.83 times the hands of the solved game, give or take 0\.2\d \(10 all-ins where it has 12\.0; 2 more hands came in with a call or a small raise\)\./,
                       /From the cutoff, the button and the small blind: 0\.57 \(5 against 8\.8\); from the seats before them: 1\.54 \(5 against 3\.3\)\./]) assert.ok(want.test(shown), `${want}\n${shown}`);
-  assert.ok(!/a call needs a better hand than the page says/.test(shown), "two games do not say that a first all-in comes from fewer hands");
+  assert.ok(!/a call needs a better hand|Hands they showed after a first all-in|do not say yet|the page's calls stand/.test(shown), "two games do not say that a first all-in comes from fewer hands");
+  /* where in the solved range the cards lie that were shown: by the coach's own order of the hands at that table */
+  const jack = F1.find((x) => x.no === 7 && x.pos === "HJ"), stacks7 = H.spot(handOf(G1, 7)).stacks;
+  const first7 = C.table({stacks: stacks7, prizes: [2.5, 1.5], profiles: stacks7.map(() => null)}).ask({hero: 1, line: "open"});
+  while (!first7.step(1000)) { /* until it is solved */ }
+  const o7 = first7.answer(), ajo = E.HAND_INDEX.AJo;
+  let better = 0, inRange = 0;
+  for (let k = 0; k < 169; k++) { if (o7.delta[k] > o7.delta[ajo]) better += E.COMBOS[k] / 1326; if (o7.code[k] !== "FOLD") inRange += E.COMBOS[k] / 1326; }
+  assert.ok(near(jack.solid.at, (better + 6 / 1326) / inRange, 1e-9) && jack.solid.at > 0.1 && jack.solid.at < 0.5, `AJo lies in the better half of that range: ${jack.solid.at}`);
+  assert.ok(all.every((x) => (x.cards ? x.solid.at > 0 && x.chips.at > 0 : x.solid.at === null && x.chips.at === null)), "cards that were shown have a place in each range, and only those");
+  const beside = all.find((x) => x.no === 13 && x.pos === "BB" && x.did === "IN");
+  assert.ok(beside.cards === "A6s" && beside.solid.at > 1 && beside.chips.at < 1, `a call for chips alone lies outside the solved range and inside the one for chips: ${JSON.stringify(beside)}`);
   /* without the wheel nothing is counted: the first two hands of a game alone do not say it */
   assert.throws(() => H.field(H.gather(files(["history_1.txt"], {"history_1.txt": (t) => t.split(/\n\n+/).filter((b) => b.trim()).slice(-2).join("\n\n\n") + "\n"})).games[0]), /the wheel is not known/);
 });
@@ -545,9 +556,35 @@ test("the other players, counted: the share of play for chips that fits what the
   const tight = say(opens(30, "IN", "SB", 0.6).concat(opens(70, "OUT", "SB", 0.6), opens(10, "IN", "UTG", 0.2), opens(40, "OUT", "UTG", 0.2)));
   for (const want of [/First in they moved all-in with 0\.57 times the hands of the solved game, give or take 0\.08 \(40 all-ins where it has 70\.0\)\./,
                       /From the cutoff, the button and the small blind: 0\.50 \(30 against 60\.0\); from the seats before them: 1\.00 \(10 against 10\.0\)\./,
-                      /Where a first all-in comes from fewer hands than that, a call needs a better hand than the page says\./]) assert.ok(want.test(tight), `${want}\n${tight}`);
+                      /Whether a call needs a better hand against these players depends on which hands they leave out, and the hands shown do not say yet\./]) assert.ok(want.test(tight), `${want}\n${tight}`);
+  assert.ok(!/Hands they showed after a first all-in/.test(tight), "no hand was shown");
+  /* ... and which hands they leave out, by where the hands they showed lie in the solved range */
+  const showing = (n, at) => opens(n, "IN", "SB", 0.6).map((x, i) => Object.assign(x, {no: i + 1, cards: "A2o", solid: {width: 0.6, plays: true, at: at(i, n)}}));
+  const rest = opens(70, "OUT", "SB", 0.6).concat(opens(10, "IN", "UTG", 0.2), opens(40, "OUT", "UTG", 0.2));
+  const even = (i, n) => (i + 0.5) / n;
+  const l = H.lies(showing(30, even), 0.5);
+  assert.ok(l.n === 30 && near(l.mean, 0.5) && near(l.error, Math.sqrt(1 / 12 / 30)) && near(l.best, 0.25) && l.says === "whole", JSON.stringify(l));
+  assert.strictEqual(H.lies(showing(30, (i, n) => 0.5 * even(i, n)), 0.5).says, "best");
+  assert.strictEqual(H.lies(showing(30, (i, n) => 0.75 * even(i, n)), 0.5).says, "between");
+  assert.strictEqual(H.lies(showing(7, even), 0.5).says, null, "seven hands do not say it");
+  assert.strictEqual(H.lies(showing(30, even), 1).says, null, "players who move in as often as the solved game leave nothing out");
+  assert.ok(near(H.lies(showing(30, even), 1.4).best, 0.5), "more all-ins than the solved game: its whole range at most");
+  assert.deepStrictEqual(H.lies(opens(30, "IN", "SB", 0.6), 0.5), {n: 0, mean: null, error: null, best: null, says: null});
+  assert.strictEqual(H.lies(showing(30, even).map((x) => Object.assign(x, {did: "OUT"})), 0.5).n, 0, "only the hands of an all-in count");
+  const whole = say(showing(30, even).concat(rest));
+  for (const want of [/Hands they showed after a first all-in from those three seats: 30, at 0\.50 of the solved range on average \(0 is its best hand, 1 its last\)\. The whole range would give 0\.50, give or take 0\.05; its best 0\.50 alone, 0\.25\./,
+                      /So they move in less often, but not only with better hands: an all-in from them is about the solved range, and the page's calls stand\./]) assert.ok(want.test(whole), `${want}\n${whole}`);
+  const best = say(showing(30, (i, n) => 0.5 * even(i, n)).concat(rest));
+  assert.ok(/at 0\.25 of the solved range on average/.test(best) && /So the hands they leave out are the weakest: against their first all-in a call needs a better hand than the page says\./.test(best), best);
+  const between = say(showing(30, (i, n) => 0.75 * even(i, n)).concat(rest));
+  assert.ok(/at 0\.38 of the solved range on average/.test(between) && /a call the page marks close is a fold\./.test(between), between);
+  const seven = say(showing(7, even).concat(opens(23, "IN", "SB", 0.6), rest));
+  assert.ok(/Hands they showed after a first all-in from those three seats: 7, at 0\.50/.test(seven) && /the hands shown do not say yet\./.test(seven), seven);
+  /* one seat only: the count is of all first all-ins */
+  const one = say(showing(30, even).concat(opens(70, "OUT", "SB", 0.6)));
+  assert.ok(/Hands they showed after a first all-in: 30, at 0\.50/.test(one) && /the page's calls stand/.test(one), one);
   const asSolved = say(opens(60, "IN", "SB", 0.6).concat(opens(40, "OUT", "SB", 0.6)));
-  assert.ok(/First in they moved all-in with 1\.00 times/.test(asSolved) && !/a call needs a better hand/.test(asSolved) && !/From the cutoff/.test(asSolved), asSolved);
+  assert.ok(/First in they moved all-in with 1\.00 times/.test(asSolved) && !/a call needs a better hand/.test(asSolved) && !/From the cutoff/.test(asSolved) && !/Hands they showed/.test(asSolved), asSolved);
   /* the cards that were shown, by the two ranges */
   const cards = say([["AA", true, true], ["K2o", false, true], ["J9s", true, false], ["72o", false, false]].map(([c, a, b], i) =>
     Object.assign(some(1, "IN", 0.1, 0.3)[0], {no: i + 1, cards: c, solid: {width: 0.1, plays: a}, chips: {width: 0.3, plays: b}})).concat(some(1, "OUT", 0.1, 0.3, {cards: "QQ"})));

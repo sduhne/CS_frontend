@@ -586,9 +586,10 @@ const noWheel = (g) => new Error(`tournament ${g.tournament}: the wheel is not k
    With how wide a solid player plays there (the solved game, with the prizes) and how wide a player who plays
    for chips (the same table solved for chips alone), and, where his cards were shown, whether they are in the
    one range and in the other.  Heads-up the two games are one game, and nothing is counted.
-   -> [{no, n, pos, stack, line, told, did, cards, near, solid: {width, plays}, chips: {width, plays}}]
+   -> [{no, n, pos, stack, line, told, did, cards, near, solid: {width, plays, at}, chips: {width, plays, at}}]
       did: "IN" (all-in, or the call of one), "OUT" (a fold), "OTHER" (first in, a call or a small raise)
-      near: at most two players had to go before the prizes */
+      near: at most two players had to go before the prizes
+      at: where in the range the cards lie that were shown, 0 its best hand and 1 its last (more: outside it) */
 function field(g, say) {
   if (!g.game) throw noWheel(g);
   const {E, C} = Games.coach(), paid = K.GAMES[g.game].prizes.length, out = [];
@@ -606,9 +607,12 @@ function field(g, say) {
       forChips = forChips || C.table({stacks: s.stacks, prizes: [1], profiles: s.stacks.map(() => null)});
       const chips = answer(forChips), x = s.hand ? E.HAND_INDEX[s.hand] : -1;
       const read = (o) => {
-        let width = 0;
-        for (let k = 0; k < 169; k++) if (o.code[k] !== "FOLD") width += E.COMBOS[k] / 1326;
-        return {width, plays: x < 0 ? null : o.code[x] !== "FOLD"};
+        let width = 0, above = 0;
+        for (let k = 0; k < 169; k++) {
+          if (o.code[k] !== "FOLD") width += E.COMBOS[k] / 1326;
+          if (x >= 0 && o.delta[k] > o.delta[x]) above += E.COMBOS[k] / 1326;
+        }
+        return {width, plays: x < 0 ? null : o.code[x] !== "FOLD", at: x < 0 || width < 1e-9 ? null : (above + E.COMBOS[x] / 2652) / width};
       };
       out.push({no: i + 1, n: s.n, pos: s.pos, stack: s.stacks[s.seat], line: d.line, told: before(s, d), cards: s.hand, near: s.n <= paid + 2,
                 did: d.did === "FOLD" ? "OUT" : d.line === "open" && d.did !== "ALLIN" ? "OTHER" : "IN", solid: read(solid), chips: read(chips)});
@@ -648,6 +652,22 @@ function width(spots) {
     solid += x.solid.width; v += x.solid.width * (1 - x.solid.width);
   }
   return solid > 1e-9 ? {inn, other, solid, ratio: inn / solid, error: Math.sqrt(v) / solid} : null;
+}
+
+/* Which hands players leave out who move in first less often than the solved game: the hands they showed
+   after a first all-in, by where they lie in the solved range of their spot (at: 0 its best hand, 1 its last).
+   Had they held all of that range and moved in only some of the time, the hands lie at 0.5 on average; had they
+   left out its weakest hands, at half of ratio (how often they moved in, as a share of the solved game).
+   -> {n, mean, error, best, says}.  error: what chance does to the mean of n hands drawn from the whole range.
+   says: "whole" or "best" where the hands fit the one and not the other (twice the error, eight hands or
+   more), "between" where they fit neither, null where they do not tell. */
+const FLAT = Math.sqrt(1 / 12);
+function lies(spots, ratio) {
+  const at = spots.filter((x) => x.line === "open" && x.did === "IN" && x.solid.at != null).map((x) => x.solid.at);
+  if (!at.length) return {n: 0, mean: null, error: null, best: null, says: null};
+  const n = at.length, mean = sum(at) / n, error = FLAT / Math.sqrt(n), part = Math.min(1, ratio), best = part / 2;
+  const whole = mean >= 0.5 - 2 * error, top = mean <= best + 2 * part * error;
+  return {n, mean, error, best, says: n < 8 || (whole && top) ? null : whole ? "whole" : top ? "best" : "between"};
 }
 
 /* ---------- a recorded game beside the hands ---------- */
@@ -879,7 +899,18 @@ function showField(games, lists) {
     out.push("", `  First in they moved all-in with ${first.ratio.toFixed(2)} times the hands of the solved game, give or take ${first.error.toFixed(2)} (${first.inn} all-ins where it has ${first.solid.toFixed(1)}` +
                  (first.other ? `; ${plural(first.other, "more hand")} came in with a call or a small raise` : "") + ").");
     if (late && early) out.push(`  From the cutoff, the button and the small blind: ${of(late)}; from the seats before them: ${of(early)}.`);
-    if (first.ratio + 2 * first.error < 1) out.push("  The page prices a call against the solved range. Where a first all-in comes from fewer hands than that, a call needs a better hand than the page says.");
+    /* fewer all-ins than the solved game: the hands that were shown say whether the weakest hands are the ones left out */
+    const few = late && early && late.ratio + 2 * late.error < 1 ? {w: late, spots: opens.filter((x) => LATE.has(x.pos)), where: " from those three seats"} :
+                first.ratio + 2 * first.error < 1 ? {w: first, spots: opens, where: ""} : null;
+    if (few) {
+      const s = lies(few.spots, few.w.ratio);
+      if (s.n) out.push(`  Hands they showed after a first all-in${few.where}: ${s.n}, at ${s.mean.toFixed(2)} of the solved range on average (0 is its best hand, 1 its last). ` +
+                        `The whole range would give 0.50, give or take ${s.error.toFixed(2)}; its best ${Math.min(1, few.w.ratio).toFixed(2)} alone, ${s.best.toFixed(2)}.`);
+      out.push(s.says === "whole" ? "  So they move in less often, but not only with better hands: an all-in from them is about the solved range, and the page's calls stand." :
+               s.says === "best" ? "  So the hands they leave out are the weakest: against their first all-in a call needs a better hand than the page says." :
+               s.says === "between" ? "  So they leave out more weak hands than strong ones, but not only weak ones: against their first all-in a call the page marks close is a fold." :
+               "  The page prices a call against the solved range. Whether a call needs a better hand against these players depends on which hands they leave out, and the hands shown do not say yet.");
+    }
   }
   const shown = [];
   let both = 0, chips = 0, solid = 0, neither = 0;
@@ -955,7 +986,7 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {chart, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, tally, width, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
+module.exports = {chart, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, tally, width, lies, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
                   showHands, showReview, showRecord, showField, showPace, KINDS};
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
