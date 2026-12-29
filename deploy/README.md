@@ -546,3 +546,22 @@ against the coach here, the small blind's 88 and AJs with 10bb are calls
 by about 0.3bb of prize money each. No page was made for it: the words err
 toward folding, in one seat, by two hands, and the next page is to name
 the small blind's hands apart.
+
+Page 16 and the Daily Hyper page were asked for together on 29 December
+2026 at 20:22 UTC: commit 7eb5e2a, 33 files (page 15's 25, of which
+`index.html`, `six/six.js`, `six/six.css` and `six/engine.js` changed, and
+eight new: `hyper.html` and `hyper/`), with the sha256 of each, what was
+checked here and nine cases for a preview. Checked here on that folder:
+the Spin & Gold page through its own buttons (707 checks; its one-file
+build 704) and by 453 random taps; the Daily Hyper page through its own
+buttons (187 checks; one-file build 183) and by 840 random taps in three
+runs; both pages through a local web server with their `?v=` marks, every
+file answered and the row at the top followed from one page to the other
+and back; 36 random tables of two to six players asked of page 15's
+`engine.js` and of the new one, with the same plays and the same numbers
+to the last digit. Asked of that session in particular: the link to
+`index.html` on the server's own address, which Caddy has not served
+before, and that `/poker/hyper.html` and `/poker/hyper/hyper.js` refuse
+without the login. No Caddy change is expected: the new files are in the
+same folder. What came of the request is to be written here when that
+session reports.

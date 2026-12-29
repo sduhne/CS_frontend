@@ -3519,8 +3519,8 @@ node tools/hyper_history.js pace   FILE...   # the levels by the clock, hands a 
   in Python (`poker_coach/icm.py`).
 - **The page** through its own buttons in a browser (`tools/hyper_page_check.js`, 187 checks): every line,
   tables of two to nine players, stages, typed numbers, kinds of player, the blinds, next hand, a player out,
-  what the browser keeps, windows 320 and 390 wide. At 30 of them all 169 answers on the page are the coach's
-  asked directly; at 14 the quick view's chart is the coach's answer at equal stacks; each of the rules' 24
+  what the browser keeps, windows 320 and 390 wide. At 35 of them all 169 answers on the page are the coach's
+  asked directly; at 13 the quick view's chart is the coach's answer at equal stacks; each of the rules' 24
   lines of hands is held to the coach.
 - **Random taps** (`tools/hyper_page_fuzz.js`): taps at random on everything the page offers in its three
   views, numbers typed into its fields, keys and reloads. After every tap the page is held to its rules (one

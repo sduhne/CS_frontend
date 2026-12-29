@@ -484,6 +484,12 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   decision), against the exact short-stack tables, the prize model against every order of finish and against
   `poker_coach/icm.py`; the page through its own buttons (187 checks) and by random taps; the reader on 208
   real hands and by 15 tests on two tournaments made by hand. Numbers in the playbook.
+- **On the site.** The page is `hyper.html` in the folder menlo.bet/poker serves, so its address is
+  menlo.bet/poker/hyper.html, behind the same login; the row at the top of the Spin & Gold page leads to it.
+  It was asked for on 29 December 2026, 20:22 UTC, together with page 16 of the Spin & Gold page (commit
+  7eb5e2a, 33 files: "On the site" in the Spin & Gold section has the request and what came of it). Until
+  that section says it is live, tell the user to use the Artifact ("Menlo Hyper: GGPoker Daily Hyper",
+  created the same day; the Spin & Gold Artifact has page 16). The foot of the page says "page 1".
 - **Limits.** Places paid and the prizes are guesses until a lobby is seen. The prize model knows this hand
   only, and nothing is counted for the blinds to come. Unknown's share is another game's. First in with 9 to
   12bb is all-in or fold and the small raise starts at 13, so a seat plays more hands with 15bb than with 12.
@@ -1140,6 +1146,26 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   to learn the ranges from (the whole range, the widths by seat and stack, the rules), and described to
   the user as that. It changes nothing in this point.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
+  - Page 16 (commit 7eb5e2a; 33 files: page 15's 25, four of them changed, `index.html`, `six/six.js`,
+    `six/six.css` and `six/engine.js`, and eight new, `hyper.html` and the seven files of `hyper/`) was
+    asked for on 29 December 2026, 20:22 UTC, with the hashes of its files, what was checked here and
+    nine cases to try in a preview. The request is the go-ahead ("How a page goes up changed", below),
+    and the user was told so in the same turn. Whether it is live is not known until that session
+    reports: until this point says so, page 15 is what the site serves.
+    - What page 16 is. No answer changes. A row at the top names the guide's two games and leads to
+      the Daily Hyper page (the section above), which has the same row back. A fault of pages 14 and
+      15 is put right: the rules tab's style for a rule (a grid with a column for the number) also
+      caught the sentence under "If the hand goes on", the one under the blinds clock and the drill's
+      sentences in the table view, and set each in a column one word wide. If the user says those
+      sentences look broken on page 14 or 15, this is why, and page 16 has them as paragraphs. And
+      `six/engine.js` now also solves tables of two to nine players with an ante, for the new page:
+      36 random tables of two to six players asked of page 15's engine and of the new one gave the
+      same 169 plays and the same numbers to the last digit.
+    - What the browser keeps: the same names as page 15, so a swap back loses nothing. The Daily
+      Hyper page keeps two names of its own, which no other page reads.
+    - A first try of the row gave it the class of the card of recorded games, whose rows then ran
+      off the side at a phone's width; the page's own check found it, and that commit (33c3d55) was
+      never asked for.
   - Page 15 (commit 979b0c3: words alone, in answer to that session's two remarks on page 14: the first
     mistake, rule 3 and the quick tab's third rule of thumb say whose hands a line of calls is, and rule
     5 what its 44 counts; 25 files, three of them changed against page 14, `index.html`, `six/six.js`
