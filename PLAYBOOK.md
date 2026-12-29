@@ -3507,11 +3507,16 @@ node tools/hyper_history.js pace   FILE...   # the levels by the clock, hands a 
   |---|---|---|---|
   | Three to five players on chips, 5 to 8bb (3) | 43 | 0.0004 to 0.0007bb | up to 0.4% |
   | Six players on chips: 4, 6, 10 and 15bb, two with unequal stacks (6) | 240 | 0.0007 to 0.0018bb | up to 1.4% |
+  | Eight players on chips, 8bb each (1) | 91 | 0.0012bb | 0.7% |
   | Final tables of three to five players, unequal stacks (3) | 43 | 0.0000 to 0.0002bb | none |
-  | A final table of six, 10bb each (1) | 40 | 0.0002bb | 0.02% |
+  | Final tables of six: 10bb each, 6bb each, two with unequal stacks (4) | 160 | 0.0002 to 0.0003bb | up to 0.1% |
 
-  The worst single decision gives up 0.009bb. Where the two differ most in hands is the small blind first in,
-  as on the Spin & Gold page.
+  Seventeen tables, 577 decisions. By kind of decision: first in 0.0009bb (75 decisions), against one all-in
+  0.0006bb (216), against two 0.0010bb (286). The worst single decision gives up 0.009bb. Where the two
+  differ most in hands is the small blind first in, as on the Spin & Gold page: at one final table of six
+  the page moves in there with 70% of hands where the exact solver has 59%. Those hands are worth about two
+  hundredths of a big blind either way by the exact numbers, every one of them inside the band the page
+  marks close.
 - **The exact short-stack tables** (`poker_coach/data/short.json`: equal stacks, a big blind ante, dealt
   cards): 0.0009bb a decision at six players and at nine.
 - **The prize model**: last tables against every order of finish (30 tables, to a hundred-thousandth of the

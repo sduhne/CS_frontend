@@ -480,7 +480,7 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   limp with `limpers`, re_allin; no `tour`: chips). For the quick view every stack is the stack in play and
   the tournament is `G.stageTour(stage, players)`. If Node says the same, the cause is in the solver or the
   coach; if not, in `guide/hyper/hyper.js`, or `guide/hyper/quick.js` is stale (`--check`).
-- **Checked**: the solver against the exact one with antes and prizes (13 tables so far, at most 0.002bb a
+- **Checked**: the solver against the exact one with antes and prizes (17 tables, at most 0.002bb a
   decision), against the exact short-stack tables, the prize model against every order of finish and against
   `poker_coach/icm.py`; the page through its own buttons (208 checks) and by random taps; the reader on 208
   real hands and by 15 tests on two tournaments made by hand. Numbers in the playbook.
