@@ -1037,6 +1037,17 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   to learn the ranges from (the whole range, the widths by seat and stack, the rules), and described to
   the user as that. It changes nothing in this point.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
+  - Page 15 (commit 979b0c3: words alone, in answer to that session's two remarks on page 14: the first
+    mistake, rule 3 and the quick tab's third rule of thumb say whose hands a line of calls is, and rule
+    5 what its 44 counts; 25 files, three of them changed against page 14, `index.html`, `six/six.js`
+    and `six/review.js`; no answer changes, and nothing of what the browser keeps) was asked for in the
+    Menlo Gaming session on 29 December 2026, 02:01 UTC, with the hashes of its files, what was checked
+    here and eight cases to try in a preview. Under the owner's standing word ("How a page goes up
+    changed", below) that request is the go-ahead, and the user was told so in the same turn. Until that
+    session reports the swap the site serves page 14, whose first mistake reads "77+ and AJ+ against an
+    early all-in" with no seat: if the user quotes that line, say that it is the big blind's and that
+    page 15 has the other seats' (a reload brings it once it is up). When the report comes, record it
+    here and in `deploy/README.md` and tell the user. The Artifact has page 15.
   - Page 14 (commit 505b9c5: the rules tab; 25 files, three of them changed against page 13, `index.html`,
     `six/six.js` and `six/six.css`, and one new, `six/review.js`) is live there since 29 December 2026,
     01:25 UTC, by the Menlo Gaming session's report. It was asked for at 01:09 UTC, with the hashes of its
@@ -1049,7 +1060,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     25. Page 13 is kept on the server for a swap back. This session saw from outside, signed out, the
     redirect and the refusal (308 and 401, for the page, `six/six.js` and `six/review.js`) at 01:28 UTC.
     Nobody has opened it signed in on the live address or on a phone: what the user reports is the
-    evidence, and they have not yet said that it shows page 14. The Artifact has page 14.
+    evidence, and they have not yet said that it shows page 14.
   - Page 13 (commit 6d23603: the wheel sets the starting stacks, the drill's "Spots", the blinds to come
     counted for a short stack first in, the clock by the pace of 27 games, the quick tab; 24 files, four
     of them changed against page 12, `index.html`, `six/six.js`, `six/coach.js` and `six/six.css`, and
@@ -1071,6 +1082,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     amount under half a thousandth of a big blind in words ("loses less than 0.001bb"). The last three
     came from that session's preview of 52508f3, in which the five cases sent with the request passed.
     Neither aadce54 nor 52508f3 was served. The Artifact has 6d23603's page.
+  - If the foot of the user's page says page 14 once page 15 is up (a copy the browser kept: a reload
+    brings the new one; or a swap back): the same three tabs and the same answers. The first mistake's
+    remedy and the quick tab's third rule of thumb give the big blind's hands with no seat, rule 3's
+    second lead says "You are on the button", and rule 5 says "22 times in 44".
   - If the foot of the user's page says page 13 (a copy the browser kept: a reload brings the new one;
     or a swap back): two tabs and no "Rules". Everything else is the same page: page 14 changes no
     answer.
@@ -1132,7 +1147,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   tab's store, which page 13 does not read: after a swap back the page opens on the table view, the
   quick tab's choices are as they were, and nothing is lost (tried here with page 13's own files on such
   a store, and page 14 on what page 13 then leaves). Page 14 changes no answer, so no recorded hand
-  comes out another way.
+  comes out another way. Page 15 changes words alone: it keeps what page 14 keeps, under the same names,
+  so a swap back shows page 14's words and loses nothing.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 

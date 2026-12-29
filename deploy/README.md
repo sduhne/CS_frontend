@@ -469,3 +469,25 @@ after "your 44 games" reads as 22 of the games, where the 44 are the
 all-ins that went in over a raise; and the first mistake's "77+ and AJ+
 against an early all-in" is the big blind's line, where the button's own
 line in the same tab is 99+ and AQ+.
+
+Page 15 was asked for in the Menlo Gaming session on 29 December 2026 at
+02:01 UTC: commit 979b0c3 ("Page 15: a line of hands for a call names its
+seat; rule 5 says what its 44 counts"), with the sha256 of its 25 files. It
+is the answer to those two remarks, and words alone. Held against the
+coach, the first was more than a matter of words: from HJ, CO or the
+button, 77 or AJo called against a first-seat all-in with 10bb gives up
+0.5 to 0.8bb of prize money, so the line had to say that it is the big
+blind's. Against page 14 three files are changed and none is new:
+`index.html` (the seven `?v=` marks, now 15), `six/six.js` (the page's
+number and three sentences) and `six/review.js` (three sentences). The
+coach, the solver, the tables and the styles are page 14's byte for byte,
+no answer changes, and the page keeps in the browser what page 14 keeps:
+a swap back shows page 14's words and loses nothing. Checked here before
+the request: the page through its own buttons on the folder and on the
+one-file build (701 checks each: one new, which holds the calls of a
+first-seat all-in by seat to the coach and fails on a line of the mistakes
+that has the big blind's hands without the seat, and two made stricter),
+the tests, and random taps (two runs, one on the one-file build with two
+windows). Under the owner's standing word the request is the go-ahead;
+when this was written the swap had not been reported, and the folder on
+the server was page 14's.
