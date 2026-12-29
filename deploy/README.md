@@ -97,13 +97,17 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-979b0c3 (page 15: page 14 with its words put right, so that a line of
-hands for the call of an all-in names its seat; since 29 December 2026,
-02:11 UTC); the one before it (page 14, commit 505b9c5: a third view, the
+7eb5e2a (page 16 of the Spin & Gold page, with a row at its top that leads
+to a second page, `hyper.html`, for GGPoker's Daily Hyper tournaments,
+which is new with it; since 29 December 2026, 20:46 UTC); the one before
+it (page 15, commit 979b0c3: page 14 with its words put right, so that a
+line of hands for the call of an all-in names its seat; live from 29
+December 2026, 02:11 UTC) is kept beside it as
+`/opt/menlo-guide.old_20261229_204623` for a swap back. Earlier copies
+were kept the same way: page 14 (commit 505b9c5: a third view, the
 rules tab, with eight short rules read off the page's own tables and what
 the reviews of the owner's games found; live from 29 December 2026, 01:25
-UTC) is kept beside it as `/opt/menlo-guide.old_20261229_021111` for a
-swap back. Earlier copies were kept the same way: page 13 (commit 6d23603:
+UTC) as `/opt/menlo-guide.old_20261229_021111`, page 13 (commit 6d23603:
 a second view, the quick tab, which reads push or fold off tables that
 come with the page; the wheel sets the starting stacks; the blinds to come
 are counted for a short stack first in; live from 28 December 2026, 22:51
@@ -563,5 +567,42 @@ to the last digit. Asked of that session in particular: the link to
 `index.html` on the server's own address, which Caddy has not served
 before, and that `/poker/hyper.html` and `/poker/hyper/hyper.js` refuse
 without the login. No Caddy change is expected: the new files are in the
-same folder. What came of the request is to be written here when that
-session reports.
+same folder.
+
+It went up on 29 December 2026 at 20:46:23 UTC, by that session's report,
+under the owner's standing word and with no separate one. What that
+session did first: a fresh clone of 7eb5e2a with all 33 names, sizes and
+hashes equal to the list (against page 15: 21 the same, 4 changed, 8 new,
+none gone); the change to the four files read whole and the eight new
+files scanned (no address but the SVG namespace, no request to anywhere,
+only the two names `menlo.hyper.v1` and `menlo.hyper.quick.v1` kept); the
+nine cases in a preview of the commit's files, each with the numbers that
+were sent; 40 table spots and 1,680 states of the quick tab with the same
+answers on pages 15 and 16; the card of recorded games the same on both
+pages at 375 and 320 wide; page 15's files on what page 16 and the new
+page leave in the browser. The link to `index.html` it could not tap
+signed in; instead the server's own Caddy (2.6.2), run for a few seconds
+as a plain file server on the staged folder on a local port, answered
+`/index.html` and `/hyper.html` with 200 and no redirect, and `/hyper/`
+with 404. Read back on `/opt/menlo-guide` a minute after the swap: `const
+PAGE = 16` in `six/six.js`, `const PAGE = 1` in `hyper/hyper.js`, 33
+files, 33 of 33 hashes equal to the list. Page 15 is kept as
+`/opt/menlo-guide.old_20261229_204623` (25 files, 25 of 25 against the
+list for 979b0c3); a swap back is the two folders renamed. By that
+session's count fourteen old copies are kept in all. From outside, signed
+out: 308 for `/poker`; 401 for `/poker/`, `index.html`, `hyper.html`, the
+six page's files with `?v=16`, the new page's seven with `?v=1`,
+`/poker/hyper/`, `classic.html` with its files, and for a wrong login.
+Caddy was not changed. This session saw the 308 and the 401 (for
+`hyper.html`, `hyper/hyper.js`, `hyper/quick.js`, `index.html`,
+`six/six.js`, `six/engine.js` and `classic.html`) from outside at 20:52
+UTC. Not checked by anybody: either page signed in on the live address or
+on a phone, which is the owner's to do.
+
+That session found two things in the new page, neither held back: in a
+window 320 wide the table view scrolls sideways by a few pixels with
+eight or nine players (the rows of the stacks are 301 wide in a column of
+262; at 340 it holds, and with six players the row is 283 wide without
+moving the page, on the Spin & Gold page too and on page 15 before it);
+and a number over the entries typed into "Places paid" lifts "Entries"
+with it, where it stays after a sensible number is typed again.
