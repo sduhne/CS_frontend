@@ -1,0 +1,26 @@
+/* Menlo quick guide, Daily Hyper: what this page has that the Spin & Gold page (six/six.css) has not. */
+
+/* the tournament: stage buttons, and the numbers of the lobby */
+.tour .stages{display:flex;flex-wrap:wrap;gap:6px}
+.tour .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.tour .num{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tour .num span{font-size:11.5px;line-height:1.2;color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tour .num input{width:100%;min-width:0;height:40px;padding:0 8px;border-radius:var(--r-in);border:1px solid var(--line-strong);background:var(--raised);
+  color:var(--white);font:800 18px/1 var(--display);text-align:center;-moz-appearance:textfield;appearance:textfield}
+.tour .num input::-webkit-outer-spin-button,.tour .num input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tour .num input:focus{outline:none;border-color:var(--yellow)}
+
+/* seven to nine seats: the seat buttons in two rows, the map's pods a little smaller */
+.seats .chip{min-width:0;padding-left:2px;padding-right:2px}
+.map.many .pod{transform:translate(-50%,-50%) scale(.9)}
+
+/* the quick view's second table: the same spot at every stage */
+.qmat.qst .qm th[scope=col]{font-size:11px}
+.qstages{display:flex;flex-wrap:wrap;gap:6px}
+
+/* the rules view without a review: the second card says how one is made */
+.leaks > p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--soft)}
+
+@media (max-width:640px){
+  .tour .nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
