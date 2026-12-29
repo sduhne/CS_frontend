@@ -114,7 +114,8 @@ function soundQuick(q) {
     ok(now.over <= 0, `${where}: the page runs off the side by ${now.over}px`);
     const bad = sound(now.state).concat(soundQuick(now.quick));
     ok(bad.length === 0, `${where}: ${bad.join("; ")}`);
-    ok(now.kept[1] !== null && JSON.parse(now.kept[1]).view === v, `${where}: the store names the view that is open`);
+    /* (the page writes nothing until a tap changes something: until then the view is the one it opens on) */
+    ok(now.kept[1] === null ? v === "quick" : JSON.parse(now.kept[1]).view === v, `${where}: the store names the view that is open, or is still empty in the view the page opens on`);
     if (v === "full") {
       ok(now.kept[0] !== null && JSON.stringify(JSON.parse(now.kept[0])) === JSON.stringify(now.state), `${where}: the store holds the table the window holds`);
       const many = now.state.line !== "open" && (now.state.line === "re_allin" ? now.state.n - 1 - now.state.seat : now.state.seat) > 1;
