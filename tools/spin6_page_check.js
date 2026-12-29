@@ -2391,7 +2391,18 @@ function directCalls(st, size) {
       /* a wheel that pays four places says how it is read */
       await tap(p, {game: "x100"});
       ok(/four places paid: read here as x20/.test(await says(p, "#quick .field.game .hint")), "x100 says that it is read as x20: " + await says(p, "#quick .field.game .hint"));
-      ok(/19 times in 20/.test(await says(p, "#quick .qrules")) && (await p.$$("#quick .qrules li")).length === 7, "the rules of thumb are there, with what the tab was measured against");
+      /* the third rule of thumb says whose hands they are: the big blind's and any other seat's, with 10bb and with 15 */
+      const callers = [[5, 10, "77+, AJs+, AJo+"], [3, 10, "99+, AQs+, AQo+"], [5, 15, "99+, AQs+, AQo+"], [3, 15, "TT+, AKs, AKo"]].map(([seat, stack, hands]) => {
+        const o = coach({game: "x4", kind: "unknown", n: 6, seat, line: "allin", from: 0, stack}), range = C.parseRange(hands);
+        let d = 0;
+        for (let h = 0; h < 169; h++) if ((range[h] > 0) !== (o.code[h] !== "FOLD")) d++;
+        return d;
+      });
+      const thumb = await says(p, "#quick .qrules");
+      ok(/19 times in 20/.test(thumb) && (await p.$$("#quick .qrules li")).length === 7
+         && thumb.includes("with 10 big blinds: in the big blind sevens or better and ace-jack or better, in any other seat nines or better and ace-queen or better. With 15: nines and ace-queen in the big blind, tens and ace-king in any other seat")
+         && callers.every((d) => d === 0),
+         "the rules of thumb are there, with what the tab was measured against; the third says whose calls they are, and they are the coach's (hands that differ: " + callers.join(", ") + ")");
       if (shots) await p.screenshot({path: path.join(shots, "six-quick-desk.png"), fullPage: true});
       await ctx.close();
     }
@@ -2563,7 +2574,7 @@ function directCalls(st, size) {
       ok(differ === 0, `the 18 lines of hands and the coach asked directly differ on ${differ} hands`);
       ok(misread === 0 && misgrouped === 0, `the words on a line are its hands, each under its own heading (${misread} lines read back as other hands, ${misgrouped} hands under a wrong heading)`);
       ok(miscount === 0, `the number on a line is the share of those hands (${miscount} are not)`);
-      const pick = (rule, label, line) => answers[lines.findIndex((l) => l.rule === rule && l.label === label && l.spot.line === line)];
+      const pick = (rule, label, line, seat) => answers[lines.findIndex((l) => l.rule === rule && l.label === label && l.spot.line === line && (seat == null || l.spot.seat === seat))];
 
       /* what the rules say in words, held against the coach and the tables */
       const text = (n) => says(p, `#rule-${n}`);
@@ -2582,6 +2593,19 @@ function directCalls(st, size) {
       const far = [0, 3, 4].map((f) => [5, 10].map((x) => share((h) => IN(table("a", "unknown", 6, "allin", 5, f, x)[h]))));
       ok(/weak ace, a king or a small pair folds/.test(await text(3)) && ["A2o", "A9o", "ATo", "A5s", "ATs", "KQs", "KQo", "KJs", "22", "55", "66"].every((n) => bbUtg.code[HI(n)] === "FOLD") && far.every((w) => w[0] >= w[1] + 0.1),
          "rule 3: against a first-seat all-in the big blind folds a weak ace, a king and a small pair, and with 5bb it calls far more: " + far.map((w) => w.map((v) => Math.round(100 * v)).join(" for ")).join(", "));
+      /* ... the button's line is that of the seats before it, and the big blind's is wider: the first mistake's two lines */
+      {
+        const btnUtg = pick(3, "UTG", "allin", 3), before = [1, 2].map((s) => coach({game: "x4", kind: "unknown", n: 6, seat: s, line: "allin", from: 0, stack: 10}));
+        const sbUtg = coach({game: "x4", kind: "unknown", n: 6, seat: 4, line: "allin", from: 0, stack: 10});
+        const same = (a, b) => Array.from(a.code).every((c, h) => IN(c) === IN(b.code[h])), within = (a, b) => Array.from(a.code).every((c, h) => !IN(c) || IN(b.code[h]));
+        const is = (o, hands) => { const range = C.parseRange(hands); return Array.from(o.code).every((c, h) => IN(c) === (range[h] > 0)); };
+        /* a mistake that names the big blind's hands names the seat, and the other seats' hands with it */
+        const told = Review.mistakes.flatMap((m) => [m.short, m.fix]).filter((t) => /77\+ (and|or) AJ\+/.test(t));
+        ok(/on the button, or in a seat before it/.test(await text(3)) && before.every((o) => same(o, btnUtg)) && within(btnUtg, sbUtg) && within(sbUtg, bbUtg) && !same(btnUtg, bbUtg)
+           && is(bbUtg, "77+, AJs+, AJo+") && is(btnUtg, "99+, AQs+, AQo+")
+           && told.every((t) => /77\+ (and|or) AJ\+ in the big blind, 99\+ (and|or) AQ\+ (elsewhere|in any other seat)/.test(t)),
+           `... HJ and CO call a first-seat all-in with the button's hands (99+ and AQ+), the small blind with those and a few more, the big blind with 77+ and AJ+; the ${told.length} lines of the mistakes that name those hands say whose they are`);
+      }
       /* rule 4: two all-ins, which no table holds */
       const two = (n, seat, from) => coach({game: "x4", kind: "unknown", n, seat, line: "allin", from, stack: 10});
       const early = two(6, 5, [0, 1]), mid = two(6, 5, [2, 3]), late = two(6, 5, [3, 4]), sb = two(6, 4, [2, 3]), three = two(3, 2, [0, 1]);
@@ -2615,7 +2639,7 @@ function directCalls(st, size) {
       /* the head: an x6 game is a touch wider on every line */
       const touch = lines.filter((l) => l.spot.n > 2).map((l) => { const of = l.spot.line === "raise" ? (c) => c === "ALLIN" : IN, q = l.spot; return ["a", "b"].map((w) => share((h) => of(table(w, "unknown", q.n, q.line, q.seat, q.from, 10)[h]))); });
       ok(/x6 a touch wider/.test(await says(p, "#rules-card > .hint")) && touch.every((w) => w[1] >= w[0] - 0.005 && w[1] <= w[0] + 0.04), "on every line an x6 game has as many hands or a few more: " + touch.map((w) => w.map((v) => Math.round(100 * v)).join("/")).join(", "));
-      ok(/sevens or better/.test(await says(p, "#rules .rkey")) && (await text(5)).includes(`In your ${Review.games} games the raiser called an all-in over the raise ${Review.raiser.called} times in ${Review.raiser.of}`), "the signs are said in words, and the figure of real games is the review's");
+      ok(/sevens or better/.test(await says(p, "#rules .rkey")) && (await text(5)).includes(`In your ${Review.games} games the raiser called ${Review.raiser.called} of the ${Review.raiser.of} all-ins that went in over a raise, so the hand has to win`), "the signs are said in words, and the figure of real games is the review's, with what it counts");
 
       /* side by side in a wide window, and no list in short there */
       const wide = await p.evaluate(() => { const a = document.getElementById("rules-card").getBoundingClientRect(), b = document.getElementById("leaks-card").getBoundingClientRect(); return {a: [a.left, a.right, a.top], b: [b.left, b.right, b.top], short: getComputedStyle(document.querySelector("#rules .rshort")).display, over: document.documentElement.scrollWidth - window.innerWidth}; });

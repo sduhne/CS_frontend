@@ -5,8 +5,10 @@
    amount, nobody's name.  A cost is the page's own figure against a table of unknown players, in % of a
    buy-in a game; where a table that folds for the prizes makes the play right, the text says so.  Of a
    mistake: "short" is what to do in one line, for the list at the top of the tab; "fix" the same at length;
-   "rule" the rule of the tab it belongs to; "train" the drill's choice of spots that trains it.  After the
-   next review this file is written again; the page shows what is here and adds nothing. */
+   "rule" the rule of the tab it belongs to; "train" the drill's choice of spots that trains it.  A line of
+   hands says whose it is: the big blind calls an all-in with more hands than any other seat (the checks hold
+   the first mistake's two lines to the coach).  After the next review this file is written again; the page
+   shows what is here and adds nothing. */
 (function (root) {
   var REVIEW = {
     games: 44, hands: 776, decisions: 723, same: 561, lost: 11.6, lostFolding: 7.5,
@@ -18,13 +20,13 @@
        hands: ["A6o", "A4s", "A3s", "A9o", "K3o", "66", "44"],
        seen: "13 calls that are folds, in the 147 all-ins you faced. Twice it was AJo against two all-ins.",
        cost: "About 3.5% of a buy-in every game, whatever the table. The worst: A6o in the big blind against a first-seat all-in of 15 big blinds, a third of a buy-in in one hand.",
-       short: "Against an early all-in call only 77+ and AJ+. Against two all-ins: JJ+ or AK suited.",
-       fix: "Call only with a far better hand than you would go all-in with: 77+ and AJ+ against an early all-in with 10 big blinds. Against two all-ins, JJ+ or AK suited.",
+       short: "Early all-in: call with 77+ or AJ+ in the big blind, 99+ or AQ+ elsewhere. Two all-ins: JJ+ or AKs.",
+       fix: "Call only with a far better hand than you would go all-in with. Against an early all-in with 10 big blinds: 77+ and AJ+ in the big blind, 99+ and AQ+ in any other seat. Against two all-ins, JJ+ or AK suited.",
        rule: 3, train: "An all-in"},
       {level: "high", tag: "Costs a lot",
        title: "All-in over a raise with a middling hand",
        hands: ["Q9o", "QJo", "KTo", "44", "A4s"],
-       seen: "You went all-in over a raise 18 times in 85. The guide: 4 times. In your games the raiser called every second time (22 of 44).",
+       seen: "You went all-in over a raise 18 times in 85. The guide: 4 times. In your games a raiser called such an all-in every second time (22 of 44 all-ins).",
        cost: "About 1.3% of a buy-in every game. The worst: 44 with 39 big blinds over the button's raise, 17% of a buy-in.",
        short: "Over a raise go all-in only with about 77+, ATs+ and AQ+. Otherwise fold.",
        fix: "Over a raise go all-in only with a hand that wins when it is called: about 77+, ATs+ and AQ+, a little more against a late raise. Otherwise fold.",

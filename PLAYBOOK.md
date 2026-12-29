@@ -2266,9 +2266,12 @@ tables that come with the page. Nothing is solved there, so the answer is on the
     30% of a buy-in.
 - **The rules of thumb**, each held against the coach at equal stacks before it was printed. Nobody in
   with 12bb or less is all-in or fold (QQ+ and AK may raise small with 12). The fewer players behind, the
-  more hands. A call needs a far better hand than an all-in: against a first-seat all-in 77+ and AJ+ with
-  10bb (7% of hands), 99+ and AQ+ with 15bb (5%); against the button's with 10bb 44+, A5s+, A8o+, KTs+ and
-  KQo (15%); against two all-ins JJ+ and AKs (2%), and AJ folds. Over a raise all-in only with a hand that
+  more hands. A call needs a far better hand than an all-in, and the big blind's calls are not the other
+  seats': against a first-seat all-in with 10bb the big blind calls with 77+ and AJ+ (7% of hands), any
+  other seat with 99+ and AQ+ (5%; the small blind with 88 and AJs as well); with 15bb the big blind with
+  99+ and AQ+ (5%), any other seat with TT+ and AK (3%); the big blind against the button's all-in with
+  10bb 44+, A5s+, A8o+, KTs+ and KQo (15%); against two all-ins JJ+ and AKs (2%), and AJ folds. (Until
+  page 15 the third rule gave the big blind's two lines without the seat.) Over a raise all-in only with a hand that
   wins when called: with 12bb about 77+, ATs+ and AQ; Q9o and QJo fold. Stacks far apart are where the
   chart is furthest off. One player from the money the calls get tighter still, and the first all-in
   gets through only at a table that folds for the prizes. Heads-up it is chips again.
@@ -2320,7 +2323,7 @@ hands, and with them what the reviews of the player's own games found.
   | 3. To call an all-in you need a much better hand | the big blind against UTG | 77+, AJs+, AJo+ | 7 | 8 |
   | | ... against BTN | 44+, A5s+, KTs+, A8o+, KQo | 15 | 16 |
   | | ... against SB | 33+, A2s+, K7s+, Q9s+, JTs, A2o+, K9o+, QJo | 27 | 28 |
-  | | the button against UTG | 99+, AQs+, AQo+ | 5 | 6 |
+  | | the button, or a seat before it, against UTG | 99+, AQs+, AQo+ | 5 | 6 |
   | 4. Two all-ins before you: jacks or better, or ace-king suited | the big blind against the first two seats | JJ+, AKs (the coach asked directly: no table has two all-ins) | 2 | |
   | 5. A raise before you: all-in or fold | the button over UTG's raise | 77+, AJs+, KQs, AQo+ | 7 | 7 |
   | | ... over CO's | 55+, A9s+, KQs, ATo+ | 10 | 10 |
@@ -2341,7 +2344,10 @@ hands, and with them what the reviews of the player's own games found.
     first seat 16, 9 and 8; the button 30, 23 and 20; the small blind 61, 45 and 42).
   - Rule 3: against a first-seat all-in the big blind folds every ace under AJ, every king and every pair
     under 77; with 5bb it calls far more (18 hands in 100 for 7 against the first seat, 29 for 15 against
-    the button, 48 for 27 against the small blind).
+    the button, 48 for 27 against the small blind). The button's line is "the button, or a seat before
+    it" since page 15: HJ and CO, asked of the coach, call a first-seat all-in with the same hands (99+,
+    AQs+, AQo+); the small blind has 88 and AJs on top, and the big blind's line (77+, AJs+, AJo+) is the
+    widest. In an x6 game the button has the small blind's hands.
   - Rule 4, which no table holds, is the coach asked at that table with two players all-in. The big blind
     against the first two seats: JJ+ and AKs. Ace-jack folds against two all-ins from any seats. Ace-queen
     folds too, but in the big blind against the button and the small blind, where AQs calls (99+, AQs+
@@ -2350,7 +2356,9 @@ hands, and with them what the reviews of the player's own games found.
     hands of the player's own all-ins over a raise, are an all-in over a raise at no x4 or x6 table of
     unknown players with 8bb or more. The big blind may call: against the button's raise to 2bb with 10bb
     it calls with 51 hands in 100 and moves in with 14. The sentence on how often a raiser calls is the
-    count of the other players (22 times in 44: "Reading the hand history"), kept in the review's file.
+    count of the other players (22 of the 44 all-ins that went in over a small raise: "Reading the hand
+    history"), kept in the review's file. Page 14 said "22 times in 44" after "your 44 games", which
+    reads as 22 of the games.
   - Rule 6: the button's first all-in with 10bb goes from 23 hands in 100 with six players to 19, 13 and
     5 with three. At a table that folds for the prizes far more goes through: with three left the button
     moves in with 27 for 5 and the small blind with 83 for 32.
@@ -2359,7 +2367,7 @@ hands, and with them what the reviews of the player's own games found.
 
   | | The mistake | How often | Given up a game | What the tab says to do |
   |---|---|---|---|---|
-  | 1 | Calling an all-in with a weak hand (A6o, A4s, A3s, A9o, K3o, 66, 44; AJo against two all-ins) | 13 calls that are folds, in 147 all-ins faced | 3.5% of a buy-in, against every kind of table | 77+ and AJ+ against an early all-in with 10bb; JJ+ or AKs against two |
+  | 1 | Calling an all-in with a weak hand (A6o, A4s, A3s, A9o, K3o, 66, 44; AJo against two all-ins) | 13 calls that are folds, in 147 all-ins faced | 3.5% of a buy-in, against every kind of table | against an early all-in with 10bb 77+ and AJ+ in the big blind, 99+ and AQ+ in any other seat; JJ+ or AKs against two |
   | 2 | All-in over a raise with a middling hand (Q9o, QJo, KTo, 44, A4s) | 18 times in 85, the page 4 | 1.3% | about 77+, ATs+ and AQ+, a little more against a late raise |
   | 3 | Weak hands all-in when short (76o, Q2o, JTo, Q9o, J9o, 65s) | 35 hands first in with under 13bb that the page folds at an unknown table; 7 at a table that folds | 4.7% at an unknown table, under 1% at one that folds | fold the junk (low cards, weak queens and jacks), which works only where everybody folds near the money; an ace or a good king is right at such a table and close at one that calls |
   | 4 | All-in with a small ace or king and 13bb or more | 34 times in 152 | 0.6% | a small raise or a fold |
@@ -2370,6 +2378,15 @@ hands, and with them what the reviews of the player's own games found.
   the list in short) and at length, a button to its rule and the drill's choice of spots that trains it. Under them, what is done right: all-in or fold as the shape, how
   often a hand is played first in (156 times in 383; the page 170 times at a table that folds and 105 at
   an unknown one), and 561 of 723 decisions the page's play.
+- **Whose hands a line is** (page 15). Page 14 told the first mistake's remedy as "77+ and AJ+ against an
+  early all-in" and no seat with it. Those are the calls of the big blind, which has a big blind in the
+  pot already. From the seats before the button and on it the calls of a first-seat all-in with 10bb are 99+
+  and AQ+, and 77 or AJo called there gives up 0.5 to 0.8bb of prize money by the page's own numbers, 3.5
+  to 5.5% of a buy-in: the very mistake the line is there to stop. The Menlo Gaming session's preview of
+  page 14 pointed at it, with the 44 of rule 5. Page 15 names the seat in the mistake's two lines, in
+  rule 3 and in the quick tab's third rule of thumb, and the checks hold each to the coach: a line of
+  the mistakes that names the big blind's hands has to name the seat and the other seats' hands. The
+  player had been told the line without the seat in chat as well, and was told so.
 - **Words and nothing else.** The repository is public, so the review's file has hands, stacks, how
   often and what it cost in % of a buy-in: no game's or hand's number, no day, no amount, no player's
   code. A test fails on any of them. The file is the one thing to write again after the next review; the
@@ -3052,7 +3069,7 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 700 checks); at twenty-one of them all
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 701 checks); at twenty-one of them all
   169 answers on the page are compared with the coach asked directly, at fifteen more the quick tab's,
   and one holds the rules tab's 18 lines of hands to the coach. Twelve of the checks take a player
   off the table while a line is on the page (a named seat that stays before the user, one that ends up
@@ -3091,13 +3108,14 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   tap on a number; that nothing of the table view's is written (its choices, a game being recorded and
   its hands, the kept games), that a reload comes back to the tab as it was, and that back at the table
   view the hand and its answer are as they were; a game that ends in a second window while this one is
-  in the quick tab; windows 390 and 320 wide, the answer staying under
+  in the quick tab; the third rule of thumb's four lines of calls (the big blind's and the button's
+  against a first-seat all-in, with 10bb and with 15) against the coach; windows 390 and 320 wide, the answer staying under
   the bar while the page is scrolled, and at both widths the five seats of "Who moved all-in?" in one
   row (in the table view too), nothing cut in the table of widths ("100" and the seats' names among
   it), the names in a column of their own and each number in the middle of its cell.
   `tests/test_six.py` asks 30 of the 4,540 tables again of the coach,
   so tables that have gone stale after a change to the coach fail (`build_spin6_quick.js --check`).
-- **The rules tab**, in the same browser run (68 of the checks; `--rules` runs them alone). The three
+- **The rules tab**, in the same browser run (69 of the checks; `--rules` runs them alone). The three
   tabs, each showing its own view, with the bar's buttons out of sight in the rules tab; that the keys
   do nothing there and nothing of the table view is written; a reload that comes back to the tab. The
   18 lines of hands: the spot each names (an x4 table of unknown players with 10bb), its hands against
@@ -3105,7 +3123,9 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   the coach's own reader of ranges with every hand under its own heading, and the number on the line.
   What the rules say in words, each against the coach or the tables: all-in or fold with 10bb and the
   five hands that raise small with 12; more hands with 5bb than with 10 and with 10 than with 12; what
-  the big blind folds to a first-seat all-in and how much more it calls with 5bb; two all-ins from the
+  the big blind folds to a first-seat all-in and how much more it calls with 5bb; that HJ and CO call
+  a first-seat all-in with the button's hands, the small blind with those and a few more and the big
+  blind with the most, and that a mistake's line of those hands names the seat; two all-ins from the
   first seats, from the button and the small blind, and with three left, with ace-jack and ace-queen;
   that outside the big blind no table just calls a raise and that Q9o, QJo and KTo are no all-in over
   one; the button's hands by players left; the wheels by the places they pay; x6 against x4 on every
@@ -3179,7 +3199,10 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   changes nothing writes nothing. Four runs on the page as it stands, two on the one-file page and two
   with two windows: 2,326 taps, 879 of them in the quick tab and 149 in the rules tab, 30 lines of hands
   opened, 21 games finished, 129 recorded answers asked again, each the coach's, 99 players taken off,
-  none failed.
+  none failed. For page 15, which changes words and no behaviour, two runs, one of them on the one-file
+  page with two windows: 1,126 taps, 374 of them in the quick tab and 54 in the rules tab, 10 lines of
+  hands opened, 8 games finished, 57 recorded answers asked again, each the coach's, 56 players taken
+  off, none failed.
 - **The blinds.** The list was read level by level off GGPoker's table as printed in 2022 and off the
   other site's table of today (both are pictures). The tests take a starting stack through twelve levels
   to the tenth of a big blind, every wheel's first level, stacks between two levels, deeper than a game

@@ -746,6 +746,19 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     table that folds near the money, and the tab says so. A cost is the page's own figure for what a
     play gives up on average: a hand that was won can be on the list. The mistakes change only when a
     review is made here from new hand histories: the page reads no file.
+  - Whose hands a line is (page 15). A line of hands for the call of an all-in is one seat's. Against a
+    first-seat all-in with 10bb the big blind calls with 77+ and AJ+; HJ, CO and the button with 99+ and
+    AQ+; the small blind with 88 and AJs as well. Page 14's first mistake said "77+ and AJ+ against an
+    early all-in" and no seat; so did the quick tab's third rule of thumb since page 13, and so did the
+    answer in chat of 28 December 2026 ("Against an early all-in with 10bb, call with 77+ and AJ+").
+    From HJ, CO or the button, 77 or AJo called there gives up 0.5 to 0.8bb of prize money, 3.5 to 5.5%
+    of a buy-in: the very mistake the line is there to stop. The Menlo Gaming session's preview of page
+    14 pointed at it. Page 15 names the seat in the mistake's two lines, in rule 3 ("on the button, or
+    in a seat before it") and in the quick tab's rule; the user was told of the correction on 29
+    December 2026. When a remedy is given in chat or written into `review.js`, name the seat with the
+    hands: the checks fail on a line of the mistakes that has the big blind's hands without it. Rule 5's
+    count reads "the raiser called 22 of the 44 all-ins that went in over a raise" since page 15 (page
+    14: "22 times in 44" after "your 44 games", which read as 22 of the games).
   - It keeps one word (`rules`) with the quick tab's choices (`menlo.six.quick.v1`) and writes nothing
     else; the keys do nothing there and the bar's buttons are out of sight. A chart like the rest.
 - **Recording a game** (page 11; the user asked for it on 27 December 2026, to see later what can be
@@ -968,12 +981,12 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 700 checks, twenty-one of them all 169 answers against the
+  buttons in a browser (`tools/spin6_page_check.js`, 701 checks, twenty-one of them all 169 answers against the
   coach asked directly, fifteen more the quick tab's chart against the coach at equal stacks, and the
   rules tab's 18 lines of hands and what its rules say in words against the coach; two games
   are recorded through the buttons, and every answer in their file is asked again in Node; `--third`,
   `--levels`, `--page13`, `--quick` and `--rules` run the recorder's later checks, the blinds', page 13's
-  (108), the quick tab's (137) and the rules tab's (68) alone) and by
+  (108), the quick tab's (137) and the rules tab's (69) alone) and by
   random taps while games are recorded, the quick tab and the rules tab among them
   (`tools/spin6_page_fuzz.js`; the playbook has the runs); the quick tab's tables by a sample asked again of the coach in the tests; the simulator
   by its own check (its hand evaluator against a slow one, dealt

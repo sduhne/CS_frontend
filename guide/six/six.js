@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  const PAGE = 14;
+  const PAGE = 15;
   const CLASSIC = window.MENLO_CLASSIC == null ? "classic.html" : window.MENLO_CLASSIC;      // the earlier guide, where there is one beside this page
   const FILES = !window.MENLO_NO_FILES;        // where the page is shown in a frame that hands out no files, the games are copied as text
   const RANKS = "AKQJT98765432";
@@ -1843,7 +1843,7 @@
       <ol>
         <li><b>Nobody in, 12 big blinds or less: all-in or fold.</b> No call, and no small raise (queens or better and ace-king may raise small with 12). From 13 the best hands raise small and the rest of the range still moves in.</li>
         <li><b>The fewer players behind you, the more hands.</b> The table under the chart has the numbers for every seat and stack. Learn the button's row and the small blind's first.</li>
-        <li><b>A call needs a far better hand than an all-in of your own.</b> Against an all-in from the first seats: sevens or better and ace-jack or better with 10 big blinds, nines or better and ace-queen or better with 15. A small ace, a king or a small pair folds. Against two all-ins: jacks or better and ace-king suited; ace-jack folds.</li>
+        <li><b>A call needs a far better hand than an all-in of your own.</b> Against an all-in from the first seats with 10 big blinds: in the big blind sevens or better and ace-jack or better, in any other seat nines or better and ace-queen or better. With 15: nines and ace-queen in the big blind, tens and ace-king in any other seat. A small ace, a king or a small pair folds. Against two all-ins: jacks or better and ace-king suited; ace-jack folds.</li>
         <li><b>A raise before you: all-in only with a hand that wins when it is called</b>, about sevens or better, ace-ten suited or better and ace-queen with 12 big blinds. In 44 real games a raiser called an all-in every second time. Queen-nine and queen-jack offsuit are folds.</li>
         <li><b>Stacks far apart</b> are where this chart is furthest off. A player much shorter than you who is not in the pot makes every call worse: when he goes out, you are paid for having folded. And with the biggest stack at the table a little more than the chart moves in first.</li>
         <li><b>One player from the money</b> the calls get tighter still. The first all-in gets through more often, but only at a table that folds for the prizes: leave the table on Unknown until it has shown that.</li>
@@ -1950,14 +1950,14 @@
                ["With 5 big blinds or less a few more hands go in, with 12 a few less."]]},
       {t: "To call an all-in you need a much better hand",
        parts: [["You are in the big blind. The all-in came from:", [row("UTG", S(6, 5, "allin", 0)), row("BTN", S(6, 5, "allin", 3)), row("SB", S(6, 5, "allin", 4))]],
-               ["You are on the button. The all-in came from:", [row("UTG", S(6, 3, "allin", 0))]],
+               ["You are on the button, or in a seat before it. The all-in came from:", [row("UTG", S(6, 3, "allin", 0))]],
                ["Against the first seats a weak ace, a king or a small pair folds. With 5 big blinds or less the big blind calls far more: the price is good."]]},
       {t: "Two all-ins before you: jacks or better, or ace-king suited",
        parts: [["Ace-jack always folds. So does ace-queen, unless both all-ins came from the button and the small blind. With three players left: kings or better."]]},
       {t: "A raise before you: all-in or fold",
        parts: [["Outside the big blind, never just call. You are on the button. The raise came from:", [row("UTG", S(6, 3, "raise", 0)), row("CO", S(6, 3, "raise", 2))]],
                ["You are in the small blind. The raise came from:", [row("BTN", S(6, 4, "raise", 3))]],
-               [`${RV && RV.raiser ? `In your ${RV.games | 0} games the raiser called an all-in over the raise ${RV.raiser.called | 0} times in ${RV.raiser.of | 0}` : "A raiser often calls an all-in over the raise"}, so the hand has to win when it is called. Q9o, QJo and KTo fold. In the big blind a small raise can also be called at a good price: Quick shows the hands.`]]},
+               [`${RV && RV.raiser ? `In your ${RV.games | 0} games the raiser called ${RV.raiser.called | 0} of the ${RV.raiser.of | 0} all-ins that went in over a raise` : "A raiser often calls an all-in over the raise"}, so the hand has to win when it is called. Q9o, QJo and KTo fold. In the big blind a small raise can also be called at a good price: Quick shows the hands.`]]},
       {t: "One more out means a prize: tighten up",
        parts: [["Three players left in x4, x6 and x8. Nobody in before you:", [row("BTN", S(3, 0)), row("SB", S(3, 1))]],
                ["You are in the big blind. The all-in came from:", [row("BTN", S(3, 2, "allin", 0)), row("SB", S(3, 2, "allin", 1))]],

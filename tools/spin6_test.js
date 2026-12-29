@@ -899,6 +899,19 @@ test("the rules tab: what the review's file says is whole, and what its rules sa
     assert.ok(m.hands.length >= 3 && m.hands.every((h) => h in H) && new Set(m.hands).size === m.hands.length, `${m.title}: ${m.hands}`);
     assert.ok(typeof m.train === "string");
   }
+  /* a line of hands for the call of an all-in says whose it is: the big blind's 77+ and AJ+ are not the other
+     seats' 99+ and AQ+ (the quick tab's tables of an x4 game, unknown players, 10bb, against the first seat) */
+  const callsAt = (seat) => {
+    const text = Quick.t[`a|unknown|6|allin|${seat}|0`][Quick.stacks.indexOf(10)], codes = [];
+    let i = 0;
+    for (const m of text.matchAll(/([a-z])(\d*)/g)) for (let k = m[2] ? +m[2] : 1; k > 0; k--) codes[Quick.order[i++]] = Quick.letters[m[1]];
+    return codes;
+  };
+  const holds = (seat, hands) => { const range = C.parseRange(hands), codes = callsAt(seat); return E.HANDS.every((_, h) => (range[h] > 0) === (codes[h] !== "FOLD")); };
+  assert.ok(holds(5, "77+, AJs+, AJo+") && [1, 2, 3].every((s) => holds(s, "99+, AQs+, AQo+")) && !holds(4, "77+, AJs+, AJo+"), "the big blind's calls of a first-seat all-in, and the other seats'");
+  for (const m of Review.mistakes) for (const part of [m.short, m.fix]) {
+    if (/77\+ (and|or) AJ\+/.test(part)) assert.ok(/77\+ (and|or) AJ\+ in the big blind, 99\+ (and|or) AQ\+ (elsewhere|in any other seat)/.test(part), `${m.title}: ${part}`);
+  }
   /* the table the rules are read at is one of the quick tab's, for every line the tab shows */
   for (const [n, line, seat, from] of [[6, "open", 0, ""], [6, "open", 4, ""], [6, "allin", 5, 0], [6, "allin", 5, 3], [6, "allin", 3, 0], [6, "raise", 3, 0], [6, "raise", 3, 2], [6, "raise", 4, 3],
                                        [3, "open", 0, ""], [3, "open", 1, ""], [3, "allin", 2, 0], [3, "allin", 2, 1]]) assert.ok(Quick.t[`a|unknown|${n}|${line}|${seat}|${from}`], `${n} ${line} ${seat} ${from}`);
