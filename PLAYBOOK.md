@@ -3517,11 +3517,18 @@ node tools/hyper_history.js pace   FILE...   # the levels by the clock, hands a 
 - **The prize model**: last tables against every order of finish (30 tables, to a hundred-thousandth of the
   value), and tables with up to 1,500 more players around them against the coach's own model, written apart
   in Python (`poker_coach/icm.py`).
-- **The page** through its own buttons in a browser (`tools/hyper_page_check.js`, 187 checks): every line,
+- **The page** through its own buttons in a browser (`tools/hyper_page_check.js`, 204 checks): every line,
   tables of two to nine players, stages, typed numbers, kinds of player, the blinds, next hand, a player out,
   what the browser keeps, windows 320 and 390 wide. At 35 of them all 169 answers on the page are the coach's
   asked directly; at 13 the quick view's chart is the coach's answer at equal stacks; each of the rules' 24
   lines of hands is held to the coach.
+- **Two faults of page 1**, found by the preview on the server the day it went up, are put right in page 2,
+  each with checks that fail on page 1's files. In a window 320 wide the rows of the stacks were wider than
+  their column, and with eight or nine players, whose first seats have longer names, the table view scrolled
+  sideways by a few pixels: at that width the row is now cut to the column, with every name and every kind
+  of player whole. And a number over the entries typed into "Places paid" or "Players left" lifted the
+  entries with it, where they stayed after the slip was put right: the entries are now what was typed for
+  them, or as many as the paid places and the players left need while those are more.
 - **Random taps** (`tools/hyper_page_fuzz.js`): taps at random on everything the page offers in its three
   views, numbers typed into its fields, keys and reloads. After every tap the page is held to its rules (one
   view at a time, a table that can be one, the store holding what the window holds, a question exactly where

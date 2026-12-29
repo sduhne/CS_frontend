@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  const PAGE = 1;
+  const PAGE = 2;
   const HOME = window.MENLO_HOME == null ? "index.html" : window.MENLO_HOME;       // the Spin & Gold page, where there is one beside this page
   const RANKS = "AKQJT98765432";
   const G = window.HyperCoach, PROFILES = G.PROFILES, LEVELS = G.LEVELS, STAGES = G.STAGES;
@@ -51,6 +51,7 @@
     r1: null, r2: null, suited: false, line: "open", who: [], size: 2, edit: null, named: null,
     level: START_LEVEL,                          // where the blinds are in the list of levels (from 0)
     entries: 1000, paid: 150, left: 450, avg: 20,
+    base: null,                                  // the entries as they were typed (null: the entries above are that)
   };
   let state = JSON.parse(JSON.stringify(DEFAULTS));
   let undo = null, undoTimer = null, notesOpen = false, away = false, stepped = null;
@@ -131,9 +132,13 @@
     if (st.r2 != null && !(st.r2 >= 0 && st.r2 < 13)) st.r2 = null;
     if (st.r1 == null) st.r2 = null;
     st.level = whole(st.level, 0, LEVELS.length - 1, START_LEVEL);
-    st.entries = whole(st.entries, 2, 200000, 1000);
-    st.paid = whole(st.paid, 1, st.entries, Math.max(1, Math.round(G.GAME.paid * st.entries)));
-    st.left = whole(st.left, st.n, Math.max(st.n, st.entries), st.n);
+    /* The tournament.  The entries are what was typed for them, or as many as the paid places and the players
+       left need while those are more: a slip in one of the two does not stay in the entries once it is put
+       right.  (A table kept by page 1 has no base: its entries stand for it.) */
+    st.base = whole(st.base == null ? st.entries : st.base, 2, 200000, 1000);
+    st.paid = whole(st.paid, 1, 200000, Math.max(1, Math.round(G.GAME.paid * st.base)));
+    st.left = whole(st.left, st.n, 200000, st.n);
+    st.entries = Math.max(st.base, st.paid, st.left);
     st.avg = Math.min(500, Math.max(1, Math.round((Number(st.avg) || 15) * 10) / 10));
     return st;
   }
@@ -1083,10 +1088,10 @@
       if (!["left", "paid", "entries", "avg"].includes(key)) return;
       if (!(v > 0) || v === state[key]) { if (el.isConnected && el.value !== String(state[key])) el.value = state[key]; return; }
       state[key] = key === "avg" ? Math.round(v * 10) / 10 : Math.round(v);
-      /* more entries than the paid places and the players left were set for: they follow, where they would not fit */
-      if (key === "entries") { if (state.left > state.entries) state.left = state.entries; if (state.paid > state.entries) state.paid = state.entries; }
-      if (key === "left" && state.left > state.entries) state.entries = state.left;
-      if (key === "paid" && state.paid > state.entries) state.entries = state.paid;
+      /* fewer entries than the paid places or the players left were set for: those follow.  More paid places or
+         players left than entries: the entries follow while that stands, and go back to what was typed for them
+         when it is put right (normalize) */
+      if (key === "entries") { state.base = state.entries; if (state.left > state.entries) state.left = state.entries; if (state.paid > state.entries) state.paid = state.entries; }
       forget(); render();
     }
   }
@@ -1151,7 +1156,7 @@
     render();
   }
   window.MenloHyper = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C, quick: () => quick, view,
-                       set(patch) { Object.assign(state, patch); if (Array.isArray(patch.who) && patch.who.length && !("named" in patch)) nameSeats(state); render(); },
+                       set(patch) { Object.assign(state, patch); if ("entries" in patch && !("base" in patch)) state.base = patch.entries; if (Array.isArray(patch.who) && patch.who.length && !("named" in patch)) nameSeats(state); render(); },
                        setQuick(patch) { Object.assign(quick, patch); quickFix(quick); render(); },
                        handIndex, asks: () => asks(state), calls: () => planCalls(), quickRead, rangeWords, fig, signed, handGroups, tourOf: () => tourOf(state)};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();

@@ -482,7 +482,7 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   coach; if not, in `guide/hyper/hyper.js`, or `guide/hyper/quick.js` is stale (`--check`).
 - **Checked**: the solver against the exact one with antes and prizes (13 tables so far, at most 0.002bb a
   decision), against the exact short-stack tables, the prize model against every order of finish and against
-  `poker_coach/icm.py`; the page through its own buttons (187 checks) and by random taps; the reader on 208
+  `poker_coach/icm.py`; the page through its own buttons (204 checks) and by random taps; the reader on 208
   real hands and by 15 tests on two tournaments made by hand. Numbers in the playbook.
 - **On the site.** The page is `hyper.html` in the folder menlo.bet/poker serves: menlo.bet/poker/hyper.html,
   behind the same login; the row at the top of the Spin & Gold page leads to it, and the foot of the page

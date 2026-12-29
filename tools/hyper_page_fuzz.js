@@ -50,6 +50,7 @@ function sound(st) {
   if (st.stacks.some((v) => !(v >= 0.5 && v <= 300))) bad.push("a stack out of range: " + st.stacks.join(" "));
   if (st.prof.some((x) => !G.PROFILES[x])) bad.push("a kind of player that is none");
   if (!(st.left >= st.n && st.left <= st.entries && st.paid >= 1 && st.paid <= st.entries && st.avg > 0)) bad.push(`tournament ${st.left} left, ${st.paid} paid, ${st.entries} entries, average ${st.avg}`);
+  if (!(st.base >= 2 && st.base <= 200000 && st.entries === Math.max(st.base, st.paid, st.left))) bad.push(`the entries are neither what was typed nor what the paid places and the players left need: ${st.entries} for ${st.base} typed, ${st.paid} paid, ${st.left} left`);
   if (!(st.level >= 0 && st.level < G.LEVELS.length)) bad.push("level " + st.level);
   const before = ["allin", "raise", "limp"].includes(st.line), behind = st.line === "re_allin";
   if ((st.line === "open" || behind) && st.seat === st.n - 1) bad.push("the big blind first in");

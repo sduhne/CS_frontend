@@ -146,6 +146,35 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
     await type("left", 3); st = await state(p);
     ok(st.left === 6, "fewer players left than sit at the table is not taken: " + st.left);
     await type("left", 160);
+    /* A slip in the paid places or the players left that is more than the entries lifts the entries while it
+       stands, and no longer.  (Page 1 kept them lifted after the slip was put right.) */
+    {
+      const shown = () => p.$eval('[data-num="entries"]', (e) => e.value);
+      await type("paid", 1470); st = await state(p);
+      ok(st.paid === 1470 && st.entries === 1470 && (await shown()) === "1470", "more paid places than entries: the entries follow while that stands: " + st.entries);
+      await type("paid", 147); st = await state(p);
+      ok(st.paid === 147 && st.entries === 977 && (await shown()) === "977", "... and are the typed 977 again once the slip is put right: " + st.entries);
+      await type("left", 2500); st = await state(p);
+      ok(st.left === 2500 && st.entries === 2500, "more players left than entries: the entries follow: " + st.entries);
+      await type("left", 160); st = await state(p);
+      ok(st.left === 160 && st.entries === 977, "... and come back: " + st.entries);
+      await type("paid", 1e9); st = await state(p);
+      ok(st.paid === 200000 && st.entries === 200000, "a number far too large is cut to the largest the page takes: " + st.paid);
+      /* a reload with the slip standing: what was typed for the entries is kept beside it */
+      await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#tabs .tab")); await settle(p);
+      st = await state(p);
+      ok(st.paid === 200000 && st.entries === 200000 && st.base === 977, "a reload keeps the slip and what was typed for the entries: " + [st.paid, st.entries, st.base].join(" "));
+      await type("paid", 147); st = await state(p);
+      ok(st.paid === 147 && st.entries === 977 && st.left === 160, "... and the slip put right leaves nothing behind: " + [st.paid, st.entries, st.left].join(" "));
+      await type("entries", 120); st = await state(p);
+      ok(st.entries === 120 && st.paid === 120 && st.left === 120, "fewer entries than the paid places and the players left: those follow: " + [st.entries, st.paid, st.left].join(" "));
+      await type("entries", 977); await type("paid", 147); await type("left", 160);
+      /* a table kept by page 1 has no entries apart: its entries stand for what was typed */
+      await p.evaluate(() => { const kept = JSON.parse(localStorage.getItem("menlo.hyper.v1")); delete kept.base; localStorage.setItem("menlo.hyper.v1", JSON.stringify(kept)); });
+      await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#tabs .tab")); await settle(p);
+      st = await state(p);
+      ok(st.entries === 977 && st.base === 977 && st.paid === 147 && st.left === 160, "a table kept by page 1 is read as it was: " + [st.entries, st.base, st.paid, st.left].join(" "));
+    }
     /* an all-in in front: the page asks who it was */
     await p.click('[data-set=\'{"line":"allin"}\']'); await settle(p);
     ok(/Who moved all-in\?/i.test(await slab(p)) && (await p.$$eval("#answer .whom .chip", (els) => els.map((e) => e.textContent))).join() === "UTG,HJ,CO", "an all-in before the button: the page asks who, and offers the three seats before it");
@@ -540,6 +569,20 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
       ok(cut.length === 0, `${width} wide: no word of the table view is cut${cut.length ? ": " + cut.slice(0, 5).join("; ") : ""}`);
       const box = await p.$eval("#clock .clock p.rule", (e) => { const b = e.getBoundingClientRect(); return [b.width, b.height]; });
       ok(box[0] > 180 && box[1] < 140, `${width} wide: the clock's sentence is a paragraph: ${box.map(Math.round).join("x")}`);
+    }
+    /* Seven to nine players: the first seats have longer names, and every row of the stacks (seat, kind of
+       player, stack with its two buttons, out) stays in its column.  Page 1 scrolled sideways at 320 wide with
+       eight and nine players. */
+    for (const n of [9, 8, 7, 6]) {
+      await p.evaluate((n) => window.MenloHyper.set({n, seat: 1, stacks: Array(n).fill(12.5), prof: ["unknown", "std", "chips", "tight", "station", "wild", "passive", "unknown", "station"].slice(0, n), line: "open", who: [], edit: 2}), n);
+      await settle(p);
+      const m = await p.evaluate(() => {
+        const box = document.querySelector(".sstacks.six").getBoundingClientRect(), rows = Array.from(document.querySelectorAll(".sstacks.six .srow"));
+        return {rows: rows.length, over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+                past: Math.round(Math.max(...rows.map((r) => Math.max(...Array.from(r.children, (c) => c.getBoundingClientRect().right)))) - box.right),
+                cut: Array.from(document.querySelectorAll(".sstacks.six .prof, .sstacks.six .sname"), (e) => (e.scrollWidth > e.clientWidth + 1 ? e.textContent : null)).filter(Boolean)};
+      });
+      ok(m.rows === n && m.over === 0 && m.past <= 0 && m.cut.length === 0, `${width} wide, ${n} players: every row of the stacks is inside its column, with no name and no kind of player cut (the page over by ${m.over}, a row past its column by ${m.past}${m.cut.length ? ", cut: " + m.cut.join("; ") : ""})`);
     }
     if (shots) await p.screenshot({path: path.join(shots, `full-${width}.png`), fullPage: true});
     await p.close();
