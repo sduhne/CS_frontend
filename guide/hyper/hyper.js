@@ -978,6 +978,10 @@
   function save() { try { localStorage.setItem(KEPT, JSON.stringify(state)); } catch (e) { /* a private window: nothing is kept */ } }
   function load() {
     try { const kept = JSON.parse(localStorage.getItem(KEPT) || "null"); if (kept && typeof kept === "object" && Array.isArray(kept.stacks)) state = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), kept); } catch (e) { state = JSON.parse(JSON.stringify(DEFAULTS)); }
+    /* Entries that are not what this page writes for the typed ones (as many as those, the paid places and the
+       players left need): page 1 changed the table after this page had kept it, and carried the typed entries
+       along without knowing them.  The entries as they stand are then what was typed. */
+    if (state.base != null && state.entries !== Math.max(state.base, state.paid, state.left)) state.base = null;
     normalize(state);
   }
   function render() {

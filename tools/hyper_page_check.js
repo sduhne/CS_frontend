@@ -174,6 +174,16 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
       await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#tabs .tab")); await settle(p);
       st = await state(p);
       ok(st.entries === 977 && st.base === 977 && st.paid === 147 && st.left === 160, "a table kept by page 1 is read as it was: " + [st.entries, st.base, st.paid, st.left].join(" "));
+      /* ... and one that page 1 changed after this page had kept it (a swap back, and forward again): page 1
+         carries the typed entries along without knowing them, so the entries it wrote are what was typed */
+      for (const [entries, paid, left, want] of [[500, 147, 160, 500], [2000, 147, 160, 2000], [1470, 1470, 160, 977]]) {
+        await p.evaluate((x) => { const kept = JSON.parse(localStorage.getItem("menlo.hyper.v1")); Object.assign(kept, {base: 977, entries: x[0], paid: x[1], left: x[2]}); localStorage.setItem("menlo.hyper.v1", JSON.stringify(kept)); }, [entries, paid, left]);
+        await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#tabs .tab")); await settle(p);
+        st = await state(p);
+        ok(st.entries === entries && st.base === want && st.paid === paid && st.left === left, `kept with 977 typed and ${entries} entries, ${paid} paid: ${want === entries ? "the entries are what was typed" : "a slip standing, with the typed 977 behind it"}: ` + [st.entries, st.base].join(" "));
+      }
+      await type("paid", 147); await type("entries", 977); st = await state(p);
+      ok(st.entries === 977 && st.base === 977 && st.paid === 147 && st.left === 160, "the lobby's numbers again: " + [st.entries, st.base, st.paid, st.left].join(" "));
     }
     /* an all-in in front: the page asks who it was */
     await p.click('[data-set=\'{"line":"allin"}\']'); await settle(p);

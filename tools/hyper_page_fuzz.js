@@ -92,10 +92,11 @@ function soundQuick(q) {
     let what = "";
     if (r < 0.03) { await page.reload(); await ready(); reloads++; what = "a reload"; }
     else if (r < 0.10) { const k = pick("AKQJT98765432sonSN".split("").concat(["Backspace"])); await page.keyboard.press(k); what = "the key " + k; }
-    else if (r < 0.14) {
+    else if (r < 0.125) { const tabs = await page.$$("#tabs .tab"); const el = pick(tabs); what = "the tab " + (await el.getAttribute("data-tab")); await el.click().catch(() => {}); }      // (so that every view gets its share of the taps)
+    else if (r < 0.19) {
       /* a number typed into a field of the table view, sensible or not */
       const fields = await page.$$("#inputs input[data-num], #inputs input[data-stack]");
-      if (fields.length) { const el = pick(fields), v = pick(["0", "3", "7.5", "12", "40", "150", "999", "100000", "-4", "", "abc", "2.25"]); await el.fill(/[a-z]/.test(v) ? "" : v).catch(() => {}); await el.press("Enter").catch(() => {}); what = "typed " + JSON.stringify(v); }
+      if (fields.length) { const el = pick(fields), v = pick(["0", "3", "7.5", "12", "40", "150", "999", "100000", "-4", "", "abc", "2.25", "1e9", "1470", "60"]); await el.fill(/[a-z]/.test(v) ? "" : v).catch(() => {}); await el.press("Enter").catch(() => {}); what = "typed " + JSON.stringify(v); }
     } else {
       const buttons = await page.$$("#guide button:not([disabled]):visible, #guide a.none");
       if (buttons.length) {
