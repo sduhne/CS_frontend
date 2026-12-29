@@ -19,7 +19,7 @@ const only = ["--quick", "--rules", "--table"].filter((f) => args.includes(f)).m
 for (const f of ["--quick", "--rules", "--table"]) if (args.includes(f)) args.splice(args.indexOf(f), 1);
 const part = (name) => !only.length || only.includes(name);
 const page0 = "file://" + path.resolve(args[0] || path.join(root, "guide", "hyper.html"));
-const oneFile = !/hyper\.html$/.test(page0);                       // the one-file page: no page beside it
+const oneFile = !/[\\/]hyper\.html$/.test(page0);                  // the one-file page (menlo-hyper.html): no page beside it
 let checks = 0;
 const fails = [];
 const ok = (cond, what) => { checks++; if (!cond) { fails.push(what); console.log("  FAILED " + what); } };
