@@ -402,3 +402,23 @@ and the 401 (for the page and for `six/quick.js`) from outside at 22:52
 UTC, which is all it can see without the login. Not checked by anybody:
 the page signed in on the live address or on a phone, which is the owner's
 to do.
+
+Page 14 was asked for in the Menlo Gaming session on 29 December 2026 at
+01:09 UTC: commit 505b9c5 ("Page 14: the rules tab ..."), with the sha256 of
+its 25 files. Against page 13 three files are changed (`index.html`,
+`six/six.js`, `six/six.css`) and one is new: `six/review.js`, what the
+reviews of the owner's games found, in words, which the page's third tab
+shows under its rules; `index.html` loads it between `six/quick.js` and
+`six/six.js`. The `?v=` marks are 14. The server needs nothing new: the
+files are static and the page asks for nothing beside them. The page
+changes no answer. In the browser's store it adds one word (`rules`) to
+what the quick tab keeps under `menlo.six.quick.v1`; page 13 does not read
+it, so a swap back opens on the table view and loses nothing (tried here:
+page 13's own files on a store with that word, and page 14 on what page 13
+then leaves). Checked here before the request: the page through its own
+buttons on the folder and on the one-file build (700 checks each, 68 of
+them the rules tab's), random taps with the rules tab among them (four
+runs, two with two windows and two on the one-file build), and the tests.
+Under the owner's standing word the request is the go-ahead; when this was
+written the swap had not been reported, and the folder on the server was
+page 13's.

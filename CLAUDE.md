@@ -1024,6 +1024,14 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   to learn the ranges from (the whole range, the widths by seat and stack, the rules), and described to
   the user as that. It changes nothing in this point.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
+  - Page 14 (commit 505b9c5: the rules tab; 25 files, three of them changed against page 13, `index.html`,
+    `six/six.js` and `six/six.css`, and one new, `six/review.js`) was asked for in the Menlo Gaming
+    session on 29 December 2026, 01:09 UTC, with the hashes of its files, what was checked here and cases
+    to try in a preview. Under the owner's standing word ("How a page goes up changed", below) that
+    request is the go-ahead, and the user was told so in the same turn. Until that session reports the swap the site
+    serves page 13: if the user looks for the Rules tab and the foot of their page says page 13, that is
+    why (once page 14 is up, a reload brings it). When the report comes, record it here and in
+    `deploy/README.md` and tell the user. The Artifact has page 14.
   - Page 13 (commit 6d23603: the wheel sets the starting stacks, the drill's "Spots", the blinds to come
     counted for a short stack first in, the clock by the pace of 27 games, the quick tab; 24 files, four
     of them changed against page 12, `index.html`, `six/six.js`, `six/coach.js` and `six/six.css`, and
@@ -1045,6 +1053,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     amount under half a thousandth of a big blind in words ("loses less than 0.001bb"). The last three
     came from that session's preview of 52508f3, in which the five cases sent with the request passed.
     Neither aadce54 nor 52508f3 was served. The Artifact has 6d23603's page.
+  - If the foot of the user's page says page 13: two tabs and no "Rules". Everything else is the same
+    page: page 14 changes no answer.
   - If the foot of the user's page says page 12 (a copy the browser kept: a reload brings the new one;
     or a swap back): no "Quick" tab, every wheel starts with 15bb, the drill has no "Spots", and a short
     stack before its big blind is answered by the one hand alone (the button of three with 5bb each
@@ -1099,7 +1109,11 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   page 13 and asked again today (`spin6_games.js check --ask`) come out with another number where the
   blinds to come are counted now: of the 25 hands kept in `records/six/games.json` six have another
   number, by a few hundredths of a big blind, and none another play. That is the page's change, not a
-  fault of the file.
+  fault of the file. Page 14 keeps the choice of its third tab as one more word (`rules`) in the quick
+  tab's store, which page 13 does not read: after a swap back the page opens on the table view, the
+  quick tab's choices are as they were, and nothing is lost (tried here with page 13's own files on such
+  a store, and page 14 on what page 13 then leaves). Page 14 changes no answer, so no recorded hand
+  comes out another way.
 
 ## Quick guide for tournaments and three-player spins (the earlier page)
 
