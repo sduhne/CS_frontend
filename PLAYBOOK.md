@@ -2269,9 +2269,10 @@ tables that come with the page. Nothing is solved there, so the answer is on the
   more hands. A call needs a far better hand than an all-in, and the big blind's calls are not the other
   seats': against a first-seat all-in with 10bb the big blind calls with 77+ and AJ+ (7% of hands), any
   other seat with 99+ and AQ+ (5%; the small blind with 88 and AJs as well); with 15bb the big blind with
-  99+ and AQ+ (5%), any other seat with TT+ and AK (3%); the big blind against the button's all-in with
-  10bb 44+, A5s+, A8o+, KTs+ and KQo (15%); against two all-ins JJ+ and AKs (2%), and AJ folds. (Until
-  page 15 the third rule gave the big blind's two lines without the seat.) Over a raise all-in only with a hand that
+  99+ and AQ+ (5%), any other seat with TT+ and AK (3%; the small blind with AQs as well); the big blind
+  against the button's all-in with 10bb 44+, A5s+, A8o+, KTs+ and KQo (15%); against two all-ins JJ+ and
+  AKs (2%), and AJ folds. (Until page 15 the third rule gave the big blind's two lines without the seat;
+  it still gives the small blind the other seats' hands.) Over a raise all-in only with a hand that
   wins when called: with 12bb about 77+, ATs+ and AQ; Q9o and QJo fold. Stacks far apart are where the
   chart is furthest off. One player from the money the calls get tighter still, and the first all-in
   gets through only at a table that folds for the prizes. Heads-up it is chips again.
@@ -2387,6 +2388,12 @@ hands, and with them what the reviews of the player's own games found.
   rule 3 and in the quick tab's third rule of thumb, and the checks hold each to the coach: a line of
   the mistakes that names the big blind's hands has to name the seat and the other seats' hands. The
   player had been told the line without the seat in chat as well, and was told so.
+- **The small blind's own hands** (not on page 15). Page 15 says "elsewhere" and "in any other seat" for
+  99+ and AQ+. Those are HJ's, CO's and the button's calls of a first-seat all-in; the small blind also
+  calls with 88 and AJs with 10bb, each a call by about 0.3bb of prize money by the coach asked
+  directly, and with AQs with 15bb. So for that one seat the words are a touch tight. They err toward
+  folding, by two hands; the Menlo Gaming session's report on page 15 pointed at it, no page was made
+  for it, and the next page is to name the small blind's hands apart.
 - **Words and nothing else.** The repository is public, so the review's file has hands, stacks, how
   often and what it cost in % of a buy-in: no game's or hand's number, no day, no amount, no player's
   code. A test fails on any of them. The file is the one thing to write again after the next review; the

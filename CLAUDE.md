@@ -759,6 +759,16 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     hands: the checks fail on a line of the mistakes that has the big blind's hands without it. Rule 5's
     count reads "the raiser called 22 of the 44 all-ins that went in over a raise" since page 15 (page
     14: "22 times in 44" after "your 44 games", which read as 22 of the games).
+  - The small blind's own hands (not on page 15). "99+ or AQ+ elsewhere" in the first mistake and "in
+    any other seat" in the quick tab's third rule of thumb are HJ's, CO's and the button's calls of a
+    first-seat all-in, and a touch tight for the small blind. By the coach asked directly (x4, unknown
+    players) the small blind also calls with 88 and AJs with 10bb, each a call by about 0.3bb of prize
+    money (2% of a buy-in), and with AQs with 15bb. Rule 3's line of hands ("on the button, or in a
+    seat before it") is exact. The Menlo Gaming session's report on page 15 pointed at it. No page was
+    made for it: the words err toward folding, in one seat, by two hands, and the user has the small
+    blind's hands from chat (29 December 2026). With the next page, say "before the blinds" for 99+
+    and AQ+ and give the small blind's hands apart, with a check that holds them to the coach. Until
+    then, if the user asks about the small blind, give them these.
   - It keeps one word (`rules`) with the quick tab's choices (`menlo.six.quick.v1`) and writes nothing
     else; the keys do nothing there and the bar's buttons are out of sight. A chart like the rest.
 - **Recording a game** (page 11; the user asked for it on 27 December 2026, to see later what can be
@@ -1040,17 +1050,25 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   - Page 15 (commit 979b0c3: words alone, in answer to that session's two remarks on page 14: the first
     mistake, rule 3 and the quick tab's third rule of thumb say whose hands a line of calls is, and rule
     5 what its 44 counts; 25 files, three of them changed against page 14, `index.html`, `six/six.js`
-    and `six/review.js`; no answer changes, and nothing of what the browser keeps) was asked for in the
-    Menlo Gaming session on 29 December 2026, 02:01 UTC, with the hashes of its files, what was checked
-    here and eight cases to try in a preview. Under the owner's standing word ("How a page goes up
-    changed", below) that request is the go-ahead, and the user was told so in the same turn. Until that
-    session reports the swap the site serves page 14, whose first mistake reads "77+ and AJ+ against an
-    early all-in" with no seat: if the user quotes that line, say that it is the big blind's and that
-    page 15 has the other seats' (a reload brings it once it is up). When the report comes, record it
-    here and in `deploy/README.md` and tell the user. The Artifact has page 15.
+    and `six/review.js`; no answer changes, and nothing of what the browser keeps) is live there since
+    29 December 2026, 02:11 UTC, by the Menlo Gaming session's report. It was asked for at 02:01 UTC,
+    with the hashes of its files, what was checked here and eight cases to try in a preview, and went
+    up under the owner's standing word ("How a page goes up changed", below) once that session's
+    checks had passed: a fresh clone with 25 of 25 hashes equal to the list sent, the change read
+    whole (words and the seven version marks), the six new sentences in a preview as they were sent,
+    the first mistake's short line uncut at 375 and 320 wide, all 18 lines of hands as page 14 has
+    them, the quick tab's answers the same in 1,680 states on both pages, and page 14's files on what
+    page 15 keeps. Read back on the live folder after the swap: `const PAGE = 15`, 25 files, 25 of 25.
+    Page 14 is kept on the server for a swap back. This session saw from outside, signed out, the
+    redirect and the refusal (308 and 401, for the page, `six/six.js` and `six/review.js`) at 02:14
+    UTC, and told the user in the same turn. Nobody has opened it signed in on the live address or on
+    a phone: what the user reports is the evidence, and they have not yet said what their page shows.
+    The Artifact has page 15. That session's report made one remark on the words, the small blind's
+    hands ("The rules tab", "The small blind's own hands"): no page was made for it.
   - Page 14 (commit 505b9c5: the rules tab; 25 files, three of them changed against page 13, `index.html`,
-    `six/six.js` and `six/six.css`, and one new, `six/review.js`) is live there since 29 December 2026,
-    01:25 UTC, by the Menlo Gaming session's report. It was asked for at 01:09 UTC, with the hashes of its
+    `six/six.js` and `six/six.css`, and one new, `six/review.js`) was live there from 29 December 2026,
+    01:25 UTC, until page 15 took its place, by the Menlo Gaming session's reports. It was asked for at
+    01:09 UTC, with the hashes of its
     files, what was checked here and eight cases to try in a preview, and went up under the owner's
     standing word ("How a page goes up changed", below) once that session's checks had passed: a fresh
     clone with 25 of 25 hashes equal to the list sent, the change read, the page previewed at 320, 375
@@ -1059,8 +1077,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     what page 14 keeps. Read back on the live folder after the swap: `const PAGE = 14`, 25 files, 25 of
     25. Page 13 is kept on the server for a swap back. This session saw from outside, signed out, the
     redirect and the refusal (308 and 401, for the page, `six/six.js` and `six/review.js`) at 01:28 UTC.
-    Nobody has opened it signed in on the live address or on a phone: what the user reports is the
-    evidence, and they have not yet said that it shows page 14.
+    The user did not say what their page showed while it was up.
   - Page 13 (commit 6d23603: the wheel sets the starting stacks, the drill's "Spots", the blinds to come
     counted for a short stack first in, the clock by the pace of 27 games, the quick tab; 24 files, four
     of them changed against page 12, `index.html`, `six/six.js`, `six/coach.js` and `six/six.css`, and
@@ -1082,8 +1099,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     amount under half a thousandth of a big blind in words ("loses less than 0.001bb"). The last three
     came from that session's preview of 52508f3, in which the five cases sent with the request passed.
     Neither aadce54 nor 52508f3 was served. The Artifact has 6d23603's page.
-  - If the foot of the user's page says page 14 once page 15 is up (a copy the browser kept: a reload
-    brings the new one; or a swap back): the same three tabs and the same answers. The first mistake's
+  - If the foot of the user's page says page 14 (a copy the browser kept: a reload brings the new
+    one; or a swap back): the same three tabs and the same answers. The first mistake's
     remedy and the quick tab's third rule of thumb give the big blind's hands with no seat, rule 3's
     second lead says "You are on the button", and rule 5 says "22 times in 44".
   - If the foot of the user's page says page 13 (a copy the browser kept: a reload brings the new one;
@@ -1125,7 +1142,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session (how: the
   point above). Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 14: 25 of 25, on the live folder after the swap). Nobody but the owner has opened it signed
+  server (page 15: 25 of 25, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
   (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and then the
   file of two games recorded with it, taken with "Download the file"; the same day, of page 12: "it shows

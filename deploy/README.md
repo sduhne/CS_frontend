@@ -97,14 +97,17 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-505b9c5 (page 14: a third view, the rules tab, with eight short rules read
-off the page's own tables and what the reviews of the owner's games found;
-since 29 December 2026, 01:25 UTC); the one before it (page 13, commit
-6d23603: a second view, the quick tab, which reads push or fold off tables
-that come with the page; the wheel sets the starting stacks; the blinds to
-come are counted for a short stack first in; live from 28 December 2026,
-22:51 UTC) is kept beside it as `/opt/menlo-guide.old_20261229_012531` for
-a swap back. Earlier copies were kept the same way: page 12 (commit
+979b0c3 (page 15: page 14 with its words put right, so that a line of
+hands for the call of an all-in names its seat; since 29 December 2026,
+02:11 UTC); the one before it (page 14, commit 505b9c5: a third view, the
+rules tab, with eight short rules read off the page's own tables and what
+the reviews of the owner's games found; live from 29 December 2026, 01:25
+UTC) is kept beside it as `/opt/menlo-guide.old_20261229_021111` for a
+swap back. Earlier copies were kept the same way: page 13 (commit 6d23603:
+a second view, the quick tab, which reads push or fold off tables that
+come with the page; the wheel sets the starting stacks; the blinds to come
+are counted for a short stack first in; live from 28 December 2026, 22:51
+UTC) as `/opt/menlo-guide.old_20261229_012531`, page 12 (commit
 f2f9e3b: the page asks who moved all-in, raised or called, a player taken
 off leaves the button where it is, and the blinds clock goes by the pace
 of real games; live from 28 December 2026, 13:18 UTC) as
@@ -488,6 +491,51 @@ one-file build (701 checks each: one new, which holds the calls of a
 first-seat all-in by seat to the coach and fails on a line of the mistakes
 that has the big blind's hands without the seat, and two made stricter),
 the tests, and random taps (two runs, one on the one-file build with two
-windows). Under the owner's standing word the request is the go-ahead;
-when this was written the swap had not been reported, and the folder on
-the server was page 14's.
+windows). Under the owner's standing word the request was the go-ahead.
+
+The swap of page 15, as that session reported it. 979b0c3 was fetched
+fresh (the branch's tip then; the tip moved on to a commit of notes before
+the swap, with the same folder `guide/`): all 25 names and hashes equal to
+the list, and against the live page 14 exactly three files different. The
+change was read whole: 18 lines in and 16 out, words and the seven `?v=`
+marks, no path of the code; no new address, and the same five names in the
+browser's store. In a preview of the commit's files: the page opening on
+the rules tab from the store page 14 left, and on the table view with
+three tabs and "page 15" at the foot from no store; the six sentences as
+they were sent with the request (the first mistake's short line and its
+"Do this", the second mistake's "(22 of 44 all-ins)", rule 3's lead, rule
+5's sentence, and the quick tab's third rule of thumb, one of seven); the
+first mistake's short line uncut at 375 and at 320 wide, with no scrolling
+sideways; rule 3's fourth line opening the quick tab at its spot (x4,
+Unknown, six players, the button, 10bb, a first-seat all-in: "Call 99+,
+AQs+, AQo+"); all 18 lines of hands with the seat, the hands and the share
+page 14 has. The quick tab in 1,680 states and six spots of the table view
+gave the same text on both pages, and the table of widths is the same; of
+the seven rules of thumb only the third differs. Page 14's files on what
+page 15 leaves in the store: read as left, nothing new written. It went up
+on 29 December 2026 at 02:11 UTC, under the owner's standing word and with
+no separate one. Read back on the live folder half a minute later: `const
+PAGE = 15`, 25 files, 25 of 25 hashes equal to the list for 979b0c3 (the
+three changed files as sent, the other 22 page 14's byte for byte). Page
+14 is kept as `/opt/menlo-guide.old_20261229_021111` (25 files, 25 of 25
+against the list for 505b9c5); a swap back is the two folders renamed. By
+that session's count thirteen old copies are kept in all. From outside,
+signed out: 308 for `/poker`; 401 for `/poker/`, for the page's files with
+their `?v=15` marks, for `eq.js` and `three.js`, for `classic.html` with
+its files, and for a wrong login; 200 for the site's front page. Caddy was
+not changed. This session saw the 308 and the 401 (for the page,
+`six/six.js`, `six/review.js` and `classic.html`) from outside at 02:14
+UTC, which is all it can see without the login. Not checked by anybody:
+the page signed in on the live address or on a phone, which is the owner's
+to do.
+
+With its report that session made one remark on the words, which held
+nothing back: "99+ or AQ+ elsewhere" (the first mistake) and "in any other
+seat" (the quick tab's third rule of thumb) are a touch tight for the
+small blind, which by the page's own tables calls a first-seat all-in with
+88+, AJs+ and AQo+ with 10bb and with TT+, AQs+ and AKo with 15bb. HJ, CO
+and the button are exactly the words', and rule 3's lead is exact. Held
+against the coach here, the small blind's 88 and AJs with 10bb are calls
+by about 0.3bb of prize money each. No page was made for it: the words err
+toward folding, in one seat, by two hands, and the next page is to name
+the small blind's hands apart.
