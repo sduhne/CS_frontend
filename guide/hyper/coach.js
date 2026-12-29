@@ -223,7 +223,7 @@
       /* seven players or more: how many players all-in before a decision the table is worked out for */
       const sorted = this.stacks.slice().sort((a, b) => a - b);
       this.cap = n >= 7 ? (sorted[(n - 1) >> 1] <= 4.5 ? 3 : 2) : null;
-      const model = this.model, start = this.stacks;
+      const model = this.model;
       /* what the stacks after a hand are worth to each player (the solver's worth), and one player's alone */
       this.worth = model ? (final, out) => model.worth(final, out) : null;
     }

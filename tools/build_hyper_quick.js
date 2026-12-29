@@ -155,7 +155,10 @@ if (flag("--write")) {
   process.exit(0);
 }
 
-const shard = flag("--shard"), [part, parts] = shard && shard !== true ? shard.split("/").map(Number) : [0, 1];
+/* --shard k/m: the k-th of m parts; they are counted from one, and "0/m" is taken as the m-th */
+const shard = flag("--shard"), [nth, parts] = shard && shard !== true ? shard.split("/").map(Number) : [1, 1];
+if (!(parts >= 1) || !(nth >= 0 && nth <= parts)) { console.error("--shard k/m: k from 1 to m"); process.exit(2); }
+const part = nth % parts;
 const got = readParts(), out = fs.openSync(partOf(part), "a"), started = Date.now();
 let done = 0, kept = 0;
 /* a shard takes whole tables' worth of work together: every seat and line of one stage, kind, number of players and
@@ -172,4 +175,4 @@ for (const [, list] of groups) {
   }
 }
 fs.closeSync(out);
-console.log(`shard ${part}/${parts}: ${done} tables worked out, ${kept} were there (${Math.round((Date.now() - started) / 1000)}s)`);
+console.log(`shard ${nth}/${parts}: ${done} tables worked out, ${kept} were there (${Math.round((Date.now() - started) / 1000)}s)`);

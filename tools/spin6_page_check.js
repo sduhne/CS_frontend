@@ -123,6 +123,21 @@ function directCalls(st, size) {
   ok(/Raise, call an all-in \d+%/.test(await page.$eval("#chart .legend", (e) => e.innerText)), "the chart counts the raises that call an all-in");
   const plan0 = await page.$$eval(".planrow", (r) => r.map((x) => x.innerText.replace(/\s+/g, " ").trim()));
   ok(plan0.length === 2 && /SB moves all-in Call/i.test(plan0[0]) && /BB moves all-in Call/i.test(plan0[1]), "if the hand goes on: " + plan0.join(" ; "));
+  /* The sentence under the plan and the one under the blinds clock are paragraphs.  Pages 14 and 15 squeezed
+     each into a column one word wide: the rules tab's own ".rule" (a grid with a number's column) caught them. */
+  {
+    const boxes = await page.$$eval("#plan p.rule, #clock p.rule", (els) => els.map((e) => { const b = e.getBoundingClientRect(); return [e.closest("section").id, Math.round(b.width), Math.round(b.height), getComputedStyle(e).display]; }));
+    ok(boxes.length === 2 && boxes.every((b) => b[1] > 200 && b[2] < 120 && b[3] === "block"), "the plan's and the clock's sentences are paragraphs, not a column a word wide: " + JSON.stringify(boxes));
+  }
+  /* page 16: a row at the top names the guide's two games; the other one is a link to its page */
+  if (await page.evaluate(() => window.MENLO_HYPER === "")) ok(!(await page.$("nav.games")), "the one-file page stands alone: no row of games");
+  else {
+    const row = await page.$$eval("#guide > nav.games > *", (els) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("href"), e.className, e.scrollWidth <= e.clientWidth + 1]));
+    ok(JSON.stringify(row) === JSON.stringify([["SPAN", "Spin & Gold 6-max", null, "on", true], ["A", "Daily Hyper", "hyper.html", "", true]]), "the row of the two games: this page marked, the Daily Hyper page a link: " + JSON.stringify(row));
+    const at = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return [y("#top").bottom, y("nav.games").top, y("nav.games").bottom, y("#tabs").top]; });
+    ok(at[1] >= at[0] - 1 && at[3] >= at[2], "... between the bar and the tabs: " + at.map(Math.round).join(" "));
+    if (/index\.html$/.test(page0)) ok(fs.existsSync(path.join(path.dirname(page0.replace("file://", "")), "hyper.html")), "... and that page is beside this one");
+  }
   /* the keyboard */
   await page.keyboard.press("k"); await page.keyboard.press("9"); await page.keyboard.press("o");
   s = await slab();

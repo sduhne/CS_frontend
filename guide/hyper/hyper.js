@@ -542,7 +542,7 @@
       <p class="rule">If a player only calls: after the flop bet top pair or better and strong draws; give up the rest to a bet.</p></div>`;
   }
   const one = (x) => (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10) + "bb";
-  function clockCard(n, seat, mine, level) {
+  function clockCard(n, seat, mine, level, named) {
     const c = G.clock(mine, n, seat, level, G.ANTE);
     const steps = [`<span class="step"><b>${one(mine)}</b><i>now</i></span>`];
     if (c.hands > 0) steps.push(`<span class="step${c.atBlind < 6 ? " low" : ""}"><b>${one(c.atBlind)}</b><i>at your big blind, ${c.hands === 1 ? "next hand" : "in " + c.hands + " hands"}</i></span>`);
@@ -550,10 +550,10 @@
     const say = c.gone || c.round < 1.5 ? "The blinds and antes take this stack within a round: whatever the chart plays before the big blind reaches you, play it."
       : c.round < 6 ? `A round of folding leaves ${one(c.round)}: a stack that nearly any hand calls. Do not pass a play the chart gives you.`
       : `A round of folding costs ${one(mine - c.round)} of what you count your stack in: the blinds, an ante every hand, and the levels that pass meanwhile.`;
-    return `<div class="card clock"><span class="eyebrow">Blinds clock &middot; ${levelName(level)} now &middot; a level every ${G.GAME.minutes} minutes, about ${Math.round(c.per)} hands</span>
+    return `<div class="card clock"><span class="eyebrow">Blinds clock &middot; ${named ? `${levelName(level)} now &middot; ` : ""}a level every ${G.GAME.minutes} minutes, about ${Math.round(c.per)} hands</span>
       <div class="steps">${steps.join('<span class="to" aria-hidden="true"></span>')}</div><p class="rule">${say}</p></div>`;
   }
-  const clockHtml = (st) => clockCard(st.n, st.seat, st.stacks[st.seat], st.level);
+  const clockHtml = (st) => clockCard(st.n, st.seat, st.stacks[st.seat], st.level, true);
 
   function notesHtml() {
     return `<details class="card notes" id="notes-box"${notesOpen ? " open" : ""}><summary><span class="title">How to read it</span><span class="hint">and what it is made of</span></summary>
@@ -847,7 +847,8 @@
     if (!codes) return "";
     const of = ruleIn(q), words = rangeWords((h) => of(codes[h])), share = quickShare(codes, of);
     const groups = handGroups(words).map((g) => `<span class="grp"><em>${g.name}</em> ${g.all ? "any" : esc(g.list.join(", "))}</span>`).join("");
-    return `<button class="rrow" data-qgo="${esc(JSON.stringify(q))}" data-hands="${esc(words.join(", "))}" aria-label="${esc(label)}: ${pct(share)} of hands. Open it in Quick"><b>${esc(label)}</b><span class="hd">${groups || "no hand"}</span><i>${pct(share)}</i></button>`;
+    /* a seat's name stands beside its hands; a longer label (a stage, a kind of table) on a line of its own */
+    return `<button class="rrow${label.length > 4 ? " long" : ""}" data-qgo="${esc(JSON.stringify(q))}" data-hands="${esc(words.join(", "))}" aria-label="${esc(label)}: ${pct(share)} of hands. Open it in Quick"><b>${esc(label)}</b><span class="hd">${groups || "no hand"}</span><i>${pct(share)}</i></button>`;
   }
   function rulesList() {
     const S = ruleSpot, row = ruleRow;
@@ -858,7 +859,7 @@
        parts: [["Nobody in before you: no call and no small raise. With antes in the pot an all-in that gets through wins a quarter of a 10bb stack. From 12, queens or better and ace-king raise small; from 13 more hands do, and Quick shows which."]]},
       {t: "The later your seat, the more hands go all-in",
        parts: [["Nobody in before you, six players, 10 big blinds, early in the tournament:", [row("UTG", S("early", 10, 6, 0)), row("HJ", S("early", 10, 6, 1)), row("CO", S("early", 10, 6, 2)), row("BTN", S("early", 10, 6, 3)), row("SB", S("early", 10, 6, 4))]],
-               [`The button with other stacks, in hands out of 100: ${[5, 8, 12, 15].map((x) => `${x}bb ${wide(S("early", x, 6, 3))}`).join(", ")}.`]]},
+               [`The button with other stacks, in hands out of 100: ${[5, 8, 12].map((x) => `${x}bb ${wide(S("early", x, 6, 3))}`).join(", ")}; with 15bb ${wide(S("early", 15, 6, 3))}, small raises among them.`]]},
       {t: "To call an all-in you need a much better hand",
        parts: [["You are in the big blind with 10 big blinds. The all-in came from:", [row("UTG", S("early", 10, 6, 5, "allin", 0)), row("BTN", S("early", 10, 6, 5, "allin", 3)), row("SB", S("early", 10, 6, 5, "allin", 4))]],
                ["You are on the button. The all-in came from:", [row("UTG", S("early", 10, 6, 3, "allin", 0)), row("CO", S("early", 10, 6, 3, "allin", 2))]],
@@ -896,7 +897,7 @@
     if (!RV) {
       const none = `<div class="card leaks" id="leaks-card"><h2>Your mistakes</h2>
         <p class="hint">Nothing yet: no tournament of yours has been reviewed.</p>
-        <p>After a tournament, download its hand history and its summary in PokerCraft (My Tournaments, select the tournament, Download) and send both files in the chat. Every decision before the flop is then asked of this page's coach at the table as it was, and what it finds is written here: the costliest mistakes first, each with the hands it happened with and what to do instead.</p>
+        <p>After a tournament, take its hand history and its tournament summary from PokerCraft, the same two downloads as for the Spin &amp; Gold games, and send both files in the chat. Every decision before the flop is then asked of this page's coach at the table as it was, and what it finds is written here: the costliest mistakes first, each with the hands it happened with and what to do instead.</p>
         <p class="hint">A screenshot of the lobby's prize table helps once: the places paid and the prizes are not in a hand history.</p></div>`;
       return `${short}<div class="rcols">${card}${none}</div>`;
     }
@@ -1119,6 +1120,7 @@
     root.innerHTML = `<header class="top" id="top"><div class="brand">${MARK}<span class="word">Menlo<b>.bet</b></span><span class="sub">Daily Hyper</span></div>
         <div id="mini" aria-hidden="true"></div>
         <div class="tools"><button class="reset" id="btn-reset" data-act="reset"></button><button class="next" id="btn-next" data-act="next"></button></div></header>
+      ${HOME ? `<nav class="games" aria-label="The two games of the guide"><a href="${HOME}">Spin &amp; Gold 6-max</a><span class="on" aria-current="page">Daily Hyper</span></nav>` : ""}
       <nav class="tabs" id="tabs" role="tablist" aria-label="The three views"></nav>
       <section id="quick" aria-label="The quick view"></section>
       <section id="rules" aria-label="The rules"></section>

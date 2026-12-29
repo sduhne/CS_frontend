@@ -14,9 +14,16 @@
 .seats .chip{min-width:0;padding-left:2px;padding-right:2px}
 .map.many .pod{transform:translate(-50%,-50%) scale(.9)}
 
-/* the quick view's second table: the same spot at every stage */
+/* the quick view's second table: the same spot at every stage.  Its rows are named by the kind of table */
 .qmat.qst .qm th[scope=col]{font-size:11px}
+.qmat.qst .qm thead th:first-child{width:64px}
 .qstages{display:flex;flex-wrap:wrap;gap:6px}
+/* ... and its clock comes after the answer, the choices and the tables, not before them */
+#quick .clock{order:5}
+
+/* a line of hands of the rules whose label is longer than a seat's name: the label on a line of its own */
+.rrow.long{grid-template-columns:minmax(0,1fr) auto}
+.rrow.long b{grid-column:1 / -1}
 
 /* the rules view without a review: the second card says how one is made */
 .leaks > p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--soft)}

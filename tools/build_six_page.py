@@ -58,7 +58,7 @@ def page() -> str:
 <body>
 <div id="guide" class="guide"><p class="loading">Loading&hellip;</p></div>
 <noscript>The quick guide needs JavaScript.</noscript>
-<script>window.MENLO_CLASSIC = ""; window.MENLO_NO_FILES = true;</script>
+<script>window.MENLO_CLASSIC = ""; window.MENLO_NO_FILES = true; window.MENLO_HYPER = "";</script>
 {js}
 </body>
 </html>
