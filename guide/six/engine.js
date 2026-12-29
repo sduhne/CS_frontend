@@ -5,6 +5,10 @@
    the prizes, solve() finds ranges that are best replies to one another, and Solution.against() the best
    play against ranges that are not (a player who calls too much, one who never moves in without a hand).
 
+   The same solver serves the tournament page (guide/hyper/): a table of up to nine players, antes, and
+   prizes worked out by a model of the whole field (worth, below).  Nothing of that changes what a table of
+   two to six players with its own prizes is answered.
+
    What it counts:
    - every player's own stack: side pots, who can bust whom, who is all-in by posting a blind;
    - prizes by the Malmuth-Harville model (ICM), with GGPoker's rule for players who go out in the same
@@ -15,7 +19,12 @@
      another.
 
    - the cards the players who folded took with them: mostly low ones, so the players still to act hold
-     better hands than a fresh deck would give them (each rank's expected count, not the exact cards).
+     better hands than a fresh deck would give them (each rank's expected count, not the exact cards);
+   - for a table that asks for it (deck: the tournament page's tables do, the six-player page's do not),
+     also what those cards do to the board: with few aces and many low cards folded, the five cards to come
+     are rich in high cards, and a hand's equity against a range moves with it (with seven players out, 8-7
+     is worth three points less against a wide all-in and ace-king two more).  guide/hyper/deck.js has the
+     tables, dealt by tools/gen_deck_tilt.c.
 
    What it does not: ties (a split pot counts as half a win) and anything after this hand except through the
    prize model.  tools/spin6_check.py sets all of it against
@@ -25,10 +34,16 @@
    n-1 the big blind.  Heads-up, 0 is the small blind (the button) and 1 the big blind.
 
    A table is {stacks, prizes} and, for a hand that has already begun, what has happened: posted (the chips
-   each player has put in: by default the blinds), acts (the players still to act, in order: by default
-   all of them), start (a mask of players already all-in), claimer (who takes the pot if nobody moves in:
-   by default the big blind; after a raise, the raiser) and prior (for a player whose action has said
-   something about his hand, the 169 weights of what he can hold).
+   each player has put in: by default the blinds; with antes, each player's ante and blind), acts (the
+   players still to act, in order: by default all of them), start (a mask of players already all-in),
+   claimer (who takes the pot if nobody moves in: by default the big blind; after a raise, the raiser) and
+   prior (for a player whose action has said something about his hand, the 169 weights of what he can
+   hold).  For a tournament table also: dead (chips in the pot that are nobody's bet: an ante the big blind
+   paid for the table, which the caller has already taken off his stack), worth (final stacks -> what each
+   player's stack is worth then, in place of the table's own prizes), scale (prize units -> big blinds'
+   worth of chips, when worth is given) and cap (a decision with more than cap players all-in before it is
+   not solved: the player is taken to fold there, which with seven players or more is what keeps a table
+   to about a second; three or more all-ins in front come up a few times in ten thousand hands).
    A hand is one of the 169 classes on the usual grid, ace first: index = row * 13 + col, suited above the
    diagonal.  A range is 169 numbers from 0 to 1. */
 (function (root, factory) {
@@ -103,7 +118,7 @@
 
   /* ---------- the engine ---------- */
 
-  function create(eq64, three64) {
+  function create(eq64, three64, deck) {
     const EQ = decode16(eq64);                           // EQ[h * 169 + v]: h's equity against v
     if (EQ.length !== NH * NH) throw new Error("the equity table has " + EQ.length + " numbers");
     const F3 = three64 ? decode16(three64) : null;       // F3[table][h][band against one][band against the other]
@@ -123,6 +138,48 @@
       let t = 0;
       for (let v = 0; v < NH; v++) { NEt[v * NH + h] = NC[h * NH + v] * EQ[h * NH + v]; BINt[v * NH + h] = bandOf(EQ[h * NH + v]); t += NC[h * NH + v]; }
       TOT[h] = t;
+    }
+
+    /* The uneven deck (guide/hyper/deck.js).  A card that a player folded cannot come on the board, and the
+       cards players fold are not spread evenly over the ranks.  With m[r] the count of rank r's cards the
+       folded players hold on average, a card of rank r is still in the deck with the chance 1 - F * m[r] / 4
+       (F a little over 1: the cards in sight are not in the muck), and a board counts by the product of its
+       cards' chances.  The log of those chances lies almost wholly along two shapes over the ranks (deck.shapes:
+       aces and kings up, low cards down; then the ace against the king and queen): the tilt of the deck is
+       how far along each.  DK.t[q][v * NH + h]: the ways to hold h and v at once, times what h's equity
+       against v gains with the deck tilted as far as the q-th table (deck.at: two strengths of the first
+       shape, one of the second); between them a gain is read by a curve through nothing and the two
+       strengths, and in a straight line along the second shape. */
+    const DECK_F = 1.1;
+    let DK = null;
+    if (deck) {
+      let bytes;
+      if (typeof Buffer !== "undefined") bytes = Buffer.from(deck.data, "base64");
+      else { const s = atob(deck.data); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); }
+      if (bytes.length !== 3 * NH * NH * 2) throw new Error("the deck's tables have " + bytes.length + " bytes");
+      const t = [];
+      for (let q = 0; q < 3; q++) {
+        const a = new Float64Array(NH * NH);
+        for (let h = 0; h < NH; h++) for (let v = 0; v < NH; v++) {
+          const at = 2 * ((q * NH + h) * NH + v), raw = bytes[at] | (bytes[at + 1] << 8);
+          a[v * NH + h] = NC[h * NH + v] * (raw >= 32768 ? raw - 65536 : raw) * deck.unit;
+        }
+        t.push(a);
+      }
+      DK = {t, s1: Float64Array.from(deck.shapes[0]), s2: Float64Array.from(deck.shapes[1]), at: Array.from(deck.at, Number)};
+    }
+    /* for each hand h: what its equity against a range gains at each of the deck's three tilts */
+    const dkCount = new Float64Array(NH);
+    function slopes(R, d0, d1, d2) {
+      d0.fill(0); d1.fill(0); d2.fill(0); dkCount.fill(0);
+      const A = DK.t[0], B = DK.t[1], C = DK.t[2];
+      for (let v = 0; v < NH; v++) {
+        const w = R[v];
+        if (w <= 0) continue;
+        const base = v * NH;
+        for (let h = 0; h < NH; h++) { dkCount[h] += w * NC[base + h]; d0[h] += w * A[base + h]; d1[h] += w * B[base + h]; d2[h] += w * C[base + h]; }
+      }
+      for (let h = 0; h < NH; h++) { const c = dkCount[h]; if (c > 1e-12) { d0[h] /= c; d1[h] /= c; d2[h] /= c; } else { d0[h] = 0; d1[h] = 0; d2[h] = 0; } }
     }
 
     /* a range's vectors: for each hand h, the chance that a player with this range holds a hand of it (cp),
@@ -163,14 +220,18 @@
     /* against any two cards (a player all-in by posting his blind) */
     const RANDOM_EQ = new Float64Array(NH), RANDOM_HIST = new Float64Array(NH * K);
     vectors(ONES, new Float64Array(NH), RANDOM_EQ, RANDOM_HIST);
+    const RANDOM_DK = DK ? [new Float64Array(NH), new Float64Array(NH), new Float64Array(NH)] : null;
+    if (DK) slopes(ONES, RANDOM_DK[0], RANDOM_DK[1], RANDOM_DK[2]);
     /* what a player can hold, if his action has said something: the vectors of that range by itself */
     function holding(prior) {
-      if (!prior) return {w: ONES, tot: TOT, eqv: RANDOM_EQ, hist: RANDOM_HIST, width: 1};
+      if (!prior) return {w: ONES, tot: TOT, eqv: RANDOM_EQ, hist: RANDOM_HIST, width: 1, dk: RANDOM_DK};
       const w = Float64Array.from(prior), tot = new Float64Array(NH), eqv = new Float64Array(NH), hist = new Float64Array(NH * K);
       vectors(w, tot, eqv, hist);
       let width = 0;
       for (let h = 0; h < NH; h++) { tot[h] *= TOT[h]; width += COMBOS[h] * w[h]; }
-      return {w, tot, eqv, hist, width: width / 1326};
+      const dk = DK ? [new Float64Array(NH), new Float64Array(NH), new Float64Array(NH)] : null;
+      if (DK) slopes(w, dk[0], dk[1], dk[2]);
+      return {w, tot, eqv, hist, width: width / 1326, dk};
     }
     /* the hands from best to worst against any two cards: the order ranges start from */
     const BY_STRENGTH = Array.from({length: NH}, (_, i) => i).sort((a, b) => RANDOM_EQ[b] - RANDOM_EQ[a]);
@@ -206,7 +267,7 @@
        each player's stack is worth then. */
     function table(spec) {
       const st = Array.from(spec.stacks, Number), n = st.length;
-      if (n < 2 || n > 6) throw new Error("2 to 6 players");
+      if (n < 2 || n > 9) throw new Error("2 to 9 players");
       if (st.some((s) => !(s > 0))) throw new Error("every player needs chips");
       const sb = spec.sb == null ? 0.5 : spec.sb, bb = spec.bb == null ? 1 : spec.bb;
       const prizes = Array.from(spec.prizes || [1], Number);
@@ -221,9 +282,12 @@
       const acts = (spec.acts ? Array.from(spec.acts) : st.map((_, k) => k)).filter((k) => !((start >> k) & 1));
       const claimer = spec.claimer == null ? n - 1 : spec.claimer;
       const hold = st.map((_, k) => holding(spec.prior && spec.prior[k]));
-      const total = st.reduce((x, y) => x + y, 0), pool = prizes.reduce((x, y) => x + y, 0);
+      const total = st.reduce((x, y) => x + y, 0) + (Number(spec.dead) || 0), pool = prizes.reduce((x, y) => x + y, 0);
       const full = 1 << n;
       const worth = spec.worth || ((final, out) => prizeValues(final, st, prizes, order, out));
+      const cap = spec.cap == null ? n : spec.cap, dead = Number(spec.dead) || 0;
+      /* how many players of a set moved in during the hand (those all-in from the start do not count) */
+      const moved = (S) => { let c = 0; for (let x = S & ~start; x; x &= x - 1) c++; return c; };
       /* For a set S of players all-in, what can happen is who wins each pot.  The pots are nested (the
          players with at least the first stack, then with at least the second ...), so an outcome is a chain:
          the best hand of all takes every pot it is in for, then the best of the players with more chips
@@ -232,6 +296,8 @@
       const members = new Array(full), pots = new Array(full), outcomes = new Array(full);
       const final = new Array(n), out = new Float64Array(n);
       for (let S = 1; S < full; S++) {
+        /* a set that cannot come about under the cap needs no outcomes */
+        if (cap < n && moved(S) > cap + 1) { members[S] = []; pots[S] = []; outcomes[S] = []; continue; }
         const mem = [];
         for (let k = 0; k < n; k++) if ((S >> k) & 1) mem.push(k);
         members[S] = mem;
@@ -245,7 +311,7 @@
           const prev = r ? levels[r - 1] : 0;
           let pot = 0;
           for (let k = 0; k < n; k++) pot += Math.min(contrib[k], L) - Math.min(contrib[k], prev);
-          return pot;
+          return r === 0 ? pot + dead : pot;
         });
         const list = [];
         const rec = (r, winner, draws, winners) => {
@@ -264,7 +330,7 @@
         outcomes[S] = list;
       }
       /* nobody moved in: the claimer takes what is in the pot */
-      let pot0 = 0;
+      let pot0 = dead;
       for (let k = 0; k < n; k++) { final[k] = st[k] - post[k]; pot0 += post[k]; }
       final[claimer] += pot0;
       const val0 = Float64Array.from(worth(final, out));
@@ -282,6 +348,7 @@
           let A = start;
           list.forEach((x, q) => { if ((sub >> q) & 1) A |= 1 << x; });
           if (k === claimer && A === 0) continue;                  // nobody moved in: nothing for him to decide
+          if (cap < n && moved(A) > cap) continue;                 // past the cap: no decision, he folds
           /* the claimer cannot be the first one in: a set that says so never comes about */
           if (((A >> claimer) & 1) && !((start >> claimer) & 1) && (A & before[claimer]) === 0) continue;
           nodes.push(k * full + A);
@@ -291,8 +358,8 @@
       const count = new Uint8Array(full);
       for (let S = 1; S < full; S++) count[S] = members[S].length;
       return {n, st, post, forced, order, prizes, total, pool, full, members, pots, outcomes, val0, nodes, sb, bb, count, plans: new Map(),
-              start, acts, claimer, hold, before, place,
-              scale: pool > 0 ? total / pool : 1};               // prize units -> big blinds' worth of chips
+              start, acts, claimer, hold, before, place, cap, dead, deck: !!(spec.deck && DK),
+              scale: spec.scale != null ? Number(spec.scale) : pool > 0 ? total / pool : 1};   // prize units -> big blinds' worth of chips
     }
 
     /* ---------- one solution ---------- */
@@ -316,6 +383,15 @@
          to hold anything at all with those weights */
       this.B = new Array(size); this.gone = new Array(size); this.tot = new Array(size);
       for (const id of T.nodes) { this.B[id] = null; this.gone[id] = new Float64Array(13); this.tot[id] = null; }
+      /* the uneven deck: dk[q][id], what each hand's equity against the range of a decision gains at the
+         deck's three tilts; tilt, for every set of players all-in, the three weights of those gains when
+         that set shows down (how far the cards of everybody else tilt the deck) */
+      this.dk = null; this.tilt = null;
+      if (T.deck) {
+        this.dk = [new Array(size), new Array(size), new Array(size)];
+        for (const id of T.nodes) for (let q = 0; q < 3; q++) this.dk[q][id] = new Float64Array(NH);
+        this.tilt = new Float64Array(T.full * 3);
+      }
     }
     /* Work the folded players' cards into every decision, first player first, and read every range again. */
     Solution.prototype.bunch = function () {
@@ -330,7 +406,8 @@
           B = this.B[id] || (this.B[id] = new Float64Array(NH));
           for (let h = 0; h < NH; h++) {
             const a = RANK1[h], b = RANK2[h];
-            B[h] = a === b ? (4 - m[a]) * (3 - m[a]) / 12 : (4 - m[a]) * (4 - m[b]) / 16;
+            if (this.tilt) B[h] = a === b ? (4 - DECK_F * m[a]) * (3 - DECK_F * m[a]) / 12 : (4 - DECK_F * m[a]) * (4 - DECK_F * m[b]) / 16;
+            else B[h] = a === b ? (4 - m[a]) * (3 - m[a]) / 12 : (4 - m[a]) * (4 - m[b]) / 16;
           }
           const tot = this.tot[id] || (this.tot[id] = new Float64Array(NH)), held = this._held || (this._held = new Float64Array(NH));
           for (let h = 0; h < NH; h++) held[h] = hold.w[h] * B[h];
@@ -348,6 +425,33 @@
         if (sum > 0) for (let r = 0; r < 13; r++) g[r] /= sum;
         this.touch(id);
       }
+      if (this.tilt) this.tilts();
+    };
+    /* How far the deck is tilted when the players of S show down: everybody else has folded, each at the
+       decision he had (a player with none there folds any two cards). */
+    Solution.prototype.tilts = function () {
+      const T = this.T, full = T.full, n = T.n, m = new Float64Array(13), a = DK.at[0], b = DK.at[1], c = DK.at[2];
+      for (let S = 1; S < full; S++) {
+        if (!T.members[S].length) continue;
+        m.fill(0);
+        for (let k = 0; k < n; k++) {
+          if ((S >> k) & 1) continue;
+          const id = k * full + (S & T.before[k]), g = this.R[id] ? this.gone[id] : null;
+          for (let r = 0; r < 13; r++) m[r] += g ? g[r] : 2 / 13;
+        }
+        let t1 = 0, t2 = 0;
+        for (let r = 0; r < 13; r++) { const l = Math.log(Math.max(0.05, 1 - DECK_F * m[r] / 4)); t1 += l * DK.s1[r]; t2 += l * DK.s2[r]; }
+        t1 = t1 < 0 ? 0 : t1 > 1.2 ? 1.2 : t1;
+        t2 = t2 < -0.3 ? -0.3 : t2 > 0.3 ? 0.3 : t2;
+        this.tilt[S * 3] = t1 * (b - t1) / (a * (b - a));
+        this.tilt[S * 3 + 1] = t1 * (t1 - a) / (b * (b - a));
+        this.tilt[S * 3 + 2] = t2 / c;
+      }
+    };
+    /* what hand h's equity against player j's range gains by the deck's tilt when the players of S show down */
+    Solution.prototype.shift = function (j, S, h) {
+      if (!this.tilt) return 0;
+      return this.tilt[S * 3] * this.dkOf(0, j, S)[h] + this.tilt[S * 3 + 1] * this.dkOf(1, j, S)[h] + this.tilt[S * 3 + 2] * this.dkOf(2, j, S)[h];
     };
     /* after a range has changed: the hands he then holds (PW: what he can hold at all, times the range) and
        their vectors */
@@ -357,6 +461,7 @@
       if (B) for (let h = 0; h < NH; h++) { const x = w[h] * B[h] * R[h]; PW[h] = x; s += COMBOS[h] * w[h] * R[h]; }
       else for (let h = 0; h < NH; h++) { const x = w[h] * R[h]; PW[h] = x; s += COMBOS[h] * x; }
       vectors(PW, this.cp[id], this.eqv[id], this.hist[id], B ? this.tot[id] : hold.tot);
+      if (this.dk) slopes(PW, this.dk[0][id], this.dk[1][id], this.dk[2][id]);
       this.W[id] = s / 1326;
       this.stamp++;
     };
@@ -371,15 +476,16 @@
     Solution.prototype.eqvOf = function (j, S) { return (this.T.start >> j) & 1 ? this.T.hold[j].eqv : this.eqv[this.nodeOf(j, S)]; };
     Solution.prototype.histOf = function (j, S) { return (this.T.start >> j) & 1 ? this.T.hold[j].hist : this.hist[this.nodeOf(j, S)]; };
     Solution.prototype.widthOf = function (j, S) { return (this.T.start >> j) & 1 ? this.T.hold[j].width : this.W[this.nodeOf(j, S)]; };
+    Solution.prototype.dkOf = function (q, j, S) { return (this.T.start >> j) & 1 ? this.T.hold[j].dk[q] : this.dk[q][this.nodeOf(j, S)]; };
 
-    /* expected value to player who over the outcomes of S, given the chance of every draw: P[pot * 8 + winner] */
+    /* expected value to player who over the outcomes of S, given the chance of every draw: P[pot * 16 + winner] */
     function chainValue(T, S, P, who) {
       const list = T.outcomes[S];
       let ev = 0;
       for (let o = 0; o < list.length; o++) {
         const d = list[o].draws;
         let prob = 1;
-        for (let k = 0; k < d.length; k += 2) prob *= P[d[k + 1] * 8 + d[k]];
+        for (let k = 0; k < d.length; k += 2) prob *= P[d[k + 1] * 16 + d[k]];
         ev += prob * list[o].val[who];
       }
       return ev;
@@ -391,13 +497,13 @@
         const e = elig[r];
         let t = 0;
         for (let k = 0; k < e.length; k++) t += strength[e[k]];
-        for (let k = 0; k < e.length; k++) P[r * 8 + e[k]] = strength[e[k]] / t;
+        for (let k = 0; k < e.length; k++) P[r * 16 + e[k]] = strength[e[k]] / t;
       }
     }
 
     /* The value to every player of a showdown among S that he is not in: ranges against ranges, as a race,
        with each member's strength from his equity against the first member's range. */
-    const drawP = new Float64Array(64), strength = new Float64Array(8);
+    const drawP = new Float64Array(256), strength = new Float64Array(16);
     Solution.prototype.showdown = function (S) {
       const hit = this.foldCache.get(S);
       if (hit && hit.stamp === this.stamp) return hit.v;
@@ -409,6 +515,10 @@
         for (let k = 1; k < m; k++) {
           const j = mem[k], ej = this.eqvOf(j, S);
           let num = 0, den = 0;
+          if (this.tilt) {
+            const d0 = this.dkOf(0, j, S), d1 = this.dkOf(1, j, S), d2 = this.dkOf(2, j, S), cA = this.tilt[S * 3], cB = this.tilt[S * 3 + 1], cC = this.tilt[S * 3 + 2];
+            for (let h = 0; h < NH; h++) { const w = COMBOS[h] * Ra[h]; num += w * (ej[h] + cA * d0[h] + cB * d1[h] + cC * d2[h]); den += w; }
+          } else
           for (let h = 0; h < NH; h++) { const w = COMBOS[h] * Ra[h]; num += w * ej[h]; den += w; }
           strength[j] = odds(den > 0 ? num / den : 0.5);
         }
@@ -422,15 +532,16 @@
     /* What moving in is worth over folding, for every hand of player i facing A: into out (169).
        parts, if given, gets the two sides. */
     const bufs = [];
-    for (let d = 0; d < 16; d++) bufs.push(new Float64Array(NH));
+    for (let d = 0; d < 24; d++) bufs.push(new Float64Array(NH));
     const accIn = new Float64Array(NH), accFold = new Float64Array(NH);
     const PRUNE = 1e-5;          // a branch this unlikely moves no answer
-    const esBuf = new Array(8), oBuf = new Float64Array(8), lift = new Float64Array(16);
+    const esBuf = new Array(16), oBuf = new Float64Array(16), lift = new Float64Array(64);
+    const dkA = new Array(16), dkB = new Array(16), dkC = new Array(16);
     /* For player i in the all-in set S: the other members, the pots with a draw (r: which pot, e: its players,
        mine: is i one of them), and the pairs of opponents that share a pot of three or more with i (the pots
        name their pairs by place in that list). */
     function planOf(T, S, i) {
-      const key = S * 8 + i;
+      const key = S * 16 + i;
       let plan = T.plans.get(key);
       if (plan) return plan;
       const others = T.members[S].filter((k) => k !== i), pairs = [], pots = [];
@@ -464,19 +575,30 @@
           let win = 0, lose = 0;
           for (const o of list) { if (o.draws.length === 0 || o.draws[0] === i) win = o.val[i]; else lose = o.val[i]; }
           if (list.length === 1) lose = win;
+          if (self.tilt) {
+            const d0 = self.dkOf(0, j, S), d1 = self.dkOf(1, j, S), d2 = self.dkOf(2, j, S), cA = self.tilt[S * 3], cB = self.tilt[S * 3 + 1], cC = self.tilt[S * 3 + 2];
+            for (let h = 0; h < NH; h++) {
+              let x = e[h] + cA * d0[h] + cB * d1[h] + cC * d2[h];
+              x = x < 0.003 ? 0.003 : x > 0.997 ? 0.997 : x;
+              acc[h] += prob[h] * (lose + x * (win - lose));
+            }
+            return;
+          }
           for (let h = 0; h < NH; h++) acc[h] += prob[h] * (lose + e[h] * (win - lose));
           return;
         }
         /* three or more: the chance of every pot's draw, hand by hand */
         const plan = planOf(T, S, i), others = plan.others, no = others.length, pairs = plan.pairs, np = F3 ? pairs.length : 0;
         for (let k = 0; k < no; k++) esBuf[k] = self.eqvOf(others[k], S);
+        const tilted = !!self.tilt, cA = tilted ? self.tilt[S * 3] : 0, cB = tilted ? self.tilt[S * 3 + 1] : 0, cC = tilted ? self.tilt[S * 3 + 2] : 0;
+        if (tilted) for (let k = 0; k < no; k++) { dkA[k] = self.dkOf(0, others[k], S); dkB[k] = self.dkOf(1, others[k], S); dkC[k] = self.dkOf(2, others[k], S); }
         const pots = plan.pots;
         /* The chance to be the best of three moves little from one pass to the next: while solving it is
            read again only every few passes (lag), and for every hand at once. */
         let kept = null;
         if (np) {
-          kept = self.threes.get(S * 8 + i);
-          if (!kept) { kept = {pass: -1e9, f: new Float64Array(np * NH)}; self.threes.set(S * 8 + i, kept); }
+          kept = self.threes.get(S * 16 + i);
+          if (!kept) { kept = {pass: -1e9, f: new Float64Array(np * NH)}; self.threes.set(S * 16 + i, kept); }
           if (self.pass - kept.pass >= self.lag) {
             for (let q = 0; q < np; q++) {
               const bt = between(Math.sqrt(self.widthOf(others[pairs[q][0]], S) * self.widthOf(others[pairs[q][1]], S)));
@@ -497,11 +619,14 @@
             const g = kept.f[q * NH + h];
             lift[q] = g * (oBuf[others[pairs[q][0]]] + oBuf[others[pairs[q][1]]]) / (1 - g);
           }
+          /* the uneven deck moves the hand's odds against each player; its strength in a pot of three keeps
+             its measure against the even deck's odds */
+          if (tilted) for (let k = 0; k < no; k++) oBuf[others[k]] = odds(esBuf[k][h] + cA * dkA[k][h] + cB * dkB[k][h] + cC * dkC[k][h]);
           for (let x = 0; x < pots.length; x++) {
             const pot = pots[x], e = pot.e, len = e.length, r = pot.r;
             let sum = 0;
             for (let k = 0; k < len; k++) if (e[k] !== i) sum += oBuf[e[k]];
-            if (!pot.mine) { for (let k = 0; k < len; k++) drawP[r * 8 + e[k]] = oBuf[e[k]] / sum; continue; }
+            if (!pot.mine) { for (let k = 0; k < len; k++) drawP[r * 16 + e[k]] = oBuf[e[k]] / sum; continue; }
             /* the hand's strength: 1 against one player; in a pot of three what the cards say; with more, the
                mean (of the logs) over the pairs of the pot's players */
             let st = 1;
@@ -509,7 +634,7 @@
             if (np && pq.length === 1) st = lift[pq[0]];
             else if (np && pq.length > 1) { let lg = 0; for (let k = 0; k < pq.length; k++) lg += Math.log(lift[pq[k]]); st = Math.exp(lg / pq.length); }
             const pi = st / (st + sum);
-            for (let k = 0; k < len; k++) drawP[r * 8 + e[k]] = e[k] === i ? pi : (1 - pi) * oBuf[e[k]] / sum;
+            for (let k = 0; k < len; k++) drawP[r * 16 + e[k]] = e[k] === i ? pi : (1 - pi) * oBuf[e[k]] / sum;
           }
           acc[h] += prob[h] * chainValue(T, S, drawP, i);
         }
@@ -520,6 +645,7 @@
         const j = acts[p];
         if (S === 0 && j === T.claimer) return walk(p + 1, S, prob, acc, depth);      // nothing for him to decide
         const cp = self.cp[j * full + S], pin = bufs[depth], pout = bufs[depth + 1];
+        if (!cp) return walk(p + 1, S, prob, acc, depth);          // no decision here (the cap): he folds
         let maxIn = 0, maxOut = 0;
         for (let h = 0; h < NH; h++) {
           const a = prob[h] * cp[h], b = prob[h] - a;
@@ -646,6 +772,7 @@
       copy.R = this.R.slice(); copy.D = this.D; copy.cp = this.cp.slice(); copy.eqv = this.eqv.slice();
       copy.hist = this.hist.slice(); copy.W = Float64Array.from(this.W); copy.PW = this.PW.slice();
       copy.B = this.B; copy.tot = this.tot; copy.gone = this.gone;
+      copy.dk = this.dk ? this.dk.map((a) => a.slice()) : null; copy.tilt = this.tilt;
       for (const id of T.nodes) {
         const j = (id / full) | 0, A = id % full, p = profiles && profiles[j];
         if (!p) continue;
@@ -660,6 +787,7 @@
         copy.R[id] = R;
         copy.cp[id] = new Float64Array(NH); copy.eqv[id] = new Float64Array(NH); copy.hist[id] = new Float64Array(NH * K);
         copy.PW[id] = new Float64Array(NH);
+        if (copy.dk) for (let q = 0; q < 3; q++) copy.dk[q][id] = new Float64Array(NH);
         copy.touch(id);
       }
       copy.moved = this.moved; copy.passes = this.passes;
@@ -671,18 +799,18 @@
        hands he calls with; against players already all-in, the equity against each. */
     Solution.prototype.explain = function (i, A, h) {
       const T = this.T, n = T.n, full = T.full, S = A | (1 << i), behind = [], facing = [];
-      for (let k = 0; k < n; k++) if ((A >> k) & 1) facing.push({player: k, equity: this.eqvOf(k, A)[h], width: this.widthOf(k, A)});
+      for (let k = 0; k < n; k++) if ((A >> k) & 1) facing.push({player: k, equity: this.eqvOf(k, A)[h] + this.shift(k, S, h), width: this.widthOf(k, A)});
       let none = 1;
       for (let p = T.place[i] + 1; p < T.acts.length; p++) {
         const j = T.acts[p], id = j * full + S;        // his decision when nobody between has called
         const c = this.cp[id][h];
-        behind.push({player: j, calls: c, first: none * c, equity: this.eqv[id][h], width: this.width(id)});
+        behind.push({player: j, calls: c, first: none * c, equity: this.eqv[id][h] + this.shift(j, S | (1 << j), h), width: this.width(id)});
         none *= 1 - c;
       }
       return {through: none, behind, facing};
     };
 
-    return {HANDS, HAND_INDEX, COMBOS, EQ, NC, RANDOM_EQ, BY_STRENGTH, table, begin, solve, Solution, prizeValues, harville, vectors, resize, bestOfThree, hasThree: !!F3};
+    return {HANDS, HAND_INDEX, COMBOS, EQ, NC, RANDOM_EQ, BY_STRENGTH, table, begin, solve, Solution, prizeValues, harville, vectors, resize, bestOfThree, hasThree: !!F3, hasDeck: !!DK};
   }
 
   return {create, HANDS, HAND_INDEX, COMBOS, NH, THREE, prizeValues, harville};
