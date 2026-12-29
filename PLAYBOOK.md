@@ -3076,7 +3076,7 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 701 checks); at twenty-one of them all
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 707 checks); at twenty-one of them all
   169 answers on the page are compared with the coach asked directly, at fifteen more the quick tab's,
   and one holds the rules tab's 18 lines of hands to the coach. Twelve of the checks take a player
   off the table while a line is on the page (a named seat that stays before the user, one that ends up
@@ -3314,3 +3314,250 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   go another way, and "Copy it" is there for that.
 - Checked in headless Chromium on Linux only.
 - A study aid. GGPoker forbids charts and outside help during play.
+
+## GGPoker Daily Hyper
+
+The quick guide's second page (`guide/hyper.html`, `guide/hyper/`) is for GGPoker's daily hyper-turbo
+tournaments. It has the controls of the Spin & Gold page and the same solver, widened to a tournament's table:
+an ante from every player, two to nine seats, and prizes that are still hundreds of players away. This section
+says what the game is and whose word that is, what it does to the play, how the answers are made, the page's
+three views, how a tournament is read afterwards from its hand history, what all of it was checked against, and
+the limits.
+
+### The game
+
+GGPoker's schedule names the events ("Daily Hyper" every hour at a quarter to, buy-ins from $1 to $200; "Daily
+Hyper Special" events marked 8-Max; bounty hypers) and publishes no structure. What follows was read off the
+hand histories and summaries of two Daily Hypers of October 2026: a third party's own exports, public, 208
+hands in three files. The files are not in this repository. It is that much and no more.
+
+- **Six players a table** ("6-max" in every hand). **6,000 chips** to start at 50/100: 60 big blinds.
+- **An ante from every player**, about an eighth of the big blind (0.117 to 0.138 of it).
+- **29 levels seen** (small blind/big blind, ante): 50/100 12, 60/120 15, 70/140 18, 80/160 20, 90/180 22,
+  100/200 25, 125/250 30, 150/300 35, 175/350 45, 200/400 55, 250/500 60, 300/600 75, 350/700 85, 400/800 100,
+  500/1000 125, 600/1200 150, 800/1600 200, 1000/2000 250, 1250/2500 300, 1500/3000 350, 1750/3500 450,
+  2000/4000 500, 2500/5000 600, 3000/6000 750, 3500/7000 850, 4000/8000 1000, 5000/10000 1250, 6000/12000
+  1500, 8000/16000 2000. A step is a sixth to a third of the blind.
+- **A level lasts three minutes of play**, with a break of five minutes at five to the hour (the levels of the
+  hands by their own times: 183 seconds in the middle).
+- **Late registration** runs at least into level 12 (300/600, where a fresh stack is 10 big blinds), and a
+  player who is out may enter again: the second entry is a file of its own. When registration closes is not in
+  the files; the page takes the end of level 12.
+- **The fee is 8%**: in both summaries the prize pool is the entries times the buy-in less the fee.
+- **Fields** of about 1,000 and 1,300 entries ("Players" in a summary counts entries).
+- **The pace**: 1.40 hands a minute with six players (146 hands timed from the start of one to the start of
+  the next) and 1.60 with five (47). A level is about four hands, and a round of the table takes a level and a
+  half.
+- **How it runs**: one tournament had 81 of about 1,000 entries left after 79 minutes of play, at level 23;
+  the other 38 of about 1,300 after 97 minutes, at level 29. The average stack was then 13 to 14.5 big
+  blinds. From the close of registration on the game is played with 10 to 15 big blinds: all-in or fold.
+- **Not known**: how many places are paid and what they pay, when registration closes, and whether the 8-Max
+  specials and the bounty hypers have these levels. The page takes 15% of the entries paid and a ladder of its
+  own make ("How the answers are made"). A picture of a lobby's prize table settles it.
+
+### What that does to the play
+
+- **The ante widens everything.** At a table of six there are 2.25 big blinds in the pot before the cards,
+  where a game without an ante has 1.5. On chips alone, six players with 10bb each move in first with 22% of
+  hands from the first seat, 32% from the cutoff, 38% from the button and 64% from the small blind; without the
+  ante 17%, 24%, 32% and 54%. The big blind calls a button all-in with 30% for 23%.
+- **Folding is dear.** A round of the table costs 2.25 big blinds, and the blinds go up a level and a half
+  meanwhile. From the button, 10bb are 8.2bb when the big blind comes and 6.0bb after a round of folding; 15bb
+  are 10.0bb after a round, 20bb are 14.1bb, 8bb are 4.4bb. And a short all-in is called: with 5bb in play the
+  big blind calls a button all-in with 53 hands in 100, with 10bb with 26.
+- **The prizes weigh more as the money nears, and less once it is reached.** What an even all-in against an
+  equal stack needs to be worth making (50% on chips), for stacks of 8 to 12bb in a field of 1,000 with 150
+  paid: 52 to 53% when registration closes (450 left), 54 to 55% with two players left for each paid place,
+  57 to 59% with one and a half, 63 to 65% on the bubble, 56% in the money, 61 to 64% at the last tables.
+- **So calls tighten toward the bubble.** The big blind against a button all-in, 10bb each, players of whom
+  nothing is known: 26% of hands early, 17% near the money, 9% on the bubble, 19% in the money, 8% at a final
+  table of six.
+- **Your own first all-in near the money depends on who is behind you.** The button with 10bb: 34% of hands
+  early. On the bubble 16% against players of whom nothing is known and 64% against a table that folds for the
+  prizes; at a final table of six 10% and 55%. The border of that range is flat: the hands between the two
+  figures gain or lose a tenth or two of a big blind either way, and which side they fall on is the players.
+- **Low cards are worth less than their odds.** The players who folded hold few aces, so the aces are in the
+  hands still to come and in the deck. Six players with 6bb each (a big blind ante): the big blind calls a
+  button all-in with 62% of hands; by the plain odds of hand against hand it would be 75%.
+
+### How the answers are made
+
+- **The solver** is the Spin & Gold page's (`guide/six/engine.js`), widened: two to nine players, and an ante
+  that every player posts before the cards. Its answers at six players without an ante are unchanged (the same
+  to the last digit on the page's own check tables). With seven players or more a decision is worked out for
+  at most two players all-in before it (three where stacks are a few big blinds): more come too seldom to
+  matter and cost the most time.
+- **The cards that were folded** (`guide/hyper/deck.js`). The solver works from hand-against-hand equities,
+  which take the cards still unseen to be any cards. It now weighs them by rank, by how many of each rank the
+  players who folded are expected to hold, and reads the equities off tables made for a deck tilted that way.
+  The Spin & Gold page does not use it (its answers stay what they were).
+- **The prizes** (`guide/hyper/prize.js`). What a stack is worth is the Malmuth-Harville model (ICM), as in
+  the other pages. With a whole field still in, the players at the table are counted exactly and everybody
+  else as a few classes of stacks spread about the average (a spread of 0.7 of it); the value comes out as
+  one integral, in a millisecond. The ladder is a stand-in: 15% of the entries paid, the last nine places a
+  step of about a third apart, the places behind them falling slowly to a smallest prize of about 1.65
+  buy-ins; first place is about 13% of the pool at 1,000 entries, and the last six places take 44% of it.
+- **A stage** is a moment of a tournament with 1,000 entries and 150 places paid: Early (450 left, average
+  stack 20bb), Near the money (225 left, 15bb), Bubble (158 left, 12bb), In the money (100 left, 13bb), Final
+  table (the players at the table and nobody else). The table view takes the real numbers where they are typed.
+- **The coach** (`guide/hyper/coach.js`) asks the question of the spot, as on the Spin & Gold page. Nobody in:
+  all-in or fold under 13bb (QQ+ and AK raise small from 12); from 13bb the hands of the seat's opening row
+  that do not earn as an all-in raise small. Players all-in: the solved call. A small raise in front: all-in
+  or fold, and in the big blind also the call by its price. After your own raise: the hands that call an
+  all-in.
+- **Deeper than 25 big blinds the answer is a rule written by hand**, and the page says so ("by rule"): the
+  all-in or fold game is not the game there. Against a raise: re-raise QQ+ and AK (JJ+, AQs+ and AKo against a
+  raise from the cutoff on) to three times the raise, four times from a blind; with 45bb or less JJ to 99,
+  AQ, AJs and KQs move all-in where that earns a big blind; in position call with JJ to 22, AQs to ATs, KQs,
+  KJs, QJs, JTs, T9s and AQo (66 and lower only with 15 times the raise behind); the big blind calls by its
+  price; everything else folds. Behind players who only called: raise the opening row of a seat one earlier
+  for each caller, and always 99+, AJs+, AQo+ and KQs, to 3bb and one more for each caller (4bb from a blind);
+  call along from the cutoff on with small pairs and suited hands; the big blind checks the rest.
+- **The kinds of player** are the Spin & Gold page's. Unknown, what every player starts as, holds the solved
+  ranges seven times in ten and the ranges of the game for chips the other three. That share was chosen for
+  Spin & Gold and counted there; for tournaments it is carried over, and the count has not begun.
+- **The numbers** are big blinds' worth of prize money. In buy-ins: before the money a big blind is its share
+  of a starting stack, less the fee (at 300/600 a tenth of 0.92 buy-ins); in the money less, by what has been
+  paid out already.
+
+### The page
+
+Three views, as on the Spin & Gold page; a row at the top of each page leads to the other.
+
+- **Quick**, where the page opens. It asks the stage of the tournament, the players at the table (three to
+  six; two at a final table), your seat, the stack in play (2 to 25bb and more), your cards, what happened
+  before you (nobody in, an all-in, a raise, and from which seat) and the table (Unknown, or Folds for the
+  prizes). The answer is read off tables that come with the page (`guide/hyper/quick.js`: the coach's answer
+  to all 169 hands at a table where every player has the stack in play, for 823 decisions at eleven stacks,
+  7,689 tables, five minutes on four processors). It shows the play, the hand's play at every stack and at
+  every stage, the whole range in the chart and in words, how wide every seat plays at every stack, the same
+  spot through the tournament for both kinds of table, and the blinds clock.
+- **Table**. Every stack of a table of two to nine players, each player's kind, and the tournament: a stage
+  button, or the lobby's own numbers (players left, places paid, entries, average stack). "Blinds up" counts
+  every stack in the next level. The table is solved in the page, in about a second.
+- **Rules**. Nine short rules, each line of hands read off the quick tables at a table of six of whom nothing
+  is known: all-in or fold with 12bb or less; the later the seat, the more hands; a call needs a much better
+  hand; a raise in front is all-in or fold; near the money fold more to an all-in; in the money the brake
+  comes off; at the final table every place is money; do not wait, the blinds are faster than they look;
+  stacks far apart change the answer. Beside them "Your mistakes": what the reviews of the player's own
+  tournaments found (`guide/hyper/review.js`), empty until the first review.
+- It keeps its choices in the browser under names of its own (`menlo.hyper.v1`, `menlo.hyper.quick.v1`) and
+  reads nothing but what is tapped.
+
+### Reading a tournament's hand history
+
+`tools/hyper_history.js` reads GGPoker's own files of a tournament that is over: the hand history (a file
+for each entry) and the tournament summary.
+
+```bash
+node tools/hyper_history.js check  FILE...   # every line one the reader has seen, every chip accounted for
+node tools/hyper_history.js hands  FILE...   # every hand on a line
+node tools/hyper_history.js review FILE...   # each decision before the flop, asked of the coach at the table as it was
+node tools/hyper_history.js field  FILE...   # what the other players did, beside a solid player and one who plays for chips
+node tools/hyper_history.js pace   FILE...   # the levels by the clock, hands a minute
+```
+
+- **What the files held** (the 208 hands). A hand's head has the level with its ante in brackets, the time,
+  the table and the button. Every player posts the ante, in no order of seats, then the blinds. The rest is
+  as in the Spin & Gold files. A row of the summary says "collected" where no flop was dealt and "won" after
+  one. A player who had folded can show both cards after the river, his row still "folded": the reader
+  stopped at that line and was taught it from those hands. Every hand had both blinds and a player on the
+  button; an ante or a blind short of the level's was not seen. A line the reader has not seen stops it.
+- **What is not in the files: how many players were left.** A hand history is one table. The reader reckons
+  it: the entries from the summary; the player's place, where the last hand is the one they went out in; and
+  between the close of registration and that hand a steady rate of players going out, with the share of
+  entries alive at the close fitted to the average stack at the player's own tables (a field's chips over
+  the players left is the average stack). On the tournament of about 1,000 entries it took 31% of the entries
+  alive at the close and came to the 81 left that the summary names. Places paid are 15% of the entries
+  unless `--paid` says it. Every review says what was taken, and a play that would be another with a quarter
+  fewer or a third more players left is marked "depends on the players left".
+- **The review** asks each decision before the flop three times (unknown, solid, for chips) and lists the
+  plays that are not the page's with what they gave up by the page's own numbers, in big blinds' worth of
+  prize money and in % of a buy-in, the costliest first. Priced: an all-in, or the call of one, against a
+  fold. Not priced: small raises, calls of a raise, and answers by rule. Not asked: a raise and a re-raise in
+  front, a raise over 4.5bb that commits nobody, a raise after the player's own call. Nothing after the flop
+  is judged.
+- **The other players** (`field`): the first thing each did in a hand where the solved game has an answer
+  (first in with a stack that is all-in or fold, or only players all-in before him; three players or more),
+  beside how wide a solid player plays there and how wide one who plays for chips. It is the count that
+  would move Unknown's three in ten for tournaments, and it needs many tournaments. On the two sample
+  tournaments (212 spots at one player's tables, a small buy-in):
+  - An all-in was faced 94 times and called 17 times, where solid players would have called 15.1 times and
+    players who play for chips 21.3. As a share of play for chips 0.31, give or take 0.52: it says nothing
+    yet. Of the 17 calls shown, 14 a solid player makes too, two were for chips alone, one in neither range.
+  - First in with a stack that is all-in or fold (118 times) they moved in 25 times, where the solved game
+    moves in 43.2 times: 0.58 times as often, give or take 0.11, and ten more hands came in with a call or a
+    small raise. The 19 first all-ins that were called and shown lie at 0.56 of the solved range on average
+    (0.50 if they held all of it). That is what the Spin & Gold count found of that game's players (0.61
+    times as often, the hands at 0.51): they move in less often, and not only with better hands.
+  - How many players were left is the reader's reckoning, so near the money the columns are rough.
+- **A dry run** of the review on the same files stopped nowhere after the one line was taught: every
+  decision before the flop was asked or named as a spot the page has no line for. What it said of that
+  player's play is theirs, and is kept nowhere.
+- **Its tests** (`tools/hyper_history_test.js`, 15) run on two tournaments made by hand: `tests/hyper/make.js`
+  deals the hands of two scripts and writes them in GGPoker's line forms, with invented players, numbers and
+  days. The real files stay out of the repository.
+
+### What it was checked against
+
+- **The exact solver** (`tools/aof_solver.c`, with antes and prizes; `tools/hyper_check.py`): sample tables
+  solved with dealt cards, every showdown and side pot, and the page's choices priced by the exact numbers.
+
+  | Tables solved exactly | Decisions | Given up a decision | Hands on the other side |
+  |---|---|---|---|
+  | Three to five players on chips, 5 to 8bb (3) | 43 | 0.0004 to 0.0007bb | up to 0.4% |
+  | Six players on chips: 4, 6, 10 and 15bb, two with unequal stacks (6) | 240 | 0.0007 to 0.0018bb | up to 1.4% |
+  | Final tables of three to five players, unequal stacks (3) | 43 | 0.0000 to 0.0002bb | none |
+  | A final table of six, 10bb each (1) | 40 | 0.0002bb | 0.02% |
+
+  The worst single decision gives up 0.009bb. Where the two differ most in hands is the small blind first in,
+  as on the Spin & Gold page.
+- **The exact short-stack tables** (`poker_coach/data/short.json`: equal stacks, a big blind ante, dealt
+  cards): 0.0009bb a decision at six players and at nine.
+- **The prize model**: last tables against every order of finish (30 tables, to a hundred-thousandth of the
+  value), and tables with up to 1,500 more players around them against the coach's own model, written apart
+  in Python (`poker_coach/icm.py`).
+- **The page** through its own buttons in a browser (`tools/hyper_page_check.js`, 187 checks): every line,
+  tables of two to nine players, stages, typed numbers, kinds of player, the blinds, next hand, a player out,
+  what the browser keeps, windows 320 and 390 wide. At 30 of them all 169 answers on the page are the coach's
+  asked directly; at 14 the quick view's chart is the coach's answer at equal stacks; each of the rules' 24
+  lines of hands is held to the coach.
+- **Random taps** (`tools/hyper_page_fuzz.js`): taps at random on everything the page offers in its three
+  views, numbers typed into its fields, keys and reloads. After every tap the page is held to its rules (one
+  view at a time, a table that can be one, the store holding what the window holds, a question exactly where
+  more than one seat can be meant, nothing off the side), and every so often the answers on the page are
+  asked again of the coach. Three runs: 840 taps, 22 tables of the table view and 38 charts of the quick
+  view asked again, each the coach's, none failed.
+- **The quick tables**: a sample asked again of the coach in the tests (`build_hyper_quick.js --check`), so
+  tables that have gone stale fail.
+- **The reader**: every pot is what the players put in and what the file's own total says, a hand starts
+  with the chips the one before ended with, the summary's rows name what the play had; a file bent in one
+  place (twelve ways) is reported each time.
+
+### Limits
+
+- **The structure is two tournaments' word.** Places paid, the prizes and the close of registration are
+  guesses until a lobby is seen. The 8-Max specials and the bounty hypers are not covered: a bounty makes
+  every call looser, and the page counts none.
+- **The prize model knows this hand only.** It does not know that the blinds go up or who posts the big blind
+  next, and here nothing is counted for the blinds to come (the Spin & Gold page counts a measured part).
+  With antes a fold costs more than the model says, so a close fold of a short stack before its big blind is
+  better played; the clock shows what waiting costs.
+- **Near the money the answer turns on the players**, and the page's guess about them is carried over from
+  another game. Against unknown players the first all-ins of a bubble or a final table are tight (10 to 16
+  hands in 100 on the button with 10bb), against a table that folds they are wide (55 to 64): both are on the
+  page, and which one the tables of these tournaments are has not been counted.
+- **9 to 12 big blinds first in is all-in or fold**, and the small raise starts at 13. So a seat plays more
+  hands with 15bb than with 12 (the button 41 for 32 in 100), and a hand can be an all-in with 8bb, a fold
+  with 12 and a raise with 15.
+- **Deeper than 25 big blinds the answers are rules written by hand**, not solved, and nothing after the
+  flop.
+- **The quick view knows one stack**: every player is taken to have the stack in play. With stacks far
+  apart the table view is the better answer. It has tables for three to six players; a table of seven to
+  nine is for the table view.
+- **Hands a minute** were measured with six and five players; the other table sizes are set beside them.
+- **A review's players left are a reckoning**, not a record: near the bubble a play can turn on it, and the
+  review marks those.
+- **Nothing here has been measured against results.** An even player loses the 8% fee.
+- Checked in headless Chromium on Linux only. A study aid: GGPoker forbids charts and outside help during
+  play.

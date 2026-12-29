@@ -1120,7 +1120,7 @@
     root.innerHTML = `<header class="top" id="top"><div class="brand">${MARK}<span class="word">Menlo<b>.bet</b></span><span class="sub">Daily Hyper</span></div>
         <div id="mini" aria-hidden="true"></div>
         <div class="tools"><button class="reset" id="btn-reset" data-act="reset"></button><button class="next" id="btn-next" data-act="next"></button></div></header>
-      ${HOME ? `<nav class="games" aria-label="The two games of the guide"><a href="${HOME}">Spin &amp; Gold 6-max</a><span class="on" aria-current="page">Daily Hyper</span></nav>` : ""}
+      ${HOME ? `<nav class="twogames" aria-label="The two games of the guide"><a href="${HOME}">Spin &amp; Gold 6-max</a><span class="on" aria-current="page">Daily Hyper</span></nav>` : ""}
       <nav class="tabs" id="tabs" role="tablist" aria-label="The three views"></nav>
       <section id="quick" aria-label="The quick view"></section>
       <section id="rules" aria-label="The rules"></section>

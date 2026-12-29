@@ -642,8 +642,15 @@ function ask(q, kind) {
    worth of prize money, null: not priced), why} */
 const SAME = {FOLD: "FOLD", CHECK: "CHECK", CALL: "CALL", LIMP: "CALL", RAISE: "RAISE", RAISE_CALL: "RAISE", ALLIN: "ALLIN"};
 function judge(d, a) {
-  const page = SAME[a.play], did = d.did, pushed = did === "ALLIN" || (did === "CALL" && (d.line === "allin" || d.line === "re_allin"));
-  const pagePushes = a.play === "ALLIN" || (a.play === "CALL" && (d.line === "allin" || d.line === "re_allin"));
+  /* against an all-in there are two plays, in and out: a call, a raise over it and an all-in over it are all "in"
+     (the page itself makes the call as an all-in where players are still to act) */
+  if (d.line === "allin" || d.line === "re_allin") {
+    const didIn = d.did !== "FOLD", pageIn = a.play === "CALL" || a.play === "ALLIN";
+    if (didIn === pageIn) return {verdict: "same", cost: null};
+    if (a.close) return {verdict: "close", cost: null};
+    return {verdict: "other", cost: Math.max(0, didIn ? -a.delta : a.delta)};
+  }
+  const page = SAME[a.play], did = d.did, pushed = did === "ALLIN", pagePushes = a.play === "ALLIN";
   if (page === did) return {verdict: "same", cost: null};
   /* deeper than 25 big blinds a raise in front and players who only called are answered by rule: nothing to price */
   if (a.rule) return {verdict: "other", cost: null, why: "deeper than 25bb the page goes by rule: not priced"};
@@ -708,51 +715,80 @@ function kindOfSpot(s, d) {
   return eff < 8 ? "First in with under 8bb" : eff < 13 ? "First in with 8 to 13bb" : "First in with 13bb or more";
 }
 
-/* ---------- what the other players did ---------- */
+/* ---------- the other players ---------- */
 
 /* The first thing each of the other players did in a hand, where the solved game has an answer for it: he was
-   first in with a stack that is all-in or fold, or only players all-in were in the pot before him.  With how
-   wide a solid player plays there (the solved game, with the prizes) and how wide a player who plays for chips
-   (the same table solved for chips alone).
-   -> [{no, n, pos, stack, line, did: "IN" | "OUT" | "OTHER", cards, stage, solid: {width, plays}, chips: {width, plays}}] */
-const PUSH_UNDER = 13;
+   first in with a stack the page itself plays all-in or fold, or only players all-in were in the pot before
+   him.  With how wide a solid player plays there (the solved game, with the prizes as the tournament stood by
+   the reader's reckoning) and how wide a player who plays for chips (the same table solved for chips alone),
+   and, where his cards were shown, whether they are in the one range and in the other.  With two players at
+   the table the two games are one, and nothing is counted.
+   -> [{no, n, pos, stack, line, did, cards, stage, near, solid: {width, plays, at}, chips: {width, plays, at}}]
+      did: "IN" (all-in, or the call of one), "OUT" (a fold), "OTHER" (first in, a call or a small raise)
+      near: the prizes weigh on the play (near the money, the bubble, the final table)
+      at: where in the range the cards lie that were shown, 0 its best hand and 1 its last (more: outside it) */
 function fieldSpots(t, opt, say) {
-  const {E} = coach(), stand = standing(t, opt), out = [];
+  const {E, C} = coach(), stand = standing(t, opt), out = [];
   const hands = t.hands.filter((h) => h.hero);
   hands.forEach((h, i) => {
     const at = stand.at(h), tour = {left: at.left, paid: at.paid, entries: at.entries, avg: at.avg};
-    if (h.n > 2) {
-      const seenNames = new Set();
-      for (const a of h.pre) {
-        if (seenNames.has(a.name)) continue;
-        seenNames.add(a.name);
-        if (a.name === h.hero) continue;
-        const s = spot(Object.assign({}, h, {hero: a.name, holding: null}), a.name), d = s.decisions[0];
-        if (!d || !d.line || d.left) continue;
-        if (!(d.line === "allin" || (d.line === "open" && s.stacks[s.seat] < PUSH_UNDER))) continue;
-        const q = {stacks: s.stacks, seat: s.seat, ante: s.ante, tour, line: d.line, who: d.who};
-        const ranges = {};
-        for (const kind of ["std", "chips"]) {
-          const tb = tableOf(q, kind === "chips" ? "std" : "std"), run = kind === "std" ? tb.main() : tb.twin(tb.main());
-          const done = () => { while (!tb.advance(run, 1000)) { /* until it is solved */ } };
-          done();
-          const T = run.T;
-          let mask = T.start;
-          if (d.line === "allin") for (const k of d.who) mask |= 1 << k;
-          const R = run.sol.R[s.seat * T.full + (mask & T.before[s.seat])];
-          if (!R) { ranges[kind] = null; continue; }
-          let width = 0;
-          for (let x = 0; x < 169; x++) width += E.COMBOS[x] * R[x];
-          ranges[kind] = {width: width / 1326, plays: s.hand ? R[E.HAND_INDEX[s.hand]] : null};
+    let withPrizes = null, forChips = null;
+    for (const name of h.n > 2 ? h.play : []) {
+      if (name === h.hero) continue;
+      const s = spot(h, name), d = s.decisions[0];
+      if (!d || (d.line !== "open" && d.line !== "allin") || d.left) continue;
+      const q = {hero: s.seat, line: d.line};
+      if (d.line === "allin") q.from = d.who.slice();
+      const answer = (table) => { const a = table.ask(q); while (!a.step(1000)) { /* until it is solved */ } return a.answer(); };
+      withPrizes = withPrizes || C.table({stacks: s.stacks, profiles: s.stacks.map(() => null), ante: s.ante, tour});
+      const solid = answer(withPrizes);
+      if (solid.none || (d.line === "open" && solid.code.some((c) => c === "RAISE" || c === "RAISE_CALL"))) continue;      // deeper than all-in or fold
+      forChips = forChips || C.table({stacks: s.stacks, profiles: s.stacks.map(() => null), ante: s.ante});
+      const chips = answer(forChips), x = s.hand ? E.HAND_INDEX[s.hand] : -1;
+      const read = (o) => {
+        let width = 0, above = 0;
+        for (let k = 0; k < 169; k++) {
+          if (o.code[k] !== "FOLD") width += E.COMBOS[k] / 1326;
+          if (x >= 0 && o.delta[k] > o.delta[x]) above += E.COMBOS[k] / 1326;
         }
-        if (!ranges.std || !ranges.chips) continue;
-        const did = d.did === "FOLD" ? "OUT" : (d.did === "ALLIN" || (d.did === "CALL" && d.line === "allin")) ? "IN" : "OTHER";
-        out.push({no: i + 1, n: s.n, pos: s.pos, stack: s.stacks[s.seat], line: d.line, did, cards: s.hand, stage: at.stage, solid: ranges.std, chips: ranges.chips});
-      }
+        return {width, plays: x < 0 ? null : o.code[x] !== "FOLD", at: x < 0 || width < 1e-9 ? null : (above + E.COMBOS[x] / 2652) / width};
+      };
+      out.push({no: i + 1, n: s.n, pos: s.pos, stack: s.stacks[s.seat], line: d.line, cards: s.hand, stage: at.stage, near: at.stage === "near" || at.stage === "bubble" || at.stage === "final",
+                did: d.did === "FOLD" ? "OUT" : d.line === "open" && d.did !== "ALLIN" ? "OTHER" : "IN", solid: read(solid), chips: read(chips)});
     }
     if (say) say(`${i + 1} of ${hands.length} hands`);
   });
   return out;
+}
+
+/* Spots counted: how often the players were in, and how often a solid player and one who plays for chips would
+   have been.  share: the part of play for chips at which a player who holds the chips ranges that often, and
+   the solved ones the rest of the time, is in as often as these players were.  error: what chance alone does to
+   it (one standard error, with the page's own guess for a player of whom nothing is known as the spread). */
+function tally(spots) {
+  const guess = G.PROFILES.unknown.chips, t = {times: spots.length, inn: 0, other: 0, solid: 0, chips: 0, spread: 0, share: null, error: null};
+  let v = 0;
+  for (const x of spots) {
+    if (x.did === "IN") t.inn++; else if (x.did === "OTHER") t.other++;
+    t.solid += x.solid.width; t.chips += x.chips.width;
+    const pr = (1 - guess) * x.solid.width + guess * x.chips.width;
+    v += pr * (1 - pr);
+  }
+  t.spread = Math.sqrt(v);
+  const gap = t.chips - t.solid;
+  if (gap > 1e-9) { t.share = (t.inn - t.solid) / gap; t.error = t.spread / gap; }
+  return t;
+}
+/* First in: the all-ins against the hands the solved game moves in with there.  -> {inn, other, solid, ratio,
+   error}, or null where the solved game moves in with nothing.  error: what chance alone does to the ratio when
+   the players hold the solved width (one standard error). */
+function widthOf(spots) {
+  let inn = 0, other = 0, solid = 0, v = 0;
+  for (const x of spots) {
+    if (x.did === "IN") inn++; else if (x.did === "OTHER") other++;
+    solid += x.solid.width; v += x.solid.width * (1 - x.solid.width);
+  }
+  return solid > 1e-9 ? {inn, other, solid, ratio: inn / solid, error: Math.sqrt(v) / solid} : null;
 }
 
 /* ---------- the clock ---------- */
@@ -786,7 +822,8 @@ function showHands(t) {
   });
   return out.join("\n");
 }
-const cell = (a, line) => (a ? `${SAID[a.play]}${a.play === "RAISE" || a.play === "RAISE_CALL" || line === "open" || line === "limp" || line === "raise" || a.play !== "FOLD" ? " " + signed(a.delta) : " " + signed(a.delta)}${a.close ? "~" : ""}` : "-");
+/* an answer in a few characters: the play and its number; an answer by rule has no number of its own */
+const cell = (a) => (a ? `${SAID[a.play]}${a.rule ? " (rule)" : " " + signed(a.delta)}${a.close ? "~" : ""}` : "-");
 function showReview(t, res) {
   const {stand, rows} = res, out = [];
   out.push(`Tournament ${t.tournament}, ${t.name}`);
@@ -837,7 +874,7 @@ function showReview(t, res) {
     out.push("");
     out.push("  The plays that were not the page's, the costliest first (unknown / solid / for chips):");
     for (const x of list.slice(0, 25)) {
-      const three = KINDS.map((k) => (x.d.answers[k] ? `${SAID[x.d.answers[k].play]} ${signed(x.d.answers[k].delta)}` : "-")).join(" / ");
+      const three = KINDS.map((k) => cell(x.d.answers[k])).join(" / ");
       out.push(`    hand ${lead(x.no, 3)}: ${pad(x.s.hand, 4)} ${pad(x.s.pos, 5)} of ${x.s.n}, ${x.s.stacks[x.s.seat].toFixed(1)}bb, ${before(x.s, x.d)}: you ${SAID[x.d.did]}; ${three}; ${x.at.stage}, ${x.at.left} left` +
                (x.j.cost != null ? `; ${x.j.cost.toFixed(2)}bb, ${(100 * x.costB).toFixed(1)}% of a buy-in` : `; ${x.j.why || "not priced"}`) + (x.d.swing ? " [depends on the players left]" : ""));
     }
@@ -861,30 +898,34 @@ function showPace(tournaments) {
 /* the count of the other players: their calls of an all-in and their first all-ins, beside the two kinds */
 function showField(lists) {
   const all = [].concat(...lists), out = [];
-  const tally = (spots) => {
-    const g = {k: 0, inn: 0, other: 0, solid: 0, chips: 0, varS: 0};
-    for (const s of spots) { g.k++; if (s.did === "IN") g.inn++; else if (s.did === "OTHER") g.other++; g.solid += s.solid.width; g.chips += s.chips.width; g.varS += s.solid.width * (1 - s.solid.width); }
-    return g;
-  };
-  const near = (s) => s.stage === "near" || s.stage === "bubble" || s.stage === "final";
-  const row = (label, g) => `  ${pad(label, 34)} ${lead(g.k, 5)}  ${lead(g.inn, 6)}  ${lead(g.solid.toFixed(1), 12)}  ${lead(g.chips.toFixed(1), 14)}`;
-  out.push(`Facing an all-in (three players or more)       times  called  solid players  players for chips`);
-  const calls = all.filter((s) => s.line === "allin");
-  out.push(row("Near the money, bubble, final table", tally(calls.filter(near))));
-  out.push(row("Early, and in the money", tally(calls.filter((s) => !near(s)))));
-  const c = tally(calls);
+  const row = (label, g) => `  ${pad(label, 36)} ${lead(g.times, 5)}  ${lead(g.inn, 6)}  ${lead(g.solid.toFixed(1), 13)}  ${lead(g.chips.toFixed(1), 17)}`;
+  out.push(`The other players, by the first thing each did in a hand (three players or more at the table).`);
+  out.push("");
+  out.push(`  ${pad("Facing an all-in", 36)} times  called  solid players  players for chips`);
+  const calls = all.filter((x) => x.line === "allin"), c = tally(calls);
+  out.push(row("Near the money, bubble, final table", tally(calls.filter((x) => x.near))));
+  out.push(row("Early, and in the money", tally(calls.filter((x) => !x.near))));
   out.push(row("All", c));
-  if (c.k && c.chips - c.solid > 1) {
-    const share = (c.inn - c.solid) / (c.chips - c.solid), se = Math.sqrt(c.varS) / (c.chips - c.solid);
-    out.push(`  As a share of play for chips: ${share.toFixed(2)}, give or take ${se.toFixed(2)} (the page takes 0.3 for a player of whom nothing is known).`);
+  if (c.share != null && c.chips - c.solid >= 1) out.push(`  As a share of play for chips: ${c.share.toFixed(2)}, give or take ${c.error.toFixed(2)} (the page takes ${G.PROFILES.unknown.chips} for a player of whom nothing is known).`);
+  else out.push(`  Too few all-ins faced to say how often these players call for chips.`);
+  const shown = calls.filter((x) => x.did === "IN" && x.cards);
+  if (shown.length) {
+    const both = shown.filter((x) => x.solid.plays).length, chipsOnly = shown.filter((x) => !x.solid.plays && x.chips.plays), neither = shown.filter((x) => !x.solid.plays && !x.chips.plays);
+    out.push(`  Of ${plural(shown.length, "call")} with the cards shown: ${both} a solid player makes too, ${chipsOnly.length} for chips alone${chipsOnly.length ? " (" + chipsOnly.map((x) => x.cards).join(", ") + ")" : ""}, ${neither.length} in neither range${neither.length ? " (" + neither.map((x) => x.cards).join(", ") + ")" : ""}.`);
   }
   out.push("");
-  out.push(`First in, a stack that is all-in or fold           times  all-in  the solved game  (a call or a small raise)`);
-  const opens = all.filter((s) => s.line === "open"), o = tally(opens);
-  out.push(`  ${pad("All", 34)} ${lead(o.k, 5)}  ${lead(o.inn, 6)}  ${lead(o.solid.toFixed(1), 12)}  ${lead(o.other, 10)}`);
-  if (o.solid > 0) out.push(`  They move all-in first ${(o.inn / o.solid).toFixed(2)} times as often as the solved game, give or take ${(Math.sqrt(o.varS) / o.solid).toFixed(2)}.`);
+  out.push(`  ${pad("First in, all-in or fold", 36)} times  all-in  the solved game  a call or a small raise`);
+  const opens = all.filter((x) => x.line === "open");
+  for (const [label, list] of [["Near the money, bubble, final table", opens.filter((x) => x.near)], ["Early, and in the money", opens.filter((x) => !x.near)], ["All", opens]]) {
+    const w = widthOf(list) || {inn: 0, other: 0, solid: 0};
+    out.push(`  ${pad(label, 36)} ${lead(list.length, 5)}  ${lead(w.inn, 6)}  ${lead(w.solid.toFixed(1), 15)}  ${lead(w.other, 12)}`);
+  }
+  const o = widthOf(opens);
+  if (o && o.solid >= 5) out.push(`  They move all-in first ${o.ratio.toFixed(2)} times as often as the solved game, give or take ${o.error.toFixed(2)}.`);
+  const lies = opens.filter((x) => x.did === "IN" && x.solid.at != null).map((x) => x.solid.at);
+  if (lies.length >= 8) out.push(`  ${lies.length} first all-ins were called and shown: they lie at ${(sum(lies) / lies.length).toFixed(2)} of the solved range on average (0.50 if they held all of it).`);
   out.push("");
-  out.push(`${plural(all.length, "spot")} counted. A count this small says little: every tournament's files add to it.`);
+  out.push(`${plural(all.length, "spot")} counted. How many players were left is the reader's reckoning, so near the money the two columns are rough. A count of one tournament says little: every tournament's files add to it.`);
   return out.join("\n");
 }
 
@@ -935,5 +976,6 @@ function main(argv) {
   } catch (e) { console.error(String(e.message || e)); return 1; }
 }
 
-if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = {readHand, readHistory, readSummary, gather, whole, standing, spot, before, ask, judge, review, kindOfSpot, fieldSpots, pace, showHands, showReview, showPace, showField, chart, main, coach, KINDS, COMMITS};
+/* (the exit code is set and the process left to end by itself: process.exit() would cut a long output short in a pipe) */
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
+module.exports = {readHand, readHistory, readSummary, gather, whole, standing, spot, before, ask, judge, review, kindOfSpot, fieldSpots, tally, widthOf, pace, showHands, showReview, showPace, showField, chart, main, coach, KINDS, COMMITS};

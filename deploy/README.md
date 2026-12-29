@@ -142,6 +142,13 @@ To set it up again, or somewhere else:
    six files in `six/` (`six.js`, `six.css`, `engine.js`, `coach.js`,
    `eq.js`, `three.js`), and the earlier guide is `classic.html`. From
    page 11 it is 23: `six/record.js`, the record of a game, is new.
+   Page 13 added `six/quick.js` (24) and page 14 `six/review.js` (25).
+   With page 16 it is 33: `hyper.html`, the page for GGPoker's Daily
+   Hyper tournaments, and its seven files in `hyper/` (`hyper.js`,
+   `hyper.css`, `coach.js`, `prize.js`, `deck.js`, `quick.js`,
+   `review.js`). That page also reads `six/six.css`, `six/engine.js`,
+   `six/coach.js`, `six/eq.js` and `six/three.js`, so the two pages go
+   up together.
 2. Put the second block of `deploy/Caddyfile.snippet` inside the site's
    block, with the hash from `caddy hash-password`, then
    `caddy validate --config /etc/caddy/Caddyfile` and `systemctl reload caddy`.

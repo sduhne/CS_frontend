@@ -130,12 +130,14 @@ function directCalls(st, size) {
     ok(boxes.length === 2 && boxes.every((b) => b[1] > 200 && b[2] < 120 && b[3] === "block"), "the plan's and the clock's sentences are paragraphs, not a column a word wide: " + JSON.stringify(boxes));
   }
   /* page 16: a row at the top names the guide's two games; the other one is a link to its page */
-  if (await page.evaluate(() => window.MENLO_HYPER === "")) ok(!(await page.$("nav.games")), "the one-file page stands alone: no row of games");
+  if (await page.evaluate(() => window.MENLO_HYPER === "")) ok(!(await page.$("nav.twogames")), "the one-file page stands alone: no row of games");
   else {
-    const row = await page.$$eval("#guide > nav.games > *", (els) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("href"), e.className, e.scrollWidth <= e.clientWidth + 1]));
+    const row = await page.$$eval("#guide > nav.twogames > *", (els) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("href"), e.className, e.scrollWidth <= e.clientWidth + 1]));
     ok(JSON.stringify(row) === JSON.stringify([["SPAN", "Spin & Gold 6-max", null, "on", true], ["A", "Daily Hyper", "hyper.html", "", true]]), "the row of the two games: this page marked, the Daily Hyper page a link: " + JSON.stringify(row));
-    const at = await page.evaluate(() => { const y = (s) => document.querySelector(s).getBoundingClientRect(); return [y("#top").bottom, y("nav.games").top, y("nav.games").bottom, y("#tabs").top]; });
-    ok(at[1] >= at[0] - 1 && at[3] >= at[2], "... between the bar and the tabs: " + at.map(Math.round).join(" "));
+    const at = await page.evaluate(() => { const row = document.querySelector("nav.twogames"), y = (e) => e.getBoundingClientRect(); return [row.previousElementSibling.id, row.nextElementSibling.id, Math.round(y(document.querySelector("#tabs")).top - y(row).bottom), Math.round(y(row).height)]; });
+    ok(at[0] === "top" && at[1] === "tabs" && at[2] >= 0 && at[2] < 20 && at[3] >= 28 && at[3] <= 40, "... between the bar and the tabs, a row some thirty pixels high: " + at.join(" "));
+    /* the card of recorded games has the class "games": the row's own styles must not reach it */
+    ok(await page.evaluate(() => { const c = document.querySelector("#games .card"); return !c || getComputedStyle(c).display !== "grid"; }), "the row's styles do not reach the card of recorded games");
     if (/index\.html$/.test(page0)) ok(fs.existsSync(path.join(path.dirname(page0.replace("file://", "")), "hyper.html")), "... and that page is beside this one");
   }
   /* the keyboard */
@@ -405,6 +407,11 @@ function directCalls(st, size) {
     if (round % 2 === 0) { right++; ok(y.drill.right && /Right:/.test(verdict), `a right answer is right (${say} with ${E.HANDS[x.drill.hand]}): ${verdict}`); }
     else ok(!y.drill.right && /The play is/.test(verdict), `a wrong answer is told the play (${say} for ${code}): ${verdict}`);
     ok(y.drill.score.n === round + 1 && y.drill.score.right === right, "the score counts: " + JSON.stringify(y.drill.score));
+    if (round === 0) {
+      /* the drill's sentences are paragraphs too (pages 14 and 15 set them, like the plan's and the clock's, in a column a word wide) */
+      const lines = await page.$$eval(".drill p.rule", (els) => els.map((e) => [Math.round(e.getBoundingClientRect().width), getComputedStyle(e).display]));
+      ok(lines.length >= 1 && lines.every((b) => b[0] > 200 && b[1] === "block"), "the drill's sentences are paragraphs: " + JSON.stringify(lines));
+    }
     if (round === 0 && shots) await page.screenshot({path: path.join(shots, "six-phone-drill.png"), fullPage: true});
     await page.click('button[data-act="deal"]');
   }

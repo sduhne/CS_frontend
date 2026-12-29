@@ -247,6 +247,13 @@ test("what a play that is not the page's gave up", () => {
   /* an all-in that earns where the page raises small is as good; one that loses gave up at least that */
   assert.strictEqual(H.judge({did: "ALLIN", line: "open"}, a("RAISE", 0.3)).verdict, "fine");
   assert.deepStrictEqual(H.judge({did: "ALLIN", line: "open"}, a("RAISE", -0.3)), {verdict: "other", cost: 0.3, why: "at least: the page raises small"});
+  /* against an all-in there are two plays, in and out: a raise over it is the call, and so is the call the
+     page makes as an all-in because players are still to act */
+  assert.deepStrictEqual(H.judge({did: "RAISE", line: "re_allin"}, a("CALL", 2.8)), {verdict: "same", cost: null});
+  assert.deepStrictEqual(H.judge({did: "CALL", line: "allin"}, a("ALLIN", 0.5)), {verdict: "same", cost: null});
+  assert.deepStrictEqual(H.judge({did: "RAISE", line: "allin"}, a("FOLD", -0.6)), {verdict: "other", cost: 0.6});
+  assert.deepStrictEqual(H.judge({did: "FOLD", line: "allin"}, a("ALLIN", 0.9)), {verdict: "other", cost: 0.9});
+  assert.strictEqual(H.judge({did: "FOLD", line: "re_allin"}, a("CALL", 0.03, {close: true})).verdict, "close");
   /* small raises and calls of a raise are not priced, nor is anything the page answers by rule */
   assert.strictEqual(H.judge({did: "CALL", line: "raise"}, a("FOLD", -0.4)).cost, null);
   const ruled = H.judge({did: "ALLIN", line: "raise"}, a("FOLD", -2, {rule: true}));
@@ -273,6 +280,45 @@ test("the review of a tournament: every decision with its answer, and the sums",
   assert.deepStrictEqual(g.problems, []);
   const one = H.review(g.tournaments[0], {entries: 300, place: 2}).rows[0].decisions[0];
   assert.ok(one.answers.unknown && one.answers.std === one.answers.unknown && one.answers.chips === one.answers.unknown);
+});
+
+test("the other players: the first thing each did, beside a solid player and one who plays for chips", () => {
+  const spots = H.fieldSpots(TA, {}, null);
+  assert.strictEqual(spots.length, 30);
+  for (const x of spots) {
+    assert.ok(x.n >= 3 && ["open", "allin"].includes(x.line) && ["IN", "OUT", "OTHER"].includes(x.did), JSON.stringify(x));
+    assert.ok(x.solid.width > 0 && x.solid.width <= 1 && x.chips.width > 0 && x.chips.width <= 1);
+    assert.strictEqual(x.cards === null, x.solid.plays === null);
+    assert.ok(x.did !== "OTHER" || x.line === "open");
+  }
+  /* the first hand: the cutoff moved in first with 8bb and showed A9s, a hand of the solved range, in its better half */
+  const first = spots[0];
+  assert.ok(first.no === 1 && first.pos === "CO" && first.line === "open" && first.did === "IN" && first.cards === "A9s" && first.solid.plays && first.solid.at > 0 && first.solid.at < 0.5);
+  /* a call the game for chips makes and the solved game does not: eights on the button against an all-in */
+  const eights = spots.find((x) => x.cards === "88");
+  assert.ok(eights.did === "IN" && eights.line === "allin" && !eights.solid.plays && eights.chips.plays && eights.solid.at > 1);
+  /* the widths are the coach's own: asked directly at the table as it was, with the prizes and for chips alone */
+  const hands = TA.hands.filter((h) => h.hero), stand = H.standing(TA, {});
+  for (const x of [spots[3], spots[7], spots[14]]) {
+    const h = hands[x.no - 1], name = h.play.find((nm) => H.spot(h, nm).pos === x.pos), sp = H.spot(h, name), d = sp.decisions[0], at = stand.at(h);
+    const q = {stacks: sp.stacks, seat: sp.seat, ante: sp.ante, hand: "AA", line: d.line, who: d.who, tour: {left: at.left, paid: at.paid, entries: at.entries, avg: at.avg}};
+    const solid = H.ask(q, "std").share, chips = H.ask(Object.assign({}, q, {tour: undefined}), "std").share;
+    assert.ok(near(solid.allin + solid.call, x.solid.width, 1e-9) && near(chips.allin + chips.call, x.chips.width, 1e-9), JSON.stringify([x, solid, chips]));
+  }
+  /* the tournament of two short files has no such spot */
+  assert.strictEqual(H.fieldSpots(TB, {}, null).length, 0);
+  /* the sums: ten all-ins faced, called twice, where a solid player calls one hand in ten and one who plays for
+     chips three in ten: half of the way from the one to the other */
+  const made = (did, solid, chips) => ({did, solid: {width: solid}, chips: {width: chips}});
+  const t = H.tally(Array.from({length: 10}, (_, i) => made(i < 2 ? "IN" : "OUT", 0.1, 0.3)));
+  assert.ok(t.times === 10 && t.inn === 2 && near(t.solid, 1) && near(t.chips, 3) && near(t.share, 0.5) && near(t.error, Math.sqrt(10 * 0.16 * 0.84) / 2));
+  assert.strictEqual(H.tally([made("OUT", 0.2, 0.2)]).share, null);
+  const w = H.widthOf(Array.from({length: 10}, (_, i) => made(i < 3 ? "IN" : i === 3 ? "OTHER" : "OUT", 0.3, 0.4)));
+  assert.ok(w.inn === 3 && w.other === 1 && near(w.solid, 3) && near(w.ratio, 1) && near(w.error, Math.sqrt(10 * 0.21) / 3));
+  assert.strictEqual(H.widthOf([]), null);
+  const shown = H.showField([spots, []]);
+  assert.ok(/Facing an all-in +times +called +solid players +players for chips/.test(shown) && /All +20 +5 +3\.3 +4\.2/.test(shown), shown);
+  assert.ok(/First in, all-in or fold/.test(shown) && /All +10 +3 +3\.9 +1/.test(shown) && /Too few all-ins faced/.test(shown) && /1 for chips alone \(88\)/.test(shown) && /30 spots counted/.test(shown), shown);
 });
 
 test("the clock: hands a minute by the players at the table, and no gap over a move to another table", () => {

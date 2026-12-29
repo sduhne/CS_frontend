@@ -2012,7 +2012,7 @@
     root.innerHTML = `<header class="top" id="top"><div class="brand">${MARK}<span class="word">Menlo<b>.bet</b></span><span class="sub">Spin &amp; Gold 6-max</span></div>
         <div id="mini" aria-hidden="true"></div>
         <div class="tools"><button class="reset drillbtn" id="btn-drill" data-act="drill"></button><button class="reset" id="btn-reset" data-act="reset"></button><button class="next" id="btn-next" data-act="next"></button></div></header>
-      ${HYPER ? `<nav class="games" aria-label="The two games of the guide"><span class="on" aria-current="page">Spin &amp; Gold 6-max</span><a href="${HYPER}">Daily Hyper</a></nav>` : ""}
+      ${HYPER ? `<nav class="twogames" aria-label="The two games of the guide"><span class="on" aria-current="page">Spin &amp; Gold 6-max</span><a href="${HYPER}">Daily Hyper</a></nav>` : ""}
       <nav class="tabs" id="tabs" role="tablist" aria-label="The three views"></nav>
       <section id="quick" aria-label="The quick tab"></section>
       <section id="rules" aria-label="The rules tab"></section>

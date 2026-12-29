@@ -103,10 +103,10 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
     ok(/Daily Hyper · a study aid · page \d+/.test(foot), "the foot names the page and its number: " + foot);
     if (!oneFile) {
       ok(await p.$eval("#guide > p.foot a", (e) => e.getAttribute("href")) === "index.html", "... and links to the Spin & Gold page beside it");
-      const row = await p.$$eval("#guide > nav.games > *", (els) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("href"), e.className]));
+      const row = await p.$$eval("#guide > nav.twogames > *", (els) => els.map((e) => [e.tagName, e.textContent, e.getAttribute("href"), e.className]));
       ok(same(row, [["A", "Spin & Gold 6-max", "index.html", ""], ["SPAN", "Daily Hyper", null, "on"]]), "the row of the two games at the top: this page marked, the Spin & Gold page a link");
       ok(fs.existsSync(path.join(path.dirname(page0.replace("file://", "")), "index.html")), "... and that page is beside this one");
-    } else ok(!(await p.$("#guide > p.foot a")) && !(await p.$("nav.games")), "the one-file page stands alone: no link in its foot, no row of games");
+    } else ok(!(await p.$("#guide > p.foot a")) && !(await p.$("nav.twogames")), "the one-file page stands alone: no link in its foot, no row of games");
     await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#tabs .tab"));
     ok(await p.evaluate(() => window.MenloHyper.view()) === "full", "a reload comes back to the view that was open");
     await p.close();
@@ -519,7 +519,7 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
   for (const [width, height] of [[390, 844], [320, 640]]) {
     const p = await open(width, height);
     ok((await over(p)) === 0, `${width} wide, the quick view: nothing runs off the side`);
-    if (!oneFile) ok((await p.$$eval("nav.games > *", (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length)) === 0, `${width} wide: neither name in the row of games is cut`);
+    if (!oneFile) ok((await p.$$eval("nav.twogames > *", (els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length)) === 0, `${width} wide: neither name in the row of games is cut`);
     await p.click('[data-qrank="0"]'); await p.click('[data-qrank="4"]');
     {
       const order = await p.evaluate(() => { const y = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top + window.scrollY : -1; }; return [y("#quick .qans"), y("#quick .qin"), y("#quick .qgrid"), y("#quick .qmat"), y("#quick .clock")]; });

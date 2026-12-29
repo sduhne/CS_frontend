@@ -163,12 +163,12 @@ button.pod.can.ask{border-color:var(--yellow);border-style:dashed;opacity:1}
 }
 
 /* ---------- the three views of the page: the table that is solved, the quick tab, the rules tab ---------- */
-/* the guide's two games, a page each: one tap from the top of either */
-.games{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
-.games > *{display:flex;align-items:center;justify-content:center;min-width:0;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--line);
+/* the guide's two games, a page each: one tap from the top of either (".games" is the card of recorded games) */
+.twogames{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+.twogames > *{display:flex;align-items:center;justify-content:center;min-width:0;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--line);
   font:700 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;color:var(--grey);text-decoration:none}
-.games .on{border-color:var(--line-strong);background:var(--panel);color:var(--white)}
-.games a:hover,.games a:focus-visible{color:var(--yellow);border-color:var(--yellow);outline:none}
+.twogames .on{border-color:var(--line-strong);background:var(--panel);color:var(--white)}
+.twogames a:hover,.twogames a:focus-visible{color:var(--yellow);border-color:var(--yellow);outline:none}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .tabs:empty{display:none}
 .tab{min-height:44px;padding:6px 12px;border-radius:var(--r-in);border:1px solid var(--line-strong);background:var(--panel);text-align:left;

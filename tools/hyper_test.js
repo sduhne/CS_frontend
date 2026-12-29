@@ -11,7 +11,8 @@ const Spin6 = require(path.join(six, "engine.js")), G = require(path.join(hyper,
 const EQ = require(path.join(six, "eq.js")), THREE = require(path.join(six, "three.js")), DECK = require(path.join(hyper, "deck.js"));
 const E = Spin6.create(EQ, THREE, DECK), C = G.create(E), H = E.HAND_INDEX;
 const done = [];
-const test = (name, fn) => { fn(); done.push(name); };
+const FIELD = process.argv[2] === "--field";              // only the tables for the Python comparison: no test is run
+const test = (name, fn) => { if (FIELD) return; fn(); done.push(name); };
 const near = (a, b, tol) => Math.abs(a - b) <= (tol == null ? 1e-9 : tol);
 let seed = 20261229;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
@@ -36,7 +37,8 @@ function fieldJobs() {
   }
   return jobs;
 }
-if (process.argv[2] === "--field") { console.log(JSON.stringify(fieldJobs())); process.exit(0); }
+/* (written and left to drain: process.exit() right after it cuts the text at 64 KB when it goes into a pipe) */
+if (FIELD) process.stdout.write(JSON.stringify(fieldJobs()) + "\n");
 
 test("the game: 29 levels read off real files, an ante of about an eighth of a big blind from every player", () => {
   assert.strictEqual(G.LEVELS.length, 29);
@@ -284,4 +286,4 @@ test("ranges in words, read back", () => {
   assert.strictEqual(G.formatRange(G.parseRange("AA, KK, QQ, AKs")), "QQ+, AKs");
 });
 
-console.log(`${done.length} tests passed`);
+if (!FIELD) console.log(`${done.length} tests passed`);
