@@ -276,6 +276,23 @@
       const verb = code === "ALLIN" ? "All-in (a call that shuts out the players behind)" : code === "CALL" ? "Call" : "Fold";
       return `${verb}: ${code === "FOLD" ? "calling loses" : "calling gains"} ${amount} of prize money.${eq}${need}${small}${closeTail}`;
     }
+    const RULE = " Deeper than 25 big blinds this is a rule written by hand, not a solved answer.";
+    if (line === "raise" && out.byRule) {
+      const big = st.seat === st.n - 1, blind = st.seat >= st.n - 2;
+      if (code === "RAISE_CALL") return `Re-raise to ${out.raiseTo}bb: ${hand} is strong enough to call an all-in over it, and with ${eff} in play the small re-raise wins more than moving in at once.${RULE}`;
+      if (code === "ALLIN") return `All-in over the raise: worth ${amount} more than folding.${through} ${hand} is too good to fold here and not good enough to re-raise small and call an all-in.${RULE}`;
+      if (code === "CALL" && big) return `Call: the price of a call is ${pct(out.price)}, and ${hand} keeps enough of its equity after the flop against the hands a ${nm[out.raiser]} raises (${pct(out.raiseWidth)} of hands).${RULE}`;
+      if (code === "CALL") return `Call: you act after the raiser, and ${hand} plays well after the flop (a pair that can flop three of a kind, or suited high cards). After the flop go on with top pair or better and strong draws; give up the rest.${RULE}`;
+      return `Fold: with ${eff} in play it is re-raise, ${big ? "call at the right price" : blind ? "move in with the next best hands" : "call in position"}, or fold, and ${hand} is not good enough.` +
+             (d > 0 ? ` In the all-in or fold game an all-in would earn ${amount}, and it risks ${eff} to do it.` : "") + RULE;
+    }
+    if (line === "limp" && out.byRule) {
+      const many = st.who.length > 1 ? "s" : "";
+      if (code === "RAISE_CALL" || code === "RAISE") return `Raise to ${out.raiseTo}bb over the call${many}: ${hand} is in the range that raises players who only called (the opening range of a seat earlier for each of them, and the best hands from any seat).${code === "RAISE_CALL" ? " Call an all-in." : ""}${RULE}`;
+      if (code === "CHECK") return `Check: the flop is free, and ${hand} is not in the range that raises players who only called.${RULE}`;
+      if (code === "LIMP") return st.seat === st.n - 2 ? `Call the half blind: the price is good enough for ${hand}. Fold to a raise.${RULE}` : `Call along: ${hand} flops well, and with players already in the price is good. Fold to a raise.${RULE}`;
+      return `Fold: ${hand} is not in the range that raises players who only called, nor a hand to call along with.${RULE}`;
+    }
     if (line === "raise") {
       const price = `the price of a call is ${pct(out.price)}`, big = st.seat === st.n - 1;
       if (code === "ALLIN") return `All-in over the raise: worth ${amount} more than folding.${through}${closeTail}`;
@@ -463,9 +480,11 @@
     }
     const code = out.code[h], f = ask.facts(h), calls = planCalls();
     const cls = ATTACK.includes(code) ? "attack" : code === "FOLD" ? "fold" : "passive";
-    const size = (code === "RAISE" || code === "RAISE_CALL") && out.size ? `to ${out.size}bb` : "";
+    const size = (code === "RAISE" || code === "RAISE_CALL") && out.raiseTo ? `to ${out.raiseTo}bb` : "";
     const tags = [];
     if (size && calls) tags.push(calls[h] === 2 ? "call any all-in" : calls[h] === 1 ? "call some all-ins" : "fold to an all-in");
+    else if (code === "RAISE_CALL" && st.line !== "open") tags.push("call an all-in");
+    if (out.byRule) tags.push("by rule");
     if (out.close[h]) tags.push("close");
     return `<div class="slab ${cls}"><div class="spot"><span><b>${esc(handName(h))}</b> &middot; ${esc(spotTitle(st))}</span><span>${where}</span></div>
       <div class="row"><span class="verb">${VERB[code]}</span>${size ? `<span class="size">${size}</span>` : ""}${tags.map((t) => `<span class="tag">${t}</span>`).join("")}</div>
@@ -483,7 +502,7 @@
     const out = ask.answer();
     if (out.none) return "";
     const code = out.code[h], cls = ATTACK.includes(code) ? "attack" : code === "FOLD" ? "fold" : "passive";
-    const size = (code === "RAISE" || code === "RAISE_CALL") && out.size ? out.size + "bb" : "";
+    const size = (code === "RAISE" || code === "RAISE_CALL") && out.raiseTo ? out.raiseTo + "bb" : "";
     return `<button class="minibar ${cls}" data-act="top" tabindex="-1"><b>${esc(handName(h))}</b><span class="verb">${VERB[code]}</span>` +
            `${size ? `<span class="size">${size}</span>` : ""}<span class="where">${names(st)[st.seat]} &middot; ${bbText(st.stacks[st.seat])}</span></button>`;
   }
@@ -504,12 +523,12 @@
     }
     const dots = moved ? ` A dot marks a hand that is played another way against solid players (${pct(moved / 1326)} of hands).` : "";
     const order = ["Raise", "Raise, call an all-in", "All-in", "Call", "Check", "Fold"], kindOf = {"Raise": "r", "Raise, call an all-in": "rc", "All-in": "j", "Call": "c", "Check": "k", "Fold": "f"};
-    const legend = order.filter((k) => sh[k]).map((k) => `<span><i class="${kindOf[k]}"></i>${k}${k === "Raise" && out.size ? " to " + out.size + "bb" : ""} ${pct(sh[k])}</span>`).join("");
+    const legend = order.filter((k) => sh[k]).map((k) => `<span><i class="${kindOf[k]}"></i>${k}${k === "Raise" && out.raiseTo ? " to " + out.raiseTo + "bb" : ""} ${pct(sh[k])}</span>`).join("");
     return `<div class="card chart">
       <div class="head"><span class="title">${esc(spotTitle(st))} &middot; ${bbText(out.eff)} in play</span></div>
       <div class="legend">${legend}</div>
       <div class="grid" role="group" aria-label="All 169 hands">${cells}</div>
-      <div class="foot"><p class="hint">Suited hands above the diagonal, offsuit below. A cut corner marks a close one.${dots} Worked out for this table: these stacks, this moment of the tournament, these players.</p></div>
+      <div class="foot"><p class="hint">Suited hands above the diagonal, offsuit below. A cut corner marks a close one.${dots} ${out.byRule ? "With this many big blinds in play the chart is a rule written by hand: re-raise, call or fold." : "Worked out for this table: these stacks, this moment of the tournament, these players."}</p></div>
     </div>`;
   }
   function planHtml(st) {
@@ -518,7 +537,7 @@
     if (h == null || !(out.code[h] === "RAISE" || out.code[h] === "RAISE_CALL")) return "";
     const list = plan ? plan.read(h) : null;
     if (!list) return `<div class="card plan"><span class="eyebrow">If the hand goes on</span><p class="rule">Working out what to do against an all-in&hellip;</p></div>`;
-    const rows = list.map((r) => `<button class="planrow"${set({line: "re_allin", who: [r.player], size: out.size})}><span class="if">${esc(r.name)} moves all-in</span><span class="then ${r.code === "FOLD" ? "fold" : "attack"}">${r.code === "FOLD" ? "Fold" : "Call"}<span class="go"></span></span></button>`).join("");
+    const rows = list.map((r) => `<button class="planrow"${set({line: "re_allin", who: [r.player], size: SIZES.includes(out.size) ? out.size : 2})}><span class="if">${esc(r.name)} moves all-in</span><span class="then ${r.code === "FOLD" ? "fold" : "attack"}">${r.code === "FOLD" ? "Fold" : "Call"}<span class="go"></span></span></button>`).join("");
     return `<div class="card plan"><span class="eyebrow">If the hand goes on</span><div class="rows">${rows}</div>
       <p class="rule">If a player only calls: after the flop bet top pair or better and strong draws; give up the rest to a bet.</p></div>`;
   }
@@ -546,7 +565,8 @@
         <p><b>Who it was</b>: an all-in, a raise or a call is answered once you have tapped the seat it came from. The page does not guess it: an all-in from the first seat is a far stronger hand than one from the small blind.</p>
         <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds ranges for every player that are best replies to one another (every player moving all-in or folding, for what his stack is worth afterwards) and reads your hand off them. It counts every stack, the antes, side pots, and the cards the players who folded took with them: they fold few aces, so a low hand is worth less against an all-in than its plain odds say. It takes a moment. The numbers are in big blinds' worth of prize money.</p>
         <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as, is taken to play the solved ranges seven times in ten and to play for chips, ignoring the prizes, the other three: a guess carried over from the Spin &amp; Gold games, where it was counted; for these tournaments it has not been counted yet. Solid folds for the prizes. For chips never does. Near the money this changes the answer a great deal: the wide all-ins of a bubble only work against players who fold. Under the answer the page says what it would be against solid players, and a dot in the chart marks every hand that is played another way against them.</p>
-        <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand, not solved. A raise in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call. With far more than 25 big blinds the page has the opening ranges and little else: play after the flop is not covered.</p>
+        <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand, not solved. A raise in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
+        <p><b>Deeper than 25 big blinds</b> (the first levels of a tournament) an all-in over a raise risks far more than it wins. There the page goes by rule, and marks the answer "by rule": re-raise the hands that call an all-in (queens or better and ace-king; against a late raise also jacks and ace-queen suited), move in with the next best up to 45 big blinds where that clearly earns, call in position with pairs and suited high cards, fold the rest; raise players who only called with the opening range of a seat earlier for each of them. Play after the flop is not covered.</p>
         <p><b>The blinds clock</b> says what folding costs. A level is about four hands at a table of six, so a round of folding takes the blinds, six antes and a level and a half: about two fifths of a stack of ten big blinds. Nothing of that is in the answer itself, which knows this hand only: when the clock says the stack is going, a close fold is better played.</p>
         <p><b>The quick tab</b> has the same answers with the fewest taps, for a table where every player has the stack in play, read off tables worked out beforehand. <b>The rules tab</b> has short rules with their hands, and after a review of your hand histories your own mistakes.</p>
         <p><b>Checked</b> against an exact solver that deals real cards, at tables of three to nine players with antes: the answers differ by about a thousandth of a big blind a decision. What it does not know: play after the flop, the hands to come, bounties, and the real prize table of your tournament.</p>

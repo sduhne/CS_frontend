@@ -101,6 +101,18 @@
   const RAISE_FROM = 13;              // big blinds from which a hand of the row that is no all-in raises small
   const CALL_MARGIN = 0.03;           // the big blind's call: points of equity over the price
   const COMPLETE_MARGIN = 0.04;       // the small blind behind players who only called
+  /* Deeper than DEEP big blinds in play an all-in over a raise, or over players who only called, risks far more
+     than it wins, whatever the all-in or fold game says.  There the answer is by rule, as the opening rows are
+     (the playbook, "Facing a raise" and "Every preflop situation"): re-raise the hands that call an all-in,
+     move in with the next best where that clearly earns (to MID big blinds), call in position with hands
+     that play well after the flop, fold the rest; raise players who only called with the opening row a seat
+     tighter for each of them. */
+  const DEEP = 25, MID = 45;
+  const RERAISE = {early: "QQ+, AKs, AKo", late: "JJ+, AQs+, AKo"};       // by where the raise came from: before the cutoff, or later
+  const SHOVE_MID = "JJ-99, AQs, AQo, AJs, KQs";                          // all-in over a raise up to MID, where it earns a big blind or more
+  const CALL_IN_POSITION = "JJ-22, AQs-ATs, KQs, KJs, QJs, JTs, T9s, AQo";  // small pairs with 15 times the raise behind
+  const OVER_CALLERS = "99+, AJs+, AQo+, KQs";                            // raised over players who only called from any seat
+  const CALL_ALONG = "88-22, A9s-A2s, KTs-K9s, QTs-Q9s, JTs-J9s, T9s, 98s, 87s, 76s, 65s, 54s";   // behind them, from the cutoff on
   const ALLIN_SHARE = 0.4;            // a raise of this share of the raiser's chips or more is his all-in
 
   /* the seats by the order of play: the last six are the six-player page's, the ones before them get the
@@ -139,6 +151,8 @@
     const rows = {deep: {}, short: {}, hu: parseRange(ROWS.hu)};
     for (const k of [1, 2, 3, 4, 5, 6, 7, 8]) { rows.deep[k] = parseRange(ROWS.deep[k]); rows.short[k] = parseRange(ROWS.short[k]); }
     const premium = parseRange(PREMIUM), jam = parseRange(JAM);
+    const reraise = {early: parseRange(RERAISE.early), late: parseRange(RERAISE.late)}, shoveMid = parseRange(SHOVE_MID);
+    const callIn = parseRange(CALL_IN_POSITION), overCallers = parseRange(OVER_CALLERS), callAlong = parseRange(CALL_ALONG);
     const widthOf = (R) => { let s = 0; for (let h = 0; h < NH; h++) s += COMBOS[h] * R[h]; return s / 1326; };
     /* the hands a seat raises first in: n players, i his place in the order of play, eff his stack in play;
        squeeze: a player out now is worth a good deal to everybody else (the bubble, a final table) */
@@ -460,6 +474,7 @@
           final[hero] -= pot + toCall; final[raiser] += pot + toCall;
           vLose = t.value(final, T.order, o)[hero];
         }
+        const couldCall = new Array(NH).fill(false);
         for (let h = 0; h < NH; h++) {
           const d = D[h];
           let callWorth = -1, eq = er[h];
@@ -468,6 +483,7 @@
           const margin = CALL_MARGIN * (ec.length ? 2 / (2 + ec.length) : 1);
           if (pays) callWorth = (vLose + Math.min(0.95, eq * keep) * (vWin - vLose) - parts.fold[h]) * T.scale;
           const canCall = pays && callWorth > 0 && eq * keep >= price + margin;
+          couldCall[h] = canCall;
           if (d > 0 && (!canCall || d >= callWorth)) { code[h] = "ALLIN"; gain[h] = d - (canCall ? callWorth : 0); close[h] = gain[h] < band; if (close[h]) near[h] = [canCall ? "CALL" : "FOLD"]; }
           else if (canCall) {
             /* a call is close to a fold by its price, and to the all-in where that earns nearly as much */
@@ -481,6 +497,22 @@
           }
         }
         out.eq = er; out.keepLast = last;
+        if (eff > DEEP) {
+          /* by rule: the hands that call an all-in re-raise (three times the raise, four from a blind); the next
+             best move in where that earns a big blind; in position a pair or suited high cards call; the big
+             blind's call by its price stands */
+          const list = raiser < n - 4 ? reraise.early : reraise.late, blind = hero >= n - 2, clear = Math.min(1, worth);
+          out.byRule = true; out.raiseTo = Math.round(size * (blind ? 4 : 3) * 2) / 2;
+          for (let h = 0; h < NH; h++) {
+            const pair = h % 14 === 0, small = pair && h / 14 > 7;            // 66 and lower
+            close[h] = false; near[h] = null; gain[h] = 0;
+            if (list[h] >= 0.5) code[h] = "RAISE_CALL";
+            else if (shoveMid[h] >= 0.5 && eff <= MID && D[h] >= clear) { code[h] = "ALLIN"; gain[h] = D[h]; }
+            else if (bb) code[h] = couldCall[h] ? "CALL" : "FOLD";
+            else if (!blind && callIn[h] >= 0.5 && (!small || eff >= 15 * size)) code[h] = "CALL";
+            else code[h] = "FOLD";
+          }
+        }
       } else if (q.line === "limp") {
         const limpers = q.limpers, posted = T.post, bb = hero === n - 1, sbSeat = hero === n - 2;
         let pot = 0;
@@ -511,7 +543,25 @@
             else { code[h] = "FOLD"; gain[h] = -d; close[h] = d > -band; if (close[h]) near[h] = ["ALLIN"]; }
           }
         }
+        if (eff > DEEP) {
+          /* by rule: raise with the opening row of a seat one place earlier for each caller (a blind: counted
+             from the cutoff), and always with the best hands; from the cutoff on, call along with hands that
+             flop well; the small blind's call by its price and the big blind's free flop stand */
+          const blind = hero >= n - 2, k = limpers.length;
+          const row = n === 2 ? rows.deep[2] : openRow(n, Math.max(0, (blind ? n - 4 : hero) - k), eff, t.squeeze);
+          out.byRule = true; out.raiseTo = (blind ? 4 : 3) + k; out.row = row;
+          for (let h = 0; h < NH; h++) {
+            const was = code[h];
+            close[h] = false; near[h] = null; gain[h] = 0;
+            if (premium[h] >= 0.5) code[h] = "RAISE_CALL";
+            else if (row[h] >= 0.5 || overCallers[h] >= 0.5) code[h] = "RAISE";
+            else if (bb) code[h] = "CHECK";
+            else if (was === "LIMP" || (hero >= n - 4 && callAlong[h] >= 0.5)) code[h] = "LIMP";
+            else code[h] = "FOLD";
+          }
+        }
       }
+      if (out.raiseTo == null && q.line === "open") out.raiseTo = out.size;
       return out;
     };
     Ask.prototype.answer = function () { return this.out; };
@@ -623,6 +673,6 @@
   /* a raise this big is the raiser's all-in: he does not fold after it */
   const commits = (size, stack) => size >= ALLIN_SHARE * stack;
 
-  return {create, GAME, LEVELS, ANTE, STAGES, STAGE_KEYS, PROFILES, ROWS, NAMES, parseRange, formatRange, seatNames, realised,
+  return {create, DEEP, MID, RERAISE, SHOVE_MID, CALL_IN_POSITION, OVER_CALLERS, CALL_ALONG, GAME, LEVELS, ANTE, STAGES, STAGE_KEYS, PROFILES, ROWS, NAMES, parseRange, formatRange, seatNames, realised,
     stageTour, stageOf, blindAt, anteAt, handsAMinute, handsALevel, clock, commits};
 });
