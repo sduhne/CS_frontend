@@ -97,14 +97,16 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-7eb5e2a (page 16 of the Spin & Gold page, with a row at its top that leads
-to a second page, `hyper.html`, for GGPoker's Daily Hyper tournaments,
-which is new with it; since 29 December 2026, 20:46 UTC); the one before
-it (page 15, commit 979b0c3: page 14 with its words put right, so that a
-line of hands for the call of an all-in names its seat; live from 29
-December 2026, 02:11 UTC) is kept beside it as
-`/opt/menlo-guide.old_20261229_204623` for a swap back. Earlier copies
-were kept the same way: page 14 (commit 505b9c5: a third view, the
+a24960d (page 16 of the Spin & Gold page and page 2 of the Daily Hyper
+page, `hyper.html`; since 29 December 2026, 22:26 UTC); the one before it
+(commit 7eb5e2a: page 16 of the Spin & Gold page, with a row at its top
+that leads to the Daily Hyper page for GGPoker's Daily Hyper tournaments,
+which was new with it as its page 1; live from 29 December 2026, 20:46
+UTC) is kept beside it as `/opt/menlo-guide.old_20261229_222605` for a
+swap back. Earlier copies were kept the same way: page 15 (commit 979b0c3:
+page 14 with its words put right, so that a line of hands for the call of
+an all-in names its seat; live from 29 December 2026, 02:11 UTC) as
+`/opt/menlo-guide.old_20261229_204623`, page 14 (commit 505b9c5: a third view, the
 rules tab, with eight short rules read off the page's own tables and what
 the reviews of the owner's games found; live from 29 December 2026, 01:25
 UTC) as `/opt/menlo-guide.old_20261229_021111`, page 13 (commit 6d23603:
@@ -620,3 +622,39 @@ new; the one-file build 204), nine of the new checks failing on page 1's
 files; 2,200 random taps in five runs; the two pages' test files (30
 tests); and a swap back, with page 1's own files on what page 2 keeps in
 the browser and page 2 again on what page 1 leaves.
+
+It went up on 29 December 2026 at 22:26:05 UTC, by that session's report,
+under the owner's standing word and with no separate one. What that
+session did first: a fresh clone of a24960d with all 33 hashes equal to
+the list (against the live copy: 30 the same, 3 changed, none new, none
+gone); the change read whole (38 lines in, 16 out) and the three files
+scanned (no new address, the same browser calls as page 1, the same two
+names kept); then pages 1 and 2 side by side on one local address, so that
+they share what the browser keeps. The six cases passed. At 320, 340 and
+359 wide with nine players the document is as wide as the window and no
+row passes its column (at 320 the column ends at 291 and the widest row at
+288.4), the same with eight, seven and six players and with each of the
+seven kinds' labels; on page 1's files nine rows passed the column at 340
+and at 320; at 375 and 360 wide the boxes of the stacks have the same
+place and size on both pages. The typed numbers came out line for line as
+sent. A table kept by page 1 opened with page 2 with the same state, the
+same answer and the same chart; page 2 writes such a store once on load,
+adding the typed entries and nothing else. Page 1's files on page 2's
+store opened and answered, and page 2 on what page 1 then left showed the
+number set under page 1. The figures of three of page 1's cases were the
+same. Read back on `/opt/menlo-guide` a minute after the swap: `const PAGE
+= 16` in `six/six.js`, `const PAGE = 2` in `hyper/hyper.js`, 33 files, 33
+of 33 hashes equal to the list. The copy with page 1 of the Daily Hyper
+page is kept as `/opt/menlo-guide.old_20261229_222605`; by that session's
+count fifteen old copies are kept in all. From outside, signed out: 308
+for `/poker`, 401 for the pages and their files; this session saw the 308
+and the 401 (for `hyper.html`, the page's files with `?v=2`, `index.html`
+and `six/six.js`) at 22:32 UTC. Caddy was not changed. Not checked by
+anybody: either page signed in on the live address or on a phone.
+
+That session made two remarks on page 2, neither held back: under 360 wide
+a stack of five characters (299.5) is cut in its box, where 125, 37.5 and
+12.5 fit; and the minus beside "players" takes one off "Players left"
+where the plus puts none back, which page 1 does too and which is meant (a
+player taken off the table is out of the tournament; one who is added was
+moved to the table).

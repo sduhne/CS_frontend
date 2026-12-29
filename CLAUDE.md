@@ -488,16 +488,29 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   behind the same login; the row at the top of the Spin & Gold page leads to it, and the foot of the page
   gives its number.
   - Page 2 (commit a24960d: page 1 with the two faults below put right; three files change, `hyper.html`,
-    `hyper/hyper.js` and `hyper/hyper.css`; no answer changes) was asked for on 29 December 2026 at 22:14
-    UTC, with the hashes of the 33 files, what was checked here and six cases for a preview. Under the
-    owner's standing word the request is the go-ahead ("How a page goes up changed", in the Spin & Gold
-    section), and the user was told so in the same turn. Until that session reports it live, page 1 is
-    what the site serves. The foot of the page gives the number.
-  - Page 1 (commit 7eb5e2a) is live there since 29 December 2026, 20:46 UTC, by the Menlo Gaming session's
-    report, together with page 16 of the Spin & Gold page ("On the site" in that section has the request
-    and the report). 33 files, 33 of 33 hashes read back on the live folder. That session's preview gave
-    the numbers sent with the request in all nine cases. Seen here from outside, signed out, at 20:52 UTC:
-    the redirect and the refusal (308, and 401 for `hyper.html`, `hyper/hyper.js` and `hyper/quick.js`).
+    `hyper/hyper.js` and `hyper/hyper.css`; no answer changes) is live there since 29 December 2026,
+    22:26 UTC, by the Menlo Gaming session's report. It was asked for at 22:14 UTC, with the hashes of
+    the 33 files, what was checked here and six cases for a preview, and went up under the owner's
+    standing word ("How a page goes up changed", in the Spin & Gold section); the user was told in the
+    same turn that the request is the go-ahead. That session's checks: a fresh clone with 33 of 33
+    hashes equal to the list sent; the change read whole; then pages 1 and 2 side by side on one
+    address, so that they share what the browser keeps, and the six cases passed: 320, 340 and 359 wide
+    with six to nine players and every kind's label; the typed numbers, line for line; a table kept by
+    page 1; page 1's files on what page 2 keeps, and page 2 again on what page 1 then leaves; the
+    figures of page 1's cases. Read back on the live folder after the swap: `const PAGE = 2`, 33 of 33.
+    Page 1 is kept on the server for a swap back. Seen here from outside, signed out, at 22:32 UTC: the
+    redirect and the refusal (308, and 401 for `hyper.html` and the page's files with `?v=2`).
+  - Two remarks of that session on page 2, neither a fault. Under 360 wide a stack of five characters
+    (299.5) is cut in its box; 125, 37.5 and 12.5 fit: for the next page. And the minus beside "players"
+    takes one off "Players left" where the plus puts none back. That is meant: a player taken off the
+    table is a player out of the tournament, and one who is added was moved to the table. Say so if the
+    user asks why the number moved.
+  - Page 1 (commit 7eb5e2a) was live there from 29 December 2026, 20:46 UTC, until page 2 took its place,
+    by the Menlo Gaming session's reports; it went up together with page 16 of the Spin & Gold page ("On
+    the site" in that section has the request and the report). 33 files, 33 of 33 hashes read back on
+    the live folder. That session's preview gave the numbers sent with the request in all nine cases.
+    Seen here from outside, signed out, at 20:52 UTC: the redirect and the refusal (308, and 401 for
+    `hyper.html`, `hyper/hyper.js` and `hyper/quick.js`).
   - Nobody has opened it signed in on the live address or on a phone: what the user reports is the
     evidence. The link from one page to the other was tried on that session's preview and, with the
     server's own Caddy as a plain file server, `index.html` and `hyper.html` answered directly; signed in
@@ -506,8 +519,9 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
     seconds on an old laptop, nine players 3.6). With eight or nine players the table view scrolls
     sideways by a few pixels in a window 320 wide (the rows of the stacks are wider than their column;
     at 340 it holds). And a slip in "Places paid" or "Players left" that is more than the entries lifts
-    "Entries" with it, and the entries stay lifted after the slip is put right. If the user meets either
-    on page 1: this is why. Page 2 puts both right: under 360 wide a row of the stacks is cut to its
+    "Entries" with it, and the entries stay lifted after the slip is put right. If the user meets either,
+    the foot of their page says page 1 (a copy the browser kept: a reload brings the new one; or a swap
+    back): this is why. Page 2 puts both right: under 360 wide a row of the stacks is cut to its
     column, and the entries are what was typed for them, or as many as the paid places and the players
     left need while those are more (what was typed is kept beside them, as `base`, under the same name
     in the browser; page 1 ignores it, so a swap back loses nothing).
