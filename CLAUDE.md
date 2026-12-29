@@ -482,11 +482,17 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   coach; if not, in `guide/hyper/hyper.js`, or `guide/hyper/quick.js` is stale (`--check`).
 - **Checked**: the solver against the exact one with antes and prizes (13 tables so far, at most 0.002bb a
   decision), against the exact short-stack tables, the prize model against every order of finish and against
-  `poker_coach/icm.py`; the page through its own buttons (204 checks) and by random taps; the reader on 208
+  `poker_coach/icm.py`; the page through its own buttons (208 checks) and by random taps; the reader on 208
   real hands and by 15 tests on two tournaments made by hand. Numbers in the playbook.
 - **On the site.** The page is `hyper.html` in the folder menlo.bet/poker serves: menlo.bet/poker/hyper.html,
   behind the same login; the row at the top of the Spin & Gold page leads to it, and the foot of the page
   gives its number.
+  - Page 2 (commit a24960d: page 1 with the two faults below put right; three files change, `hyper.html`,
+    `hyper/hyper.js` and `hyper/hyper.css`; no answer changes) was asked for on 29 December 2026 at 22:14
+    UTC, with the hashes of the 33 files, what was checked here and six cases for a preview. Under the
+    owner's standing word the request is the go-ahead ("How a page goes up changed", in the Spin & Gold
+    section), and the user was told so in the same turn. Until that session reports it live, page 1 is
+    what the site serves. The foot of the page gives the number.
   - Page 1 (commit 7eb5e2a) is live there since 29 December 2026, 20:46 UTC, by the Menlo Gaming session's
     report, together with page 16 of the Spin & Gold page ("On the site" in that section has the request
     and the report). 33 files, 33 of 33 hashes read back on the live folder. That session's preview gave
@@ -501,9 +507,12 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
     sideways by a few pixels in a window 320 wide (the rows of the stacks are wider than their column;
     at 340 it holds). And a slip in "Places paid" or "Players left" that is more than the entries lifts
     "Entries" with it, and the entries stay lifted after the slip is put right. If the user meets either
-    on page 1: this is why.
-  - The Artifacts: "Menlo Hyper: GGPoker Daily Hyper" was created the same day with page 1; the Spin & Gold
-    Artifact has page 16.
+    on page 1: this is why. Page 2 puts both right: under 360 wide a row of the stacks is cut to its
+    column, and the entries are what was typed for them, or as many as the paid places and the players
+    left need while those are more (what was typed is kept beside them, as `base`, under the same name
+    in the browser; page 1 ignores it, so a swap back loses nothing).
+  - The Artifacts: "Menlo Hyper: GGPoker Daily Hyper" was created the same day with page 1 and has page 2
+    now; the Spin & Gold Artifact has page 16.
 - **Limits.** Places paid and the prizes are guesses until a lobby is seen. The prize model knows this hand
   only, and nothing is counted for the blinds to come. Unknown's share is another game's. First in with 9 to
   12bb is all-in or fold and the small raise starts at 13, so a seat plays more hands with 15bb than with 12.

@@ -3517,7 +3517,7 @@ node tools/hyper_history.js pace   FILE...   # the levels by the clock, hands a 
 - **The prize model**: last tables against every order of finish (30 tables, to a hundred-thousandth of the
   value), and tables with up to 1,500 more players around them against the coach's own model, written apart
   in Python (`poker_coach/icm.py`).
-- **The page** through its own buttons in a browser (`tools/hyper_page_check.js`, 204 checks): every line,
+- **The page** through its own buttons in a browser (`tools/hyper_page_check.js`, 208 checks): every line,
   tables of two to nine players, stages, typed numbers, kinds of player, the blinds, next hand, a player out,
   what the browser keeps, windows 320 and 390 wide. At 35 of them all 169 answers on the page are the coach's
   asked directly; at 13 the quick view's chart is the coach's answer at equal stacks; each of the rules' 24
@@ -3528,13 +3528,19 @@ node tools/hyper_history.js pace   FILE...   # the levels by the clock, hands a 
   sideways by a few pixels: at that width the row is now cut to the column, with every name and every kind
   of player whole. And a number over the entries typed into "Places paid" or "Players left" lifted the
   entries with it, where they stayed after the slip was put right: the entries are now what was typed for
-  them, or as many as the paid places and the players left need while those are more.
+  them, or as many as the paid places and the players left need while those are more. What was typed is
+  kept beside them in the browser; a table kept by page 1 has none and is read as it was, and so is one
+  that page 1 changed after page 2 had kept it (a swap back, tried with page 1's own files).
 - **Random taps** (`tools/hyper_page_fuzz.js`): taps at random on everything the page offers in its three
   views, numbers typed into its fields, keys and reloads. After every tap the page is held to its rules (one
   view at a time, a table that can be one, the store holding what the window holds, a question exactly where
   more than one seat can be meant, nothing off the side), and every so often the answers on the page are
-  asked again of the coach. Three runs: 840 taps, 22 tables of the table view and 38 charts of the quick
-  view asked again, each the coach's, none failed.
+  asked again of the coach. Three runs on page 1: 840 taps, 22 tables of the table view and 38 charts of the
+  quick view asked again, each the coach's, none failed. For page 2 the taps go to every view regularly, type
+  numbers far too large as well, and hold the entries to what was typed: five runs, 2,200 taps, 27 tables
+  and 111 charts asked again, each the coach's, none failed. One run stopped at a rule of the tool's that
+  was wrong (it wanted the store to name the open view before any tap had changed anything; the page writes
+  nothing until then): the rule was corrected and the same run passed.
 - **The quick tables**: a sample asked again of the coach in the tests (`build_hyper_quick.js --check`), so
   tables that have gone stale fail.
 - **The reader**: every pot is what the players put in and what the file's own total says, a hand starts

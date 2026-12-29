@@ -606,3 +606,17 @@ eight or nine players (the rows of the stacks are 301 wide in a column of
 moving the page, on the Spin & Gold page too and on page 15 before it);
 and a number over the entries typed into "Places paid" lifts "Entries"
 with it, where it stays after a sensible number is typed again.
+
+Page 2 of the Daily Hyper page, which puts both right, was asked for on
+29 December 2026 at 22:14 UTC: commit a24960d, the same 33 files, of
+which `hyper.html`, `hyper/hyper.css` and `hyper/hyper.js` changed (the
+page's own files asked for as `?v=2`; one block of styles for windows
+under 360 wide; the entries kept as they were typed, beside the entries
+in the same store entry). No answer changes, and the Spin & Gold page's
+files are the live ones byte for byte. Sent with it: the sha256 of each
+file, what was checked here and six cases for a preview. Checked here on
+that folder: the page through its own buttons (208 checks, 21 of them
+new; the one-file build 204), nine of the new checks failing on page 1's
+files; 2,200 random taps in five runs; the two pages' test files (30
+tests); and a swap back, with page 1's own files on what page 2 keeps in
+the browser and page 2 again on what page 1 leaves.
