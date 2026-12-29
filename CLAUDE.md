@@ -1025,25 +1025,30 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   the user as that. It changes nothing in this point.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
   - Page 14 (commit 505b9c5: the rules tab; 25 files, three of them changed against page 13, `index.html`,
-    `six/six.js` and `six/six.css`, and one new, `six/review.js`) was asked for in the Menlo Gaming
-    session on 29 December 2026, 01:09 UTC, with the hashes of its files, what was checked here and cases
-    to try in a preview. Under the owner's standing word ("How a page goes up changed", below) that
-    request is the go-ahead, and the user was told so in the same turn. Until that session reports the swap the site
-    serves page 13: if the user looks for the Rules tab and the foot of their page says page 13, that is
-    why (once page 14 is up, a reload brings it). When the report comes, record it here and in
-    `deploy/README.md` and tell the user. The Artifact has page 14.
+    `six/six.js` and `six/six.css`, and one new, `six/review.js`) is live there since 29 December 2026,
+    01:25 UTC, by the Menlo Gaming session's report. It was asked for at 01:09 UTC, with the hashes of its
+    files, what was checked here and eight cases to try in a preview, and went up under the owner's
+    standing word ("How a page goes up changed", below) once that session's checks had passed: a fresh
+    clone with 25 of 25 hashes equal to the list sent, the change read, the page previewed at 320, 375
+    and 1280 wide with the eight cases, and of its own each of the 18 lines of hands tapped, the quick
+    tab's answers the same in 1,680 states on page 13's files and on page 14's, and page 13's files on
+    what page 14 keeps. Read back on the live folder after the swap: `const PAGE = 14`, 25 files, 25 of
+    25. Page 13 is kept on the server for a swap back. This session saw from outside, signed out, the
+    redirect and the refusal (308 and 401, for the page, `six/six.js` and `six/review.js`) at 01:28 UTC.
+    Nobody has opened it signed in on the live address or on a phone: what the user reports is the
+    evidence, and they have not yet said that it shows page 14. The Artifact has page 14.
   - Page 13 (commit 6d23603: the wheel sets the starting stacks, the drill's "Spots", the blinds to come
     counted for a short stack first in, the clock by the pace of 27 games, the quick tab; 24 files, four
     of them changed against page 12, `index.html`, `six/six.js`, `six/coach.js` and `six/six.css`, and
-    one new, `six/quick.js`) is live there since 28 December 2026, 22:51 UTC, by the Menlo Gaming
-    session's report. It went up under the owner's standing word of that day (next point), once that
+    one new, `six/quick.js`) was live there from 28 December 2026, 22:51 UTC, until page 14 took its
+    place, by the Menlo Gaming session's reports. It went up under the owner's standing word of that day
+    ("How a page goes up changed", below), once that
     session's checks had passed: a fresh clone with 24 of 24 hashes equal to the list sent, the change
     read, the page previewed at 320, 375 and 1280 wide with the cases sent with each request. Read back
     on the live folder after the swap: `const PAGE = 13`, 24 files, 24 of 24. Page 12 is kept on the
     server for a swap back. This session saw from outside, signed out, the redirect and the refusal
-    (308 and 401, for the page and for `six/quick.js`) at 22:52 UTC. Nobody has opened it signed in on
-    the live address or on a phone: what the user reports is the evidence, and they have not yet said
-    that it shows page 13.
+    (308 and 401, for the page and for `six/quick.js`) at 22:52 UTC. The user did not say what their
+    page showed while it was up.
   - How page 13 got there, in three requests of one day. Its first commit (aadce54: no quick tab, seven
     tenths of the blinds to come against unknown players) was staged and then held, when the whole games
     at mixed tables came back against the seven tenths. 52508f3 ("Page 13: the quick tab ...") was held
@@ -1053,8 +1058,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     amount under half a thousandth of a big blind in words ("loses less than 0.001bb"). The last three
     came from that session's preview of 52508f3, in which the five cases sent with the request passed.
     Neither aadce54 nor 52508f3 was served. The Artifact has 6d23603's page.
-  - If the foot of the user's page says page 13: two tabs and no "Rules". Everything else is the same
-    page: page 14 changes no answer.
+  - If the foot of the user's page says page 13 (a copy the browser kept: a reload brings the new one;
+    or a swap back): two tabs and no "Rules". Everything else is the same page: page 14 changes no
+    answer.
   - If the foot of the user's page says page 12 (a copy the browser kept: a reload brings the new one;
     or a swap back): no "Quick" tab, every wheel starts with 15bb, the drill has no "Spots", and a short
     stack before its big blind is answered by the one hand alone (the button of three with 5bb each
@@ -1091,7 +1097,7 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session (how: the
   point above). Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 13: 24 of 24, on the live folder after the swap). Nobody but the owner has opened it signed
+  server (page 14: 25 of 25, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
   (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and then the
   file of two games recorded with it, taken with "Download the file"; the same day, of page 12: "it shows

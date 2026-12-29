@@ -97,15 +97,18 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-6d23603 (page 13: a second view, the quick tab, which reads push or fold
-off tables that come with the page; the wheel sets the starting stacks;
-the blinds to come are counted for a short stack first in; since 28
-December 2026, 22:51 UTC); the one before it (page 12, commit f2f9e3b: the
-page asks who moved all-in, raised or called, a player taken off leaves
-the button where it is, and the blinds clock goes by the pace of real
-games; live from 28 December 2026, 13:18 UTC) is kept beside it as
-`/opt/menlo-guide.old_20261228_225116` for a swap back. Earlier copies
-were kept the same way: page 11 (commit 5a7998b: a game can be recorded,
+505b9c5 (page 14: a third view, the rules tab, with eight short rules read
+off the page's own tables and what the reviews of the owner's games found;
+since 29 December 2026, 01:25 UTC); the one before it (page 13, commit
+6d23603: a second view, the quick tab, which reads push or fold off tables
+that come with the page; the wheel sets the starting stacks; the blinds to
+come are counted for a short stack first in; live from 28 December 2026,
+22:51 UTC) is kept beside it as `/opt/menlo-guide.old_20261229_012531` for
+a swap back. Earlier copies were kept the same way: page 12 (commit
+f2f9e3b: the page asks who moved all-in, raised or called, a player taken
+off leaves the button where it is, and the blinds clock goes by the pace
+of real games; live from 28 December 2026, 13:18 UTC) as
+`/opt/menlo-guide.old_20261228_225116`, page 11 (commit 5a7998b: a game can be recorded,
 and the blinds are read off the stacks and put up with a button; live from
 28 December 2026, 01:45 UTC) as `/opt/menlo-guide.old_20261228_131757`,
 page 10 (commit 4233171: a player of whom nothing
@@ -419,6 +422,50 @@ then leaves). Checked here before the request: the page through its own
 buttons on the folder and on the one-file build (700 checks each, 68 of
 them the rules tab's), random taps with the rules tab among them (four
 runs, two with two windows and two on the one-file build), and the tests.
-Under the owner's standing word the request is the go-ahead; when this was
-written the swap had not been reported, and the folder on the server was
-page 13's.
+Under the owner's standing word the request was the go-ahead.
+
+The swap of page 14, as that session reported it. 505b9c5 was fetched
+fresh (the branch's tip then, its parent 61adbb0; the tip moved on to a
+commit of notes before the swap, with the same folder `guide/`): 25
+regular files, all 25 names and hashes equal to the list; against the live
+page 13 three files changed and one new. The change against 6d23603 was
+read whole and the four files gone through: no call to the network, the
+same five names in the browser's store, `six/review.js` data alone with no
+number of four digits or more. In a preview of the commit's files the
+eight cases sent with the request passed: the table view first, with three
+tabs and "page 14" at the foot; at 375 wide the eight and the five lines
+in short with nothing cut, no scrolling sideways, and the bar's buttons
+out of sight; a line of the short list bringing its rule under the bar and
+a mistake's button its rule, with nothing written to the store; rule 2's
+five lines (9, 11, 16, 23 and 45 hands in 100) and the button's line
+opening the quick tab at that spot, from the top and with no cards; at
+1280 wide the rules on the left and the mistakes on the right, with no
+list in short; at 320 wide three tabs in one row and nothing cut; the keys
+doing nothing in the rules tab, and a reload coming back to it; a game
+being recorded left as it was through all of that, finished afterwards and
+kept. Of its own: each of the 18 lines of hands tapped, the quick tab
+opening at that spot with the same hands and the same share; the quick tab
+in 1,680 states on page 14 and on page 13's files, every answer the same,
+and six spots of the table view the same on both; page 13's files on what
+page 14 keeps (the rules tab on, a game kept by page 14): the table view,
+two tabs, the kept games byte for byte the same, and page 14 reading what
+page 13 then wrote. It went up on 29 December 2026 at 01:25 UTC, under the
+owner's standing word and with no separate one. Read back on the live
+folder a minute later: `const PAGE = 14`, 25 files, 25 of 25 hashes equal
+to the list for 505b9c5. Page 13 is kept as
+`/opt/menlo-guide.old_20261229_012531` (24 files, 24 of 24 against the list
+for 6d23603); a swap back is the two folders renamed. From outside, signed
+out: 308 for `/poker`; 401 for `/poker/`, for the page's files with their
+`?v=14` marks (`six/review.js` among them), for `eq.js` and `three.js`, for
+`classic.html` with its files, and for a wrong login; 200 for the site's
+front page. Caddy was not changed. This session saw the 308 and the 401
+(for the page, `six/six.js`, `six/review.js` and `classic.html`) from
+outside at 01:28 UTC, which is all it can see without the login. Not
+checked by anybody: the page signed in on the live address or on a phone,
+which is the owner's to do; that session tapped neither "Download the
+file" nor "Copy it". With its report it made two remarks on the tab's
+words, neither of which held the page back: rule 5's "22 times in 44"
+after "your 44 games" reads as 22 of the games, where the 44 are the
+all-ins that went in over a raise; and the first mistake's "77+ and AJ+
+against an early all-in" is the big blind's line, where the button's own
+line in the same tab is 99+ and AQ+.
