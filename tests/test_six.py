@@ -13,6 +13,9 @@ name, date and amount replaced.
 The page's quick tab reads its plays off tables made beforehand (``guide/six/quick.js``, by
 ``tools/build_spin6_quick.js``): a sample of them is asked again of the coach here, so tables that have gone
 stale after a change to the coach fail.
+The rules tab reads its lines of hands off the same tables and shows, under the rules, what the reviews of the
+player's own games found (``guide/six/review.js``, written by hand after each review): that file is held here to
+words, with nothing of a game's numbers in it, since the repository is public.
 """
 import os
 import re
@@ -51,14 +54,14 @@ class Page(unittest.TestCase):
         for ref in refs:
             self.assertNotRegex(ref, r"^(https?:)?//", ref)
             self.assertTrue(os.path.exists(os.path.join(GUIDE, ref.split("?")[0])), ref)
-        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/six.css"):
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.css"):
             self.assertNotRegex(self.read(name), r"https?://", name)
 
     def test_a_new_page_is_asked_for_by_number(self):
         """A browser keeps files it has seen: the page names its own scripts and styles with its number."""
         html, js = self.read("index.html"), self.read("six/six.js")
         page = re.search(r"const PAGE = (\d+);", js).group(1)
-        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/six.js"):
+        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.js"):
             self.assertIn(f'"{name}?v={page}"', html, name)
 
     def test_the_earlier_guide_is_still_there(self):
@@ -78,7 +81,7 @@ class Page(unittest.TestCase):
 
     def test_it_reads_nothing_but_what_is_tapped(self):
         """A study aid: no screen reading, no clicking for the player, nothing sent anywhere."""
-        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js"):
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/review.js"):
             js = self.read(name)
             for word in ("getDisplayMedia", "captureStream", "XMLHttpRequest", "fetch(", "WebSocket", "sendBeacon",
                          "clipboard.read", "FileReader", "showOpenFilePicker", "EventSource", "importScripts"):
@@ -96,7 +99,7 @@ class Page(unittest.TestCase):
         self.assertIn('<script src="six/record.js', self.read("index.html"))
         with open(os.path.join(ROOT, "tools", "build_six_page.py"), encoding="utf-8") as fh:
             build = fh.read()
-        self.assertIn('"six/record.js", "six/quick.js", "six/six.js"', build)          # the one-file page carries it too
+        self.assertIn('"six/record.js", "six/quick.js", "six/review.js", "six/six.js"', build)          # the one-file page carries it too
         self.assertIn("window.MENLO_NO_FILES = true", build)           # ... and offers the games as text: its frame hands out no files
         self.assertIn("window.MENLO_NO_FILES", page)
 
@@ -113,6 +116,34 @@ class Page(unittest.TestCase):
                      '"wheels":{"x4":"a","x8":"a","x6":"b","x10":"c","x20":"c","x100":"c"}'):
             self.assertIn(part, quick, part)
         self.assertLess(len(quick), 200_000)                         # a page's worth, not a table per stack of every player
+
+    def test_the_rules_tab_reads_the_tables_and_the_review(self):
+        """The rules tab writes no hand by hand: its lines are read off the quick tab's tables at one table, and
+        its mistakes are what the review's file says.  The choice of the tab is kept with the quick tab's, in
+        a word an earlier page does not read."""
+        page, html = self.read("six/six.js"), self.read("index.html")
+        self.assertIn("window.SPIN6_REVIEW", page)
+        self.assertIn('const RULES_AT = {game: "x4", kind: NOBODY, stack: 10};', page)
+        self.assertIn("quickRead(q)", page[page.index("function ruleRow"):page.index("function rulesList")])
+        self.assertIn('<script src="six/review.js', html)
+        self.assertLess(html.index("six/quick.js"), html.index("six/review.js"))
+        self.assertLess(html.index("six/review.js"), html.index("six/six.js?"))
+        self.assertIn("q.rules = !q.on && !!q.rules;", page)           # one view at a time; "on" alone is all page 13 reads
+        hands = re.findall(r"\b(?:[2-9TJQKA]{2}[so]?\+?)\b", page[page.index("function rulesList"):page.index("function rulesHtml")])
+        self.assertEqual(sorted(set(hands)), ["KTo", "Q9o", "QJo"], "the rules name three hands in words, the ones that fold over a raise; every other hand is read off the tables")
+
+    def test_the_review_holds_words_and_nothing_of_a_game(self):
+        """The repository is public.  What the reviews found is written in words: hands and stacks, how often,
+        what it cost in % of a buy-in.  No tournament's or hand's number, no day, no amount of money, no
+        player's code, no table's name."""
+        text = self.read("six/review.js")
+        self.assertLess(len(text), 12_000)
+        self.assertEqual(re.findall(r"\d{4,}", text), [], "a number of four digits or more")
+        self.assertEqual(re.findall(r"[$\u20ac\u00a3]|\b(?:USD|EUR|dollars?|euros?|cents?)\b", text, re.I), [], "an amount of money")
+        self.assertEqual(re.findall(r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b", text), [], "a day")
+        self.assertEqual(re.findall(r"\b\d{1,2}:\d{2}\b", text), [], "a time of day")
+        self.assertEqual(re.findall(r"\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{8}\b", text), [], "a player's code")
+        self.assertEqual(re.findall(r"Hero|Tournament|Table '|#\d|SG\d|Seat \d", text), [], "a line of a hand history")
 
 
 class Histories(unittest.TestCase):
@@ -170,7 +201,7 @@ class Browser(unittest.TestCase):
         env = playwright()
         if env is None:
             self.skipTest("Playwright is not installed")
-        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_page_check.js")], env=env, capture_output=True, text=True, timeout=2400)
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_page_check.js")], env=env, capture_output=True, text=True, timeout=3000)
         self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
         self.assertRegex(run.stdout, r"\d+ checks, 0 failed")
 

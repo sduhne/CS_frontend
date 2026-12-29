@@ -162,18 +162,22 @@ button.pod.can.ask{border-color:var(--yellow);border-style:dashed;opacity:1}
   .prof{max-width:76px;padding:0 7px}
 }
 
-/* ---------- the two views of the page: the table that is solved, and the quick tab ---------- */
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
+/* ---------- the three views of the page: the table that is solved, the quick tab, the rules tab ---------- */
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
 .tabs:empty{display:none}
 .tab{min-height:44px;padding:6px 12px;border-radius:var(--r-in);border:1px solid var(--line-strong);background:var(--panel);text-align:left;
   display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
 .tab b{font:800 17px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--soft)}
 .tab span{font-size:11px;line-height:1.2;color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab span i{font-style:normal}
 .tab.on{border-color:var(--yellow);background:var(--raised)}
 .tab.on b{color:var(--yellow)}
 #quick{display:none}
 .guide.quicktab #quick{display:block}
 .guide.quicktab > .cols,.guide.quicktab > #rec,.guide.quicktab .drillbtn{display:none}
+#rules{display:none}
+.guide.rulestab #rules{display:block}
+.guide.rulestab > .cols,.guide.rulestab > #rec,.guide.rulestab .tools{display:none}
 /* the quick tab: on a phone the answer comes first and stays under the bar while the choices are tapped */
 .qans{order:0;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:6;background:var(--ink);padding-bottom:4px;margin-bottom:-4px}
 .qin{order:1}.qgrid{order:2}.qmat{order:3}.qrules{order:4}
@@ -201,7 +205,68 @@ button.pod.can.ask{border-color:var(--yellow);border-style:dashed;opacity:1}
 .qrules ol{margin:0 0 8px;padding-left:20px;font-size:13px;line-height:1.45;color:var(--soft)}
 .qrules li + li{margin-top:6px}
 .qrules b{color:var(--white)}
+/* the rules tab: to read.  A rule is its number, one line that says it, and the hands in lines that open in
+   the quick tab; a mistake is what it was, the hands, what it cost and what to do instead */
+.rshort{margin-bottom:12px}
+.rshort .rtoc + .eyebrow{display:block;margin:14px 0 10px}
+.rtoc{list-style:none;margin:0;padding:0}
+.rtoc button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 0;border-top:1px solid var(--line);text-align:left;
+  font:600 13.5px/1.3 var(--body);color:var(--white)}
+.rtoc .no{width:22px;height:22px;border-radius:50%;font:800 13px/22px var(--display);text-align:center;flex:none;background:var(--yellow);color:var(--ink)}
+.rtoc.leaks .no{background:var(--loss)}
+.rtoc button > span:nth-child(2){flex:1;min-width:0}
+.rtoc small{display:block;margin-top:2px;font:400 12.5px/1.35 var(--body);color:var(--grey)}
+.rtoc.leaks button{align-items:flex-start}
+.rtoc.leaks .no{margin-top:1px}
+.rtoc.leaks i{margin-top:3px}
+.rtoc i{flex:none;font:700 10px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--grey);text-align:right;max-width:76px}
+.rcols{display:flex;flex-direction:column;gap:12px}
+.rules h2,.leaks h2{font:italic 800 26px/1 var(--display);text-transform:uppercase;letter-spacing:-.01em;margin:2px 0 8px}
+.rules h2{color:var(--yellow)}
+.leaks h2{color:var(--hot)}
+.rules > .hint,.leaks > .hint{line-height:1.45}
+.rule{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.rule .no,.leak .no{width:26px;height:26px;border-radius:50%;font:800 16px/26px var(--display);text-align:center;flex:none}
+.rule .no{background:var(--yellow);color:var(--ink)}
+.rule h3,.leak h3,.good h3{font:700 15px/1.3 var(--body);color:var(--white);margin:3px 0 0}
+.rule p{margin-top:6px;font-size:13px;line-height:1.45;color:var(--soft)}
+.rule p.lead{margin-top:10px;font-size:12px;color:var(--grey)}
+.rrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:baseline;width:100%;margin-top:4px;padding:8px 9px;border-radius:8px;
+  border:1px solid var(--line);background:var(--raised);text-align:left}
+.rrow b{font:800 15px/1.2 var(--display);text-transform:uppercase;letter-spacing:.01em;color:var(--yellow)}
+.rrow .hd{font-size:13px;line-height:1.5;color:var(--white);overflow-wrap:anywhere}
+.rrow .grp{display:inline-block;margin-right:10px}
+.rrow .grp:last-child{margin-right:0}
+.rrow .grp em{font:700 10.5px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--grey);margin-right:4px}
+.rrow i{font:700 12px/1.2 var(--body);color:var(--soft);font-variant-numeric:tabular-nums}
+.rules .rkey{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);line-height:1.5}
+.rules .rkey b{color:var(--soft)}
+.leak{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.leak .tag{display:inline-block;padding:3px 8px;border-radius:999px;font:700 10.5px/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;
+  background:rgba(255,92,92,.14);color:var(--loss)}
+.leak.mid .tag{background:var(--yellow-wash);color:var(--yellow)}
+.leak.low .tag{background:var(--raised);color:var(--soft)}
+.leak h3{display:flex;align-items:flex-start;gap:8px;margin:8px 0 0}
+.leak .no{background:var(--loss);color:var(--ink);margin-top:-3px}
+.leak.mid .no{background:var(--yellow)}
+.leak.low .no{background:var(--line-strong);color:var(--white)}
+.leak .lhands{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 2px}
+.leak .lhands span{padding:3px 7px;border-radius:6px;border:1px solid var(--line-strong);background:var(--raised);font:700 12px/1.2 var(--body)}
+.leak p{margin-top:6px;font-size:13px;line-height:1.45;color:var(--soft)}
+.leak .fix{margin-top:8px;padding:8px 10px;border-radius:8px;border-left:3px solid var(--win);background:rgba(61,220,132,.09);color:var(--white)}
+.leak .fix b{display:block;margin-bottom:2px;font:700 10.5px/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--win)}
+.leak .lmore{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.good{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.good h3{color:var(--win)}
+.good ul{margin:6px 0 10px;padding-left:18px;font-size:13px;line-height:1.45;color:var(--soft)}
+.good li + li{margin-top:4px}
+@media (max-width:479px){                            /* three tabs in a phone's width: the short half of each line */
+  .tab{padding:6px 9px}
+  .tab span i{display:none}
+}
 @media (max-width:359px){                            /* the narrowest phones: "100" has to fit a column of the table of widths */
+  .tab{padding:6px 7px}
+  .tab span{font-size:10.5px;letter-spacing:-.01em}
   .qm{border-spacing:1px}
   .qm thead th:first-child{width:34px}
   .qm td button{font-size:11px;letter-spacing:-.02em}
@@ -213,8 +278,14 @@ button.pod.can.ask{border-color:var(--yellow);border-style:dashed;opacity:1}
 @media (min-width:960px){
   .qans{position:static;padding-bottom:0;margin-bottom:0}
   .guide.quicktab .top{margin-bottom:0}
+  /* the rules and the mistakes side by side: both are read, so neither stays put */
+  .rshort{display:none}
+  .rcols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+  .rcols.one{grid-template-columns:minmax(0,720px)}
 }
 @media (hover:hover){
+  .rrow:hover{border-color:var(--grey)}
+  .rtoc button:hover{color:var(--yellow)}
   .tab:hover{border-color:var(--grey)}
   .tab.on:hover{border-color:var(--yellow)}
   .qm td button:hover{filter:brightness(1.2)}

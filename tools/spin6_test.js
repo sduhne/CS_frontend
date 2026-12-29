@@ -884,4 +884,35 @@ test("the reader of the page's files: games are put with the ones that are kept,
   }
 });
 
+test("the rules tab: what the review's file says is whole, and what its rules say of two all-ins is the coach's answer", () => {
+  const Review = require(path.join(six, "review.js")), Quick = require(path.join(six, "quick.js"));
+  /* the file: counts that fit one another, and every mistake with its parts */
+  assert.ok(Review.games > 0 && Review.hands > Review.decisions && Review.decisions > Review.same && Review.same > 0);
+  assert.ok(Review.lost > Review.lostFolding && Review.lostFolding > 0 && Review.raiser.called <= Review.raiser.of);
+  assert.ok(Review.mistakes.length >= 3 && Review.mistakes.length <= 6 && Review.right.length >= 1 && Review.note.length > 40);
+  const levels = Review.mistakes.map((m) => ["high", "mid", "low"].indexOf(m.level));
+  assert.ok(levels.every((l, i) => l >= 0 && (i === 0 || l >= levels[i - 1])), "the costliest first: " + levels);
+  for (const m of Review.mistakes) {
+    for (const part of ["tag", "title", "seen", "cost", "short", "fix"]) assert.ok(typeof m[part] === "string" && m[part].length > 5, `${m.title}: ${part}`);
+    assert.ok(m.short.length <= 100 && m.fix.length > m.short.length, `${m.title}: the line in short is the shorter one`);
+    assert.ok(Number.isInteger(m.rule) && m.rule >= 1 && m.rule <= 8, `${m.title}: rule ${m.rule}`);
+    assert.ok(m.hands.length >= 3 && m.hands.every((h) => h in H) && new Set(m.hands).size === m.hands.length, `${m.title}: ${m.hands}`);
+    assert.ok(typeof m.train === "string");
+  }
+  /* the table the rules are read at is one of the quick tab's, for every line the tab shows */
+  for (const [n, line, seat, from] of [[6, "open", 0, ""], [6, "open", 4, ""], [6, "allin", 5, 0], [6, "allin", 5, 3], [6, "allin", 3, 0], [6, "raise", 3, 0], [6, "raise", 3, 2], [6, "raise", 4, 3],
+                                       [3, "open", 0, ""], [3, "open", 1, ""], [3, "allin", 2, 0], [3, "allin", 2, 1]]) assert.ok(Quick.t[`a|unknown|${n}|${line}|${seat}|${from}`], `${n} ${line} ${seat} ${from}`);
+  assert.ok(Quick.t["h|any|2|open|0|"] && Quick.t["h|any|2|allin|1|0"] && Quick.stacks.includes(10));
+  /* rule 4, which no table holds: jacks or better and ace-king suited; ace-jack a fold; kings or better with three left */
+  const U = Coach.PROFILES.unknown;
+  const two = (n, seat, from) => answer(C.table({stacks: Array(n).fill(10), prizes: X4, profiles: Array.from({length: n}, (_, j) => (j === seat ? null : U))}), {hero: seat, line: "allin", from}).answer();
+  const calls = (o) => E.HANDS.filter((_, h) => o.code[h] !== "FOLD").sort().join(" ");
+  const early = two(6, 5, [0, 1]), late = two(6, 5, [3, 4]), three = two(3, 2, [0, 1]);
+  assert.strictEqual(calls(early), "AA AKs JJ KK QQ");
+  assert.strictEqual(calls(three), "AA KK");
+  for (const o of [early, late, three]) for (const name of ["AJs", "AJo"]) assert.strictEqual(o.code[H[name]], "FOLD", name);
+  assert.strictEqual(early.code[H.AQs], "FOLD");
+  assert.strictEqual(late.code[H.AQs], "CALL");
+});
+
 console.log(`${done.length} tests passed`);

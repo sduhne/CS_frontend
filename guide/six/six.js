@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  const PAGE = 13;
+  const PAGE = 14;
   const CLASSIC = window.MENLO_CLASSIC == null ? "classic.html" : window.MENLO_CLASSIC;      // the earlier guide, where there is one beside this page
   const FILES = !window.MENLO_NO_FILES;        // where the page is shown in a frame that hands out no files, the games are copied as text
   const RANKS = "AKQJT98765432";
@@ -616,6 +616,7 @@
         <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand for a game without an ante; they are not solved. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
         <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score. Against: the players of its spots are unknown (as at a table you sit down at), solid, play for chips, or are each one of the two (the question says who). Spots: all of them, or one kind: an all-in in front of you (call or fold), a small raise in front of you (all-in, call or fold: outside the big blind the page never just calls), the last hands before the money (one more player out means a prize), or the small blind and heads-up. Each choice keeps its own score. Leaving the drill (the same button) leaves its last spot on the page, the kinds of its players with it, so that you can look at the whole chart; Reset puts every choice back.</p>
         <p><b>The quick tab</b> (Quick, at the top): the same answers with the fewest taps, as a chart to learn from. It asks for your cards, your seat, the stack in play, how many players are left and whether anybody came in before you, takes every player to have that stack, and reads the play off tables worked out beforehand: this page's own answer at such a table, for all 169 hands. Nothing is solved there, so it is there at once, and it shows the whole range in the chart and in words, and how wide every seat plays at every stack. The stack in play is yours, or the biggest stack that can still call you if that is smaller. It is furthest off where stacks are far apart: this view, with every stack typed, is the better answer then. On the decisions of 44 real games it has a table for, it gave this view's play 19 times in 20.</p>
+        <p><b>The rules tab</b> (Rules, at the top): eight short rules with their hands, and under them the mistakes that the reviews of your own games found, the costliest first, each with what to do instead. Its hands are read off the same tables as the quick tab, for an x4 game with 10 big blinds in play at a table you know nothing about, so a line there and the quick tab's chart for the same spot say the same; a tap on a line opens that chart. It asks nothing and changes nothing of the table.</p>
         <p><b>Recording a game</b> (the button under the wheel): the table is set to the start of a game, six players with the wheel's starting stack, nothing known of anybody. From then on every Next hand puts the hand away as it stood on the page: the stacks, the kinds of player, your cards, what happened, the page's answer and, if you tapped it under the answer, what you played. Finish asks for your place and keeps the game. The list of kept games shows what they came to; tap a game for its hands, and a hand to see it on the page again. The games are kept in this browser and nowhere else: ${FILES ? "the file (Download, or Copy)" : "the text that Copy gives, kept somewhere,"} is the copy that lasts. A record says what the page was asked, so a hand you did not enter, or a raise in front of you that you did not tap, is not in it; the poker site's own hand history has those.</p>
         <p><b>Checked</b> against an exact solver that deals real cards: on tables of three to six players with these prizes the answers differ by less than a thousandth of a big blind a decision on average. What it does not know: play after the flop, and the hands to come beyond what it counts for the big blind next hand (the blinds clock shows what waiting costs).</p>
         <p>A study aid. GGPoker and most other sites do not allow charts or outside help while you play for real money.</p>
@@ -624,6 +625,7 @@
 
   function drawTop(st) {
     const nm = names(st), next = nm[(st.seat - 1 + st.n) % st.n], drill = $("btn-drill"), reset = $("btn-reset"), go = $("btn-next");
+    if (rulesOn()) { $("guide").classList.remove("drilling"); return; }       // the rules tab has no hand: the bar's buttons are out of sight
     if (quickOn()) {                    // the bar's buttons are the quick tab's: its own reset, its own next hand
       const qn = G.seatNames(quick.n);
       reset.innerHTML = RESET_ICON + "<span>Reset</span>"; reset.classList.remove("undo");
@@ -1331,7 +1333,7 @@
     }
   }
   /* the bar carries the answer only while the answer is out of sight, and only when there is one to carry */
-  function drawBar() { $("top").classList.toggle("away", away && !!$("mini").firstChild && !quickOn()); }
+  function drawBar() { $("top").classList.toggle("away", away && !!$("mini").firstChild && !quickOn() && !rulesOn()); }
   /* the parts that follow the answer: drawn again whenever the solver has something new to say */
   function drawAnswer() {
     const st = state, drill = st.drill, open = !drill || drill.said != null;
@@ -1414,12 +1416,15 @@
   function render(keep) {
     outside = keep === false;
     normalize(state);
-    /* the quick tab is on: the table view is out of sight, and nothing of it is drawn or worked out */
-    const q = quickOn();
+    /* the quick tab or the rules tab is on: the table view is out of sight, and nothing of it is drawn or
+       worked out */
+    const q = quickOn(), r = rulesOn();
     $("guide").classList.toggle("quicktab", q);
+    $("guide").classList.toggle("rulestab", r);
     drawTabs();
-    if (q) { drawTop(state); drawBar(); redraw($("quick"), quickHtml(quick)); outside = false; tableTaken = false; return; }
-    if ($("quick").firstChild) $("quick").innerHTML = "";
+    if (!q && $("quick").firstChild) $("quick").innerHTML = "";
+    if (!r && $("rules").firstChild) $("rules").innerHTML = "";
+    if (q || r) { drawTop(state); drawBar(); if (q) redraw($("quick"), quickHtml(quick)); else redraw($("rules"), rulesHtml()); outside = false; tableTaken = false; return; }
     think();
     drawTop(state);
     if (!state.drill) redraw($("inputs"), inputsHtml(state));
@@ -1485,7 +1490,7 @@
     if (said && state.line === line && who.length && kept) state.named = sig(state);
   }
   function onClick(event) {
-    const tab = event.target.closest("[data-tab],[data-q],[data-qrank],[data-qhand],[data-qact]");
+    const tab = event.target.closest("[data-tab],[data-q],[data-qrank],[data-qhand],[data-qact],[data-qgo],[data-rjump]");
     if (tab) { if (!tab.disabled && !doubled(event)) { flush(drawAll); quickClick(tab.dataset); } return; }
     const el = event.target.closest("[data-set],[data-rank],[data-act],[data-hand],[data-who],[data-caller],[data-prof],[data-less],[data-more],[data-out],[data-preset],[data-all],[data-say],[data-table],[data-spots],[data-rec]");
     if (!el || el.disabled) return;
@@ -1598,7 +1603,7 @@
     if (event.repeat && event.key === "Enter" && event.target.closest && event.target.closest('[data-rec],[data-act="next"]')) { event.preventDefault(); return; }
     /* Enter in a stack's field takes the stack, also where the browser no longer knows that it was typed */
     if (event.key === "Enter" && event.target.dataset && event.target.dataset.stack != null) { stackDone(event.target); return; }
-    if (/^(INPUT|TEXTAREA)$/.test(event.target.tagName) || event.metaKey || event.ctrlKey || event.altKey || (!quickOn() && (state.drill || recUi.form))) return;
+    if (/^(INPUT|TEXTAREA)$/.test(event.target.tagName) || event.metaKey || event.ctrlKey || event.altKey || rulesOn() || (!quickOn() && (state.drill || recUi.form))) return;
     const k = event.key.toUpperCase(), i = RANKS.indexOf(k);
     if (!(k.length === 1 && (i >= 0 || k === "S" || k === "O" || k === "N")) && event.key !== "Backspace") return;
     if (k === "N" && event.repeat) return;                // a key held down is one key: it does not put hand after hand away
@@ -1635,9 +1640,12 @@
   const QUICK_KEPT = "menlo.six.quick.v1";
   const QUICK_LINES = [["open", "Nobody in"], ["allin", "All-in"], ["raise", "Raise"]];
   const QUICK_KINDS = [[NOBODY, "Unknown"], ["std", "Folds for the prizes"]];
-  const QUICK_START = {on: false, game: "x4", n: 6, seat: 3, stack: 10, line: "open", from: null, kind: NOBODY, r1: null, r2: null, suited: false};
+  /* on: the quick tab is the view; rules: the rules tab is (further down).  Two words and not one name, so that
+     a page before the rules tab, which reads "on" alone, opens on the table view when the rules tab was on. */
+  const QUICK_START = {on: false, rules: false, game: "x4", n: 6, seat: 3, stack: 10, line: "open", from: null, kind: NOBODY, r1: null, r2: null, suited: false};
   let quick = Object.assign({}, QUICK_START);
   const quickOn = () => !!QK && quick.on;
+  const rulesOn = () => !!QK && !quick.on && quick.rules;
   const qset = (patch) => ` data-q="${esc(JSON.stringify(patch))}"`;
   /* the choices as the tab can have them: the first seat has nobody before it, the big blind always somebody;
      who it was is said by a tap, unless only one seat can be meant */
@@ -1653,7 +1661,7 @@
     else if (!(Number.isInteger(q.from) && q.from >= 0 && q.from < q.seat)) q.from = q.seat === 1 ? 0 : null;
     const rank = (r) => (Number.isInteger(r) && r >= 0 && r < 13 ? r : null);
     q.r1 = rank(q.r1); q.r2 = q.r1 == null ? null : rank(q.r2); q.suited = !!q.suited && q.r1 !== q.r2;
-    q.on = !!q.on;
+    q.on = !!q.on; q.rules = !q.on && !!q.rules;
     return q;
   }
   function quickLoad() {
@@ -1661,7 +1669,7 @@
       const kept = JSON.parse(localStorage.getItem(QUICK_KEPT) || "null");
       if (kept && typeof kept === "object" && !Array.isArray(kept)) { quick = Object.assign({}, QUICK_START); for (const k of Object.keys(QUICK_START)) if (k in kept) quick[k] = kept[k]; }
     } catch (e) { /* start afresh */ }
-    if (QK) quickFix(quick); else quick.on = false;
+    if (QK) quickFix(quick); else { quick.on = false; quick.rules = false; }
   }
   function quickSave() { try { localStorage.setItem(QUICK_KEPT, JSON.stringify(quick)); } catch (e) { /* a private window: nothing is kept */ } }
 
@@ -1852,9 +1860,11 @@
   }
   let tabsDrawn = null;
   function drawTabs() {
-    const q = quickOn();
-    const html = QK ? `<button class="tab${q ? "" : " on"}" role="tab" aria-selected="${!q}" data-tab="full"><b>Table</b><span>every stack, solved</span></button>` +
-                      `<button class="tab${q ? " on" : ""}" role="tab" aria-selected="${q}" data-tab="quick"><b>Quick</b><span>push or fold, fast</span></button>` : "";
+    const q = quickOn(), r = rulesOn();
+    const tab = (id, on, name, says) => `<button class="tab${on ? " on" : ""}" role="tab" aria-selected="${on}" data-tab="${id}"><b>${name}</b><span>${says}</span></button>`;
+    /* what is in <i> goes in a narrow window, where three tabs leave a line a dozen letters */
+    const html = QK ? tab("full", !q && !r, "Table", "every stack<i>, solved</i>") + tab("quick", q, "Quick", "push or fold<i>, fast</i>") +
+                      tab("rules", r, "Rules", RV ? "<i>and </i>your mistakes" : "eight short rules") : "";
     if (html !== tabsDrawn) { $("tabs").innerHTML = html; tabsDrawn = html; }
   }
   function quickNext() {
@@ -1863,10 +1873,15 @@
   }
   const quickCard = (i) => { if (quick.r1 == null || quick.r2 != null) Object.assign(quick, {r1: i, r2: null, suited: false}); else quick.r2 = i; };
   function quickClick(d) {
+    if (d.rjump) { const to = $(d.rjump); if (to) to.scrollIntoView({block: "start"}); return; }      // a place on the rules tab: nothing changes
     if (d.tab) {
-      quick.on = d.tab === "quick";
+      quick.on = d.tab === "quick"; quick.rules = d.tab === "rules";
       /* back at the table: it may have been written by another window meanwhile */
-      if (!quick.on) { mine = true; catchUp(); }
+      if (d.tab === "full") { mine = true; catchUp(); }
+    } else if (d.qgo) {
+      /* a line of hands on the rules tab: the quick tab at that very spot, with no cards, from its top */
+      quick = Object.assign({}, quick, JSON.parse(d.qgo), {on: true, rules: false, r1: null, r2: null, suited: false});
+      window.scrollTo(0, 0);
     } else if (d.q) {
       const patch = JSON.parse(d.q), was = quick.n;
       Object.assign(quick, patch);
@@ -1879,9 +1894,105 @@
     else if (d.qact === "next") quickNext();
     else if (d.qact === "clear") Object.assign(quick, {r1: null, r2: null, suited: false});
     else if (d.qact === "reset") quick = Object.assign({}, QUICK_START, {on: true});
+    else return;
     quickFix(quick);
     quickSave();
     render();
+  }
+
+  /* ---------- the rules tab: short rules, and what the reviews of your own games found ----------
+
+     A third view, to read and not to tap.  The rules are few and each has its hands beside it; no hand is
+     written here by hand: every line of hands is read off the quick tab's tables (six/quick.js) at one table,
+     the one a game is mostly played at: an x4 game, players of whom nothing is known, 10 big blinds in play.
+     So a line cannot say another thing than the quick tab's chart for the same spot, and a tap on it opens
+     that chart.  What is said in words beside the hands (two all-ins, which the tables do not hold; what
+     gets wider or tighter) is held against the coach by the page's check.
+
+     Under the rules, the mistakes: six/review.js, written after each review of the hand histories.  The page
+     shows what that file says; without the file the tab has the rules alone. */
+
+  const RV = window.SPIN6_REVIEW || null;
+  const RULES_AT = {game: "x4", kind: NOBODY, stack: 10};
+  const ruleSpot = (n, seat, line, from) => ({game: RULES_AT.game, kind: RULES_AT.kind, stack: RULES_AT.stack, n, seat, line: line || "open", from: from == null ? null : from});
+  /* the hands of a line as they are learnt: the pairs, then what goes with an ace, a king, a queen, a jack,
+     then the rest; "any" where every hand of the kind is in */
+  const HAND_GROUPS = [["Pairs", null], ["Aces", "A"], ["Kings", "K"], ["Queens", "Q"], ["Jacks", "J"], ["Lower", ""]];
+  function handGroups(parts) {
+    const by = new Map();
+    for (const part of parts) {
+      const name = part[0] === part[1] ? "Pairs" : (HAND_GROUPS.find((g) => g[1] === part[0]) || HAND_GROUPS[5])[0];
+      if (!by.has(name)) by.set(name, []);
+      by.get(name).push(part);
+    }
+    return HAND_GROUPS.filter(([name]) => by.has(name)).map(([name, hi]) => {
+      const list = by.get(name), all = hi === null ? list[0] === "22+" : !!hi && list.includes(hi + "2s+") && list.includes(hi + "2o+");
+      return {name, all, list};
+    });
+  }
+  const ruleIn = (q) => (q.line === "raise" ? (c) => c === "ALLIN" : (c) => c !== "FOLD");      // over a raise the line is the all-ins
+  function ruleRow(label, q) {
+    const codes = quickRead(q);
+    if (!codes) return "";
+    const of = ruleIn(q), words = rangeWords((h) => of(codes[h])), share = quickShare(codes, of);
+    const groups = handGroups(words).map((g) => `<span class="grp"><em>${g.name}</em> ${g.all ? "any" : esc(g.list.join(", "))}</span>`).join("");
+    return `<button class="rrow" data-qgo="${esc(JSON.stringify(q))}" data-hands="${esc(words.join(", "))}" aria-label="${esc(label)}: ${pct(share)} of hands. Open it in Quick"><b>${esc(label)}</b><span class="hd">${groups || "no hand"}</span><i>${pct(share)}</i></button>`;
+  }
+  const RULE_COUNT = ["", "", "two", "three", "four", "five", "six"];
+  function rulesList() {
+    const S = ruleSpot, row = ruleRow;
+    const wide = (n) => Math.round(100 * quickShare(quickRead(S(n, n - 3)), (c) => c !== "FOLD"));
+    return [
+      {t: "12 big blinds or less: all-in or fold",
+       parts: [["Nobody in before you: no call and no small raise. From 12, queens or better and ace-king raise small; from 13 more hands do, and Quick shows which."]]},
+      {t: "The later your seat, the more hands go all-in",
+       parts: [["Nobody in before you, six players:", [row("UTG", S(6, 0)), row("HJ", S(6, 1)), row("CO", S(6, 2)), row("BTN", S(6, 3)), row("SB", S(6, 4))]],
+               ["With 5 big blinds or less a few more hands go in, with 12 a few less."]]},
+      {t: "To call an all-in you need a much better hand",
+       parts: [["You are in the big blind. The all-in came from:", [row("UTG", S(6, 5, "allin", 0)), row("BTN", S(6, 5, "allin", 3)), row("SB", S(6, 5, "allin", 4))]],
+               ["You are on the button. The all-in came from:", [row("UTG", S(6, 3, "allin", 0))]],
+               ["Against the first seats a weak ace, a king or a small pair folds. With 5 big blinds or less the big blind calls far more: the price is good."]]},
+      {t: "Two all-ins before you: jacks or better, or ace-king suited",
+       parts: [["Ace-jack always folds. So does ace-queen, unless both all-ins came from the button and the small blind. With three players left: kings or better."]]},
+      {t: "A raise before you: all-in or fold",
+       parts: [["Outside the big blind, never just call. You are on the button. The raise came from:", [row("UTG", S(6, 3, "raise", 0)), row("CO", S(6, 3, "raise", 2))]],
+               ["You are in the small blind. The raise came from:", [row("BTN", S(6, 4, "raise", 3))]],
+               [`${RV && RV.raiser ? `In your ${RV.games | 0} games the raiser called an all-in over the raise ${RV.raiser.called | 0} times in ${RV.raiser.of | 0}` : "A raiser often calls an all-in over the raise"}, so the hand has to win when it is called. Q9o, QJo and KTo fold. In the big blind a small raise can also be called at a good price: Quick shows the hands.`]]},
+      {t: "One more out means a prize: tighten up",
+       parts: [["Three players left in x4, x6 and x8. Nobody in before you:", [row("BTN", S(3, 0)), row("SB", S(3, 1))]],
+               ["You are in the big blind. The all-in came from:", [row("BTN", S(3, 2, "allin", 0)), row("SB", S(3, 2, "allin", 1))]],
+               [`The button's first all-in with 10 big blinds, in hands out of 100: ${[6, 5, 4, 3].map((n) => `${RULE_COUNT[n]} players ${wide(n)}`).join(", ")}. A table that has shown it folds near the money lets far more through: set Quick to Folds for the prizes. In x10 and x20, which pay three places, this step comes with four left.`]]},
+      {t: "Heads-up it is chips again: play wide",
+       parts: [["Both of you have a prize. You are the button and small blind, first to act:", [row("SB", S(2, 0))]],
+               ["You are in the big blind and the button is all-in:", [row("BB", S(2, 1, "allin", 0))]]]},
+      {t: "Stacks far apart change the answer",
+       parts: [["A much shorter player who is not in the hand: fold more and let that player go out first. You have the most chips: a few more hands go in. For these, type every stack in the Table view."]]},
+    ];
+  }
+  function rulesHtml() {
+    const list = rulesList();
+    const rules = list.map((r, i) => `<div class="rule" id="rule-${i + 1}"><span class="no" aria-hidden="true">${i + 1}</span><div><h3>${r.t}</h3>${
+      r.parts.map(([text, rows]) => `<p${rows ? ' class="lead"' : ""}>${text}</p>${rows ? rows.join("") : ""}`).join("")}</div></div>`).join("");
+    const card = `<div class="card rules" id="rules-card"><h2>The rules</h2>
+      <p class="hint">For x4 and x6 games (x6 a touch wider) at a table you know nothing about, with about 10 big blinds in play: yours, or the biggest stack that can still call you if that is smaller. A line of hands opens in Quick with a tap; every stack is there.</p>
+      ${rules}
+      <p class="hint rkey"><b>77+</b> sevens or better &middot; <b>A9s+</b> ace-nine suited or better &middot; <b>A5o+</b> ace-five offsuit or better &middot; the number on the right: hands out of 100. Read off this page's own tables: a study aid, like the rest.</p></div>`;
+    /* the whole tab in a dozen lines, each a way to its place: in a narrow window, where the rest is a long way down */
+    const line = (to, no, text, tag, sub) => `<li><button data-rjump="${to}"><span class="no" aria-hidden="true">${no}</span><span>${text}${sub ? `<small>${sub}</small>` : ""}</span>${tag ? `<i>${tag}</i>` : ""}</button></li>`;
+    const short = `<div class="card rshort"><span class="eyebrow">The rules in short</span><ol class="rtoc">${list.map((r, i) => line(`rule-${i + 1}`, i + 1, r.t)).join("")}</ol>${
+      RV ? `<span class="eyebrow">Your mistakes in short</span><ol class="rtoc leaks">${RV.mistakes.map((m, i) => line(`leak-${i + 1}`, i + 1, esc(m.title), esc(m.tag), m.short ? esc(m.short) : "")).join("")}</ol>` : ""}</div>`;
+    if (!RV) return `${short}<div class="rcols one">${card}</div>`;
+    const leaks = RV.mistakes.map((m, i) => `<div class="leak ${esc(m.level)}" id="leak-${i + 1}"><span class="tag">${esc(m.tag)}</span><h3><span class="no" aria-hidden="true">${i + 1}</span>${esc(m.title)}</h3>
+      <div class="lhands" aria-label="Hands it happened with">${m.hands.map((h) => `<span>${esc(h)}</span>`).join("")}</div>
+      <p>${esc(m.seen)}</p><p class="cost">${esc(m.cost)}</p>
+      <p class="fix"><b>Do this</b>${esc(m.fix)}</p>
+      <div class="lmore"><button class="chip small" data-rjump="rule-${m.rule | 0}">Rule ${m.rule | 0}</button>${m.train ? `<span class="hint">Train it: Table, Drill, Spots: ${esc(m.train)}</span>` : ""}</div></div>`).join("");
+    const found = `<div class="card leaks" id="leaks-card"><h2>Your mistakes</h2>
+      <p class="hint">${RV.games} games &middot; ${RV.decisions} decisions &middot; ${RV.same} of them the guide's play. The rest gave up about ${Math.round(RV.lost)}% of a buy-in a game by the guide's numbers (${RV.lostFolding}% if your tables fold near the money). Most of it is the first three.</p>
+      ${leaks}
+      <div class="good"><h3>What you do right</h3><ul>${RV.right.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+      <p class="hint">${esc(RV.note)}</p></div>`;
+    return `${short}<div class="rcols">${card}${found}</div>`;
   }
 
   function boot() {
@@ -1900,8 +2011,9 @@
     root.innerHTML = `<header class="top" id="top"><div class="brand">${MARK}<span class="word">Menlo<b>.bet</b></span><span class="sub">Spin &amp; Gold 6-max</span></div>
         <div id="mini" aria-hidden="true"></div>
         <div class="tools"><button class="reset drillbtn" id="btn-drill" data-act="drill"></button><button class="reset" id="btn-reset" data-act="reset"></button><button class="next" id="btn-next" data-act="next"></button></div></header>
-      <nav class="tabs" id="tabs" role="tablist" aria-label="The two views"></nav>
+      <nav class="tabs" id="tabs" role="tablist" aria-label="The three views"></nav>
       <section id="quick" aria-label="The quick tab"></section>
+      <section id="rules" aria-label="The rules tab"></section>
       <section id="rec" aria-label="The game being recorded"></section>
       <div class="cols">
         <div class="col left"><section id="inputs" aria-label="The spot"></section><section id="games" aria-label="Recorded games"></section><section id="notes"></section></div>
@@ -1948,6 +2060,6 @@
   }
   window.MenloSix = {state: () => state, ask: () => ask, ready: () => !!(ask && ask.ready), settled, engine: () => E, coach: () => C,
                      set(patch) { Object.assign(state, patch); if (Array.isArray(patch.who) && patch.who.length && !("named" in patch)) nameSeats(state); render(); }, handIndex, asks: () => asks(state), record: () => rec, text: recText, calls: () => planCalls(),
-                     owed: () => owed.map((o) => o.game.id + ":" + o.hand.no), boxes: () => boxes, quick: () => quick, rangeWords, fig, signed};
+                     owed: () => owed.map((o) => o.game.id + ":" + o.hand.no), boxes: () => boxes, quick: () => quick, rangeWords, fig, signed, handGroups};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

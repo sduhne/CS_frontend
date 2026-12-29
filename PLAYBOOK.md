@@ -1567,9 +1567,11 @@ what a small raise or a limp would have won.
 The quick guide's front page (`guide/index.html`, `guide/six/`) is for GGPoker's Spin & Gold with six players.
 It has the same controls as the earlier guide, but nothing in it is read from tables: the answer is worked
 out in the page for the table as it stands. (Its second view, the quick tab, is the one part that reads
-tables: this page's own answers at equal stacks, made beforehand.) This section says what the game is, what
+tables: this page's own answers at equal stacks, made beforehand. Its third, the rules tab, reads the same
+tables and has what the reviews of the player's games found.) This section says what the game is, what
 that does to the play, what changes against players who do not fold for the prizes, how the answers are
-made, the quick tab, how a game is recorded and read afterwards, and what all of it was checked against.
+made, the quick tab, the rules tab, how a game is recorded and read afterwards, and what all of it was
+checked against.
 
 ### The game
 
@@ -2283,6 +2285,108 @@ tables that come with the page. Nothing is solved there, so the answer is on the
   before it ignores what it kept.
 - **A chart, like the rest**: for study, between games.
 
+### The rules tab
+
+Asked for on 28 December 2026, an hour after page 13 was live: "add a tab, with quick and easy rules; and
+also my general mistakes also quick and easy to read in the same page please". Since page 14 the page has a
+third view, "Rules", beside "Table" and "Quick". It is to read and not to tap: eight short rules with their
+hands, and with them what the reviews of the player's own games found.
+
+- **What it shows.** On a phone the tab starts with all of it in short: a line for each rule, and each
+  mistake with what to do in a line; a tap on a line goes to its place. Then the rules, most with lines of
+  hands (18 lines): the
+  seat, the hands under the headings Pairs, Aces, Kings, Queens, Jacks and Lower ("any" where every hand of
+  the kind is in), and how many hands in 100 that is. Then "Your mistakes". In a wide window the rules and
+  the mistakes stand side by side, and the list in short is left out.
+- **One table.** Every line is the page's answer at one table: an x4 game, players of whom nothing is
+  known, 10 big blinds in play (the stack in play of "The quick tab"). x4 and x6 are 92 games in 100,
+  Unknown is what the page starts with, and 10bb is in the middle of the stacks at which the game is
+  all-in or fold. On every line an x6 game has as many hands or up to three in 100 more, and the tab says
+  so in five words. Another stack is two taps away: a tap on a line opens the quick tab at that spot.
+- **No hand is written by hand.** The lines are read in the page off the quick tab's tables
+  (`guide/six/quick.js`). A line cannot say another thing than the quick tab's chart for its spot, and it
+  goes stale only if those tables do, which the tests catch. Over a raise a line holds the all-ins; the
+  big blind's calls of a raise are left to the quick tab.
+- **The rules and their hands** (the last two columns: hands in 100 in an x4 game and in an x6 game).
+
+  | Rule | The spot | Hands | x4 | x6 |
+  |---|---|---|---|---|
+  | 1. 12 big blinds or less: all-in or fold | nobody in before you | from 12bb QQ+ and AK raise small; from 13 more hands do | | |
+  | 2. The later your seat, the more hands go all-in | UTG of six | 77+, A9s+, KTs+, QJs, AJo+ | 9 | 10 |
+  | | HJ | 55+, A9s+, KTs+, QTs+, JTs, ATo+ | 11 | 13 |
+  | | CO | 33+, A4s+, KTs+, QTs+, JTs, A9o+, KQo | 16 | 16 |
+  | | BTN | 22+, A2s+, K9s+, Q9s+, J9s+, T9s, 98s, A5o+, KJo+ | 23 | 24 |
+  | | SB | 22+, A2s+, K2s+, Q4s+, J7s+, T6s+, 96s+, 85s+, 75s+, 65s, 54s, A2o+, K5o+, Q9o+, J9o+, T9o, 98o | 45 | 46 |
+  | 3. To call an all-in you need a much better hand | the big blind against UTG | 77+, AJs+, AJo+ | 7 | 8 |
+  | | ... against BTN | 44+, A5s+, KTs+, A8o+, KQo | 15 | 16 |
+  | | ... against SB | 33+, A2s+, K7s+, Q9s+, JTs, A2o+, K9o+, QJo | 27 | 28 |
+  | | the button against UTG | 99+, AQs+, AQo+ | 5 | 6 |
+  | 4. Two all-ins before you: jacks or better, or ace-king suited | the big blind against the first two seats | JJ+, AKs (the coach asked directly: no table has two all-ins) | 2 | |
+  | 5. A raise before you: all-in or fold | the button over UTG's raise | 77+, AJs+, KQs, AQo+ | 7 | 7 |
+  | | ... over CO's | 55+, A9s+, KQs, ATo+ | 10 | 10 |
+  | | the small blind over BTN's | 22+, A2s+, KTs+, QTs+, JTs, A7o+, KJo+ | 19 | 19 |
+  | 6. One more out means a prize: tighten up | three left: BTN first in | TT+, AQs+, AQo+ | 5 | 6 |
+  | | SB first in | 22+, A2s+, K4s+, Q8s+, J9s+, T8s+, 98s, A2o+, K9o+, QTo+, JTo | 32 | 34 |
+  | | the big blind against BTN | 99+, AJs+, AJo+ | 6 | 7 |
+  | | ... against SB | 66+, A5s+, KTs+, A8o+, KJo+ | 15 | 18 |
+  | 7. Heads-up it is chips again: play wide | the button first | 22+, A2s+, K2s+, Q2s+, J3s+, T4s+, 95s+, 85s+, 74s+, 64s+, 53s+, A2o+, K2o+, Q6o+, J8o+, T8o+, 97o+, 87o, 76o | 59 | 59 |
+  | | the big blind against the all-in | 22+, A2s+, K2s+, Q7s+, J8s+, T9s, A2o+, K5o+, Q9o+, JTo | 37 | 37 |
+  | 8. Stacks far apart change the answer | a much shorter player not in the hand; the biggest stack | the Table view, with every stack | | |
+
+- **What is said in words**, and what holds it. Each sentence beside the lines was held against the coach
+  or the tables before it was printed, and the page's check holds it again at every run.
+  - Rule 1: with 10bb every hand is an all-in or a fold; with 12, QQ+ and AK, and no other hand, raise
+    small.
+  - Rule 2: from every seat more hands with 5bb than with 10, and more with 10 than with 12 (in 100: the
+    first seat 16, 9 and 8; the button 30, 23 and 20; the small blind 61, 45 and 42).
+  - Rule 3: against a first-seat all-in the big blind folds every ace under AJ, every king and every pair
+    under 77; with 5bb it calls far more (18 hands in 100 for 7 against the first seat, 29 for 15 against
+    the button, 48 for 27 against the small blind).
+  - Rule 4, which no table holds, is the coach asked at that table with two players all-in. The big blind
+    against the first two seats: JJ+ and AKs. Ace-jack folds against two all-ins from any seats. Ace-queen
+    folds too, but in the big blind against the button and the small blind, where AQs calls (99+, AQs+
+    and AKo there). With three players left: KK+.
+  - Rule 5: outside the big blind none of the 4,540 tables just calls a raise. Q9o, QJo and KTo, the
+    hands of the player's own all-ins over a raise, are an all-in over a raise at no x4 or x6 table of
+    unknown players with 8bb or more. The big blind may call: against the button's raise to 2bb with 10bb
+    it calls with 51 hands in 100 and moves in with 14. The sentence on how often a raiser calls is the
+    count of the other players (22 times in 44: "Reading the hand history"), kept in the review's file.
+  - Rule 6: the button's first all-in with 10bb goes from 23 hands in 100 with six players to 19, 13 and
+    5 with three. At a table that folds for the prizes far more goes through: with three left the button
+    moves in with 27 for 5 and the small blind with 83 for 32.
+- **The mistakes** are `guide/six/review.js`: written by hand after a review, from what the review found
+  ("Reading the hand history"), and shown as they stand. After the fourth review, of 44 games:
+
+  | | The mistake | How often | Given up a game | What the tab says to do |
+  |---|---|---|---|---|
+  | 1 | Calling an all-in with a weak hand (A6o, A4s, A3s, A9o, K3o, 66, 44; AJo against two all-ins) | 13 calls that are folds, in 147 all-ins faced | 3.5% of a buy-in, against every kind of table | 77+ and AJ+ against an early all-in with 10bb; JJ+ or AKs against two |
+  | 2 | All-in over a raise with a middling hand (Q9o, QJo, KTo, 44, A4s) | 18 times in 85, the page 4 | 1.3% | about 77+, ATs+ and AQ+, a little more against a late raise |
+  | 3 | Weak hands all-in when short (76o, Q2o, JTo, Q9o, J9o, 65s) | 35 hands first in with under 13bb that the page folds at an unknown table; 7 at a table that folds | 4.7% at an unknown table, under 1% at one that folds | fold the junk (low cards, weak queens and jacks), which works only where everybody folds near the money; an ace or a good king is right at such a table and close at one that calls |
+  | 4 | All-in with a small ace or king and 13bb or more | 34 times in 152 | 0.6% | a small raise or a fold |
+  | 5 | Too tight in the small blind and heads-up | the small blind first in 47 hands of 85 (the page 50, and 62 at a table that folds); heads-up 10 calls of an all-in in 21 (the page 14) | 0.6% | four hands in ten from the small blind with 10bb; heads-up six in ten, and call with any ace, any pair and most kings |
+
+  Each has a mark for what it costs (the first two "costs the most" and "costs a lot", the third "depends
+  on the table", the last two "costs little"), the hands it happened with, what to do in one line (for
+  the list in short) and at length, a button to its rule and the drill's choice of spots that trains it. Under them, what is done right: all-in or fold as the shape, how
+  often a hand is played first in (156 times in 383; the page 170 times at a table that folds and 105 at
+  an unknown one), and 561 of 723 decisions the page's play.
+- **Words and nothing else.** The repository is public, so the review's file has hands, stacks, how
+  often and what it cost in % of a buy-in: no game's or hand's number, no day, no amount, no player's
+  code. A test fails on any of them. The file is the one thing to write again after the next review; the
+  page then needs a new number, so that browsers ask for the files again.
+- **A view of its own.** It keeps one word (`rules`) with the quick tab's choices
+  (`menlo.six.quick.v1`), so a reload comes back to it; it writes nothing else, changes nothing of the
+  table view or of a game being recorded, and the keys do nothing there. A page before it reads its own
+  word of that store only and opens on the table view. Without the review's file the tab has the rules
+  alone. The one-file page has it too.
+- **Limits.** The lines are one table's: another stack, another wheel or a table that folds moves them,
+  and stacks far apart move them most (rule 8 says so, and the Table view answers). The rules are a way
+  to learn the shape of the game, not the answer to a hand. The mistakes are 44 games of one player on
+  two days, priced by this page's numbers against players of whom nothing is known: the third is no
+  mistake at a table that folds near the money, and the tab says so. A cost is what a play gives up on
+  average, not what was lost: a hand that was won can be on the list.
+- **A chart, like the rest**: for study, between games.
+
 ### Recording a game
 
 From page 11 the page can keep a game as it is entered, to be looked at afterwards: how the games ended,
@@ -2948,18 +3052,20 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
 - **The page**: every line, the kinds of player and what they changed, stacks, players out, next hand, the
   plan after a raise, the bar at the top, the drill with its four kinds of table, the choices kept in the
   browser (page 8's taken over once, a broken one a fresh start) and windows from 320 to 1280 wide, through
-  the page's own buttons in a browser (`tools/spin6_page_check.js`, 633 checks); at twenty-one of them all
-  169 answers on the page are compared with the coach asked directly, and at fifteen more the quick tab's. Twelve of the checks take a player
+  the page's own buttons in a browser (`tools/spin6_page_check.js`, 700 checks); at twenty-one of them all
+  169 answers on the page are compared with the coach asked directly, at fifteen more the quick tab's,
+  and one holds the rules tab's 18 lines of hands to the coach. Twelve of the checks take a player
   off the table while a line is on the page (a named seat that stays before the user, one that ends up
   behind, the named player himself, two all-ins, a raise with its caller, a seat that was never tapped).
   They were written after the preview on the server had found the page answering its own guess there;
   against the page as it was then, four of them fail.
   `tools/spin6_test.js` (run by `tests/test_six.py`) holds the solver, the coach and the record to
-  thirty-four properties, among them that a player who plays for chips holds the ranges of the game solved
+  thirty-five properties, among them that a player who plays for chips holds the ranges of the game solved
   for chips, that the answer against an unknown player is the best reply to the two solutions mixed
-  three parts to seven, and that what is counted for the blinds to come is the table's figure for the
+  three parts to seven, that what is counted for the blinds to come is the table's figure for the
   seat, the table size and the stack, times what a big blind is worth there, less by the share of play
-  for chips among the other players, and nothing anywhere else.
+  for chips among the other players, and nothing anywhere else, and that the review's file for the rules
+  tab is whole and the tab's rule for two all-ins is the coach's answer.
 - **Page 13**, in the same browser run (108 of the checks). The wheel: each wheel's chips and first
   level, the line that names them, a table with a player out left as it is, stacks that were set or that
   the blinds have gone over staying as they are, a recorded x20 game, and a table kept by an earlier page
@@ -2991,6 +3097,26 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   it), the names in a column of their own and each number in the middle of its cell.
   `tests/test_six.py` asks 30 of the 4,540 tables again of the coach,
   so tables that have gone stale after a change to the coach fail (`build_spin6_quick.js --check`).
+- **The rules tab**, in the same browser run (68 of the checks; `--rules` runs them alone). The three
+  tabs, each showing its own view, with the bar's buttons out of sight in the rules tab; that the keys
+  do nothing there and nothing of the table view is written; a reload that comes back to the tab. The
+  18 lines of hands: the spot each names (an x4 table of unknown players with 10bb), its hands against
+  the coach asked directly at that table (over a raise the all-ins), the words on the line read back by
+  the coach's own reader of ranges with every hand under its own heading, and the number on the line.
+  What the rules say in words, each against the coach or the tables: all-in or fold with 10bb and the
+  five hands that raise small with 12; more hands with 5bb than with 10 and with 10 than with 12; what
+  the big blind folds to a first-seat all-in and how much more it calls with 5bb; two all-ins from the
+  first seats, from the button and the small blind, and with three left, with ace-jack and ace-queen;
+  that outside the big blind no table just calls a raise and that Q9o, QJo and KTo are no all-in over
+  one; the button's hands by players left; the wheels by the places they pay; x6 against x4 on every
+  line. A tap on a line opening the quick tab at that spot with the same hands in its chart (five
+  lines). The mistakes as the review's file has them, part for part, the drill's choices they name, the
+  list in short and its ways about, a mistake's button to its rule. Windows 390 and 320 wide with no
+  word cut in a tab, a line of hands, a heading or a mistake, and 1280 wide with the rules and the
+  mistakes side by side. A game being recorded while the rules are read, and one that ends in a second
+  window meanwhile. What the store may hold (a store written by page 13, both views at once, no store).
+  The tab without the review's file. A swap back was tried apart: page 13's own files opened on the
+  store as page 14 leaves it with the rules tab on.
 - **The recorder**, in the same browser run: two games recorded through the buttons from "Record a game"
   to the place (the wheel set after the start, what was played, a hand that goes on, a hand without cards,
   a hand taken back, a hand put away before its answer was worked out, a reload in the middle, the place
@@ -3041,6 +3167,19 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   corrected page, that one again among them, two with two windows and two on the one-file page: 1,816
   taps, 624 of them in the quick tab, 14 games finished, 102 recorded answers asked again, each the
   coach's, 78 players taken off, none failed.
+  For page 14 the taps go to the rules tab as well and stay a while (a line of hands, the list in short
+  and the other ways about, the keys, a reload, words that are no button). The page must show one view
+  of the three, with that view's tab lit; the rules tab must have its eight rules and 18 lines and none
+  of the bar's buttons; a line of hands must open the quick tab at its own spot; a tap there that is no
+  line of hands and no tab may change nothing, in the window or in the store; and no tap there may
+  change the table view's table or its record. Two runs with two windows stopped at a rule of the
+  tool's that was wrong: it held the store to this window's choices after a tap that writes nothing,
+  where with two windows the store holds what the other window wrote last. The page was right. The tool
+  now holds the store to the window after the tap that turns the tab on, and holds that a tap which
+  changes nothing writes nothing. Four runs on the page as it stands, two on the one-file page and two
+  with two windows: 2,326 taps, 879 of them in the quick tab and 149 in the rules tab, 30 lines of hands
+  opened, 21 games finished, 129 recorded answers asked again, each the coach's, 99 players taken off,
+  none failed.
 - **The blinds.** The list was read level by level off GGPoker's table as printed in 2022 and off the
   other site's table of today (both are pictures). The tests take a starting stack through twelve levels
   to the tenth of a big blind, every wheel's first level, stacks between two levels, deeper than a game
@@ -3116,6 +3255,9 @@ node tools/spin6_history_test.js               # its tests, on tests/six/ (under
   stack in play, and stacks are seldom equal: on the player's own decisions it gave the table view's
   play 19 times in 20 and gave up about 2% of a buy-in a game to it, most of that where stacks were far
   apart. It has no table for limpers, two all-ins, a raise with callers or the hand after a raise.
+- **The rules tab knows one table**: an x4 game of unknown players with 10bb in play. Its lines are the
+  quick tab's for that table and share its limits; its mistakes are 44 games priced by this page's own
+  numbers, and they change only when the file is written again after a review.
 - **It takes a moment.** About a second for six players on a desktop, and about half as long again while
   any player is unknown or plays for chips (the table is solved a second time, for chips); fewer players are
   much faster. On a phone it was not timed.

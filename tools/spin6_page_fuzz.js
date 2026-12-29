@@ -12,6 +12,9 @@
 // Now and then the taps go over to the quick tab and stay there for a while (its choices, its cards, its Next
 // hand and Reset, the keys, a reload): the tab must show one view at a time, ask who it was exactly where it
 // has to, keep its choices in its own store, and leave the table view's table and record as they are.
+// And now and then to the rules tab (its lines of hands, which open the quick tab; its ways about; the keys; a
+// reload): there the page must show the rules and nothing of the other two views, and no tap but a line of
+// hands or a tab may change anything.
 // With "two" the page is open in two windows and the taps go to one of them, now and then to the other: the
 // window that is not used must show the same games and, while a game is recorded, the same table.
 const path = require("path");
@@ -42,8 +45,8 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
   /* the window the taps go to; everything below speaks to it through this name */
   let used = 0;
   const page = new Proxy({}, {get: (_, name) => { const v = windows[used][name]; return typeof v === "function" ? v.bind(windows[used]) : v; }});
-  /* in the quick tab nothing is worked out: the page is settled as it stands */
-  const settle = () => page.waitForFunction(() => window.MenloSix && (window.MenloSix.quick().on || window.MenloSix.settled()), null, {timeout: 120000});
+  /* in the quick tab and in the rules tab nothing is worked out: the page is settled as it stands */
+  const settle = () => page.waitForFunction(() => window.MenloSix && (window.MenloSix.quick().on || window.MenloSix.quick().rules || window.MenloSix.settled()), null, {timeout: 120000});
   await settle();
   const fails = [];
   const fail = (what) => { fails.push(what); console.log("  FAILED after " + log.length + " taps: " + what + "\n    last taps: " + log.slice(-8).join(" | ")); };
@@ -63,11 +66,23 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
               qdom: {on: getComputedStyle(document.getElementById("quick")).display !== "none", table: getComputedStyle(document.querySelector("#guide > .cols")).display !== "none",
                      slab: !!document.querySelector("#quick .qans .slab"), asking: !!document.querySelector("#quick .qans .slab.asking"), whom: document.querySelectorAll("#quick .qans .whom .chip").length,
                      cells: document.querySelectorAll("#quick .qgrid .cell").length, me: document.querySelectorAll("#quick .qgrid .cell.me").length,
-                     verb: (document.querySelector("#quick .qans .verb") || {innerText: ""}).innerText.trim()}};
+                     verb: (document.querySelector("#quick .qans .verb") || {innerText: ""}).innerText.trim()},
+              rdom: {on: getComputedStyle(document.getElementById("rules")).display !== "none", rules: document.querySelectorAll("#rules .rule").length, rows: document.querySelectorAll("#rules .rrow").length,
+                     tools: getComputedStyle(document.querySelector("#top .tools")).display !== "none", tab: (document.querySelector("#tabs .tab.on b") || {innerText: ""}).innerText.trim().toLowerCase()}};
     });
     const {rec, state} = s, q = s.quick;
-    /* one view at a time, and the quick tab by its own rules */
-    if (q.on !== s.qdom.on || q.on === s.qdom.table) fail(`the quick tab is ${q.on ? "on" : "off"}, and the page shows ${s.qdom.on ? "it" : "no quick tab"} and ${s.qdom.table ? "the table view" : "no table view"}`);
+    /* one view at a time: the table view, the quick tab or the rules tab, and the tab that is lit is that one */
+    const view = q.on ? "quick" : q.rules ? "rules" : "table", shown = [s.qdom.table ? "table" : "", s.qdom.on ? "quick" : "", s.rdom.on ? "rules" : ""].filter(Boolean).join("+");
+    const tableOn = view === "table";
+    if (shown !== view || s.rdom.tab !== view) fail(`the view is the ${view}, the page shows ${shown || "nothing"} and the tab that is lit says ${s.rdom.tab}`);
+    if (q.on && q.rules) fail("the quick tab and the rules tab are both on: " + JSON.stringify(q));
+    if (view === "rules") {
+      rulesLooks++;
+      if (s.rdom.rules !== 8 || s.rdom.rows !== 18) fail(`the rules tab has ${s.rdom.rules} rules and ${s.rdom.rows} lines of hands`);
+      if (s.rdom.tools) fail("the rules tab shows the bar's buttons");
+      if (s.qdom.slab || s.qdom.cells) fail("the rules tab is on, and the quick tab's answer is still on the page");
+      if (rulesTapped && canon(s.qstore) !== canon(q)) fail("the store does not say that the rules tab is on\n      window " + canon(q) + "\n      store  " + canon(s.qstore));
+    } else if (s.rdom.rules || s.rdom.rows) fail("the rules tab is off, and its rules are still on the page");
     if (q.on) {
       const asking = q.line !== "open" && q.from === null, hand = q.r1 !== null && q.r2 !== null;
       quicks++;
@@ -86,7 +101,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     if (s.wide > 0) fail("the page is wider than the window by " + s.wide);
     if (rec.lostGames || rec.lostNow) fail("a write failed");
     /* where more than one seat can be meant and none was tapped the page asks, and answers nothing (page 12) */
-    if (!q.on) {
+    if (tableOn) {
       if (s.asking !== s.slab) fail(s.asking ? "the page has a question to ask, and shows none" : "the page shows a question, and has none to ask");
       if (s.asking && s.whom < 2) fail("the page asks who it was, and offers " + s.whom + " seats");
       if (s.asking && s.played) fail("the page asks who it was, and asks what was played as well");
@@ -133,15 +148,15 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       const wrong = Record.problems([bare(rec.cur)], KNOWN);
       if (wrong.length) fail("the game being recorded: " + wrong.slice(0, 3).join("; "));
       if (state.drill) fail("a drill while a game is recorded");
-      if (!q.on && !/^(Recording hand \d+|How did the game end)/i.test(s.bar)) fail("recording, and the line under the bar says: " + s.bar.slice(0, 60));
+      if (tableOn && !/^(Recording hand \d+|How did the game end)/i.test(s.bar)) fail("recording, and the line under the bar says: " + s.bar.slice(0, 60));
       const want = rec.cur.hands.length + 1;
-      if (!q.on && /^Recording hand/.test(s.bar) && !new RegExp("^Recording hand " + want + " ").test(s.bar)) fail("the line counts hand " + s.bar.slice(0, 20) + ", the record has " + rec.cur.hands.length);
-    } else if (!q.on && /^Recording|How did the game end/i.test(s.bar)) fail("not recording, and the line under the bar says: " + s.bar.slice(0, 60));
+      if (tableOn && /^Recording hand/.test(s.bar) && !new RegExp("^Recording hand " + want + " ").test(s.bar)) fail("the line counts hand " + s.bar.slice(0, 20) + ", the record has " + rec.cur.hands.length);
+    } else if (tableOn && /^Recording|How did the game end/i.test(s.bar)) fail("not recording, and the line under the bar says: " + s.bar.slice(0, 60));
     /* (In the quick tab the line under the bar is out of sight and is not drawn: after a game has ended in another
        window it still holds the words it had, until the table view is back and draws it again.  That it is out
        of sight there is held above, with the one view at a time; that it is right on the way back, by the
        page's own check of the quick tab.) */
-    if (q.on && s.recShown) fail("in the quick tab, and the line under the bar is in sight");
+    if (!tableOn && s.recShown) fail(`in the ${view} tab, and the line under the bar is in sight`);
     /* the kept games are a file by the record's rules, and the file's text is theirs */
     let file = null;
     try { file = JSON.parse(s.text); } catch (e) { fail("the file's text does not parse: " + e.message); }
@@ -176,7 +191,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
         const o = await other.evaluate(() => { const r = window.MenloSix.record(), q = window.MenloSix.state(); return [r.games.map((g) => g.id + ":" + g.hands.length + ":" + g.place).join(), r.cur ? r.cur.id + ":" + r.cur.hands.length : "", JSON.stringify([q.game, q.n, q.seat, q.stacks, q.prof, q.line, q.who, q.size, q.r1, q.r2, q.suited])]; });
         fail("the window that is not used does not show what this one shows\n      this  " + want.join(" | ").slice(0, 400) + "\n      other " + o.join(" | ").slice(0, 400));
       }
-      const odd = await other.evaluate(() => [(document.querySelector("#guide").innerText.match(/undefined|NaN|\[object|null/) || [null])[0], document.querySelector("#rec").innerText.replace(/\s+/g, " ").trim().slice(0, 40), window.MenloSix.quick().on]);
+      const odd = await other.evaluate(() => [(document.querySelector("#guide").innerText.match(/undefined|NaN|\[object|null/) || [null])[0], document.querySelector("#rec").innerText.replace(/\s+/g, " ").trim().slice(0, 40), window.MenloSix.quick().on || window.MenloSix.quick().rules]);
       if (odd[0]) fail("the other window says " + odd[0]);
       if (!odd[2] && !!rec.cur !== /^(Recording hand \d+|How did the game end)/i.test(odd[1])) fail(`the other window's line under the bar: "${odd[1]}", and a game is ${rec.cur ? "" : "not "}recorded`);
     }
@@ -184,7 +199,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     return s;
   }
   const looked = new Set();
-  let nothing = 0, quicks = 0, quickTapped = false, quickTaps = 0;
+  let nothing = 0, quicks = 0, quickTapped = false, quickTaps = 0, rulesLooks = 0, rulesTapped = false, rulesTaps = 0, opened = 0;
   /* what a tap in the quick tab must leave alone: the table view's table, the game being recorded and its hands, the kept games */
   const others = () => page.evaluate(() => { const r = window.MenloSix.record(), t = window.MenloSix.state();
     return JSON.stringify([r.cur ? r.cur.id + ":" + r.cur.hands.length : "", r.games.map((g) => g.id + ":" + g.hands.length + ":" + g.place), t.game, t.n, t.seat, t.stacks, t.prof, t.line, t.who, t.r1, t.r2, t.suited, !!t.drill]); });
@@ -221,12 +236,40 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     let done = false;
     swapped = false;
     if (TWO && rnd() < 0.12) { used = 1 - used; switched++; swapped = true; log.push("the other window"); }
+    /* the rules tab: a line of hands opens the quick tab at its spot; nothing else there changes anything */
+    quickTapped = false; rulesTapped = false;
+    const where = await page.evaluate(() => { const q = window.MenloSix.quick(); return q.on ? "quick" : q.rules ? "rules" : "table"; });
+    if (where === "rules") {
+      const before = swapped ? null : await others(), was = canon(await page.evaluate(() => window.MenloSix.quick()));
+      const kept = await page.evaluate(() => localStorage.getItem("menlo.six.quick.v1"));
+      let stays = true, same = true, wrote = true;
+      if (r < 0.08) { done = await tap('[data-tab="full"]', "the table view, from the rules"); stays = false; same = false; }
+      else if (r < 0.12) { done = await tap('[data-tab="quick"]', "the quick tab, from the rules"); same = false; }
+      else if (r < 0.30) {
+        const spot = await page.evaluate((x) => { const rows = document.querySelectorAll("#rules .rrow"), el = rows[Math.floor(x * rows.length)]; el.click(); return el.dataset.qgo; }, rnd());
+        log.push("a line of hands (" + spot + ")");
+        const now = await page.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.quick()))), want = JSON.parse(spot);
+        if (!(now.on && !now.rules && now.r1 === null && ["game", "n", "seat", "line", "from", "stack"].every((key) => now[key] === want[key]) && (want.n === 2 || now.kind === want.kind))) fail("a line of hands opened the quick tab at another spot: " + JSON.stringify(now) + " for " + spot);
+        done = true; same = false; opened++; quickTapped = true;
+      }
+      else if (r < 0.62) { done = await tap("#rules [data-rjump]", "a way about the rules"); wrote = false; }
+      else if (r < 0.82) { const key = pick(["n", "a", "k", "7", "s", "o", "Backspace"]); log.push("key " + key + " in the rules tab"); await page.keyboard.press(key); done = true; wrote = false; }
+      /* a reload reads the store again: with two windows that may be what the other one wrote last */
+      else if (r < 0.93) { log.push("reload in the rules tab"); await page.reload(); await settle(); done = true; stays = false; same = !TWO; }
+      else { done = await tap("#rules .rule h3, #rules .leak h3, #rules .lhands span, #rules .good li", "words of the rules"); wrote = false; }
+      if (done) rulesTaps++;
+      if (stays && before !== null && (await others()) !== before) fail("a tap in the rules tab changed the table view's table or its record\n      before " + before.slice(0, 300) + "\n      after  " + (await others()).slice(0, 300));
+      if (same && !swapped && canon(await page.evaluate(() => window.MenloSix.quick())) !== was) fail("a tap in the rules tab that is no line of hands and no tab changed the quick tab's choices: " + log[log.length - 1]);
+      if (!wrote && (await page.evaluate(() => localStorage.getItem("menlo.six.quick.v1"))) !== kept) fail("a tap in the rules tab that changes nothing wrote to the store: " + log[log.length - 1]);
+      await hold();
+      continue;
+    }
     /* the quick tab: gone to now and then, and then most taps are its own */
-    quickTapped = false;
-    if (await page.evaluate(() => window.MenloSix.quick().on)) {
+    if (where === "quick") {
       const before = swapped ? null : await others();
       let stays = true;
       if (r < 0.07) { done = await tap('[data-tab="full"]', "the table view"); stays = false; }
+      else if (r < 0.10) { done = await tap('[data-tab="rules"]', "the rules tab, from the quick tab"); rulesTapped = done; }
       else if (r < 0.12) { const key = pick(["n", "a", "k", "7", "s", "o", "Backspace"]); log.push("key " + key + " in the quick tab"); await page.keyboard.press(key); done = true; quickTapped = true; }
       else if (r < 0.15) { log.push("reload in the quick tab"); await page.reload(); await settle(); done = true; stays = false; }
       else if (r < 0.22) { done = await tap("#btn-next, #btn-reset", "the bar in the quick tab"); quickTapped = done; }
@@ -238,6 +281,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       continue;
     }
     if (r2 > 0.955 && !s.form) { done = await tap('[data-tab="quick"]', "the quick tab"); await hold(); continue; }
+    if (r2 > 0.925 && !s.form) { done = await tap('[data-tab="rules"]', "the rules tab"); rulesTapped = done; await hold(); continue; }
     if (!s.cur && r < 0.25) { done = await tap('[data-rec="start"]', "start"); if (done) started++; }
     else if (s.form) {
       if (r < 0.55) { done = await tap(`#rec [data-rec="place:${Math.floor(rnd() * 7)}"]`, "place"); if (done) finished++; }
@@ -271,7 +315,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     await hold();
   }
   /* back at the table view: what the record is still owed is worked out there */
-  for (const w of windows) if (await w.evaluate(() => window.MenloSix.quick().on)) { await w.evaluate(() => document.querySelector('[data-tab="full"]').click()); log.push("the table view, at the end"); }
+  for (const w of windows) if (await w.evaluate(() => window.MenloSix.quick().on || window.MenloSix.quick().rules)) { await w.evaluate(() => document.querySelector('[data-tab="full"]').click()); log.push("the table view, at the end"); }
   await settle();
   await page.waitForFunction(() => { const r = window.MenloSix.record(), has = (q) => !q.hand || q.page || q.none || q.asked; return (!r.cur || r.cur.hands.every(has)) && r.games.every((g) => g.hands.every(has)); }, null, {timeout: 120000}).catch(() => fail("an answer that was owed never came"));
   const end = await hold();
@@ -281,7 +325,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
   if (again.moved.length) fail(`${again.moved.length} recorded answers are not the coach's: ` + JSON.stringify(again.moved.slice(0, 3)));
   if (again.filled.length) fail(`${again.filled.length} hands with cards have no answer in the file: ` + JSON.stringify(again.filled.slice(0, 3)));
   console.log(`seed ${seed0}${TWO ? ", two windows (" + switched + " changes of window)" : ""}: ${log.length} taps, ${started} games started, ${finished} finished, ${put} hands put away; kept ${file.games.length} games with ${hands} hands with cards` +
-              `${nothing ? " (" + nothing + " times nothing to decide)" : ""}${quickTaps ? `; ${quickTaps} taps in the quick tab, looked at ${quicks} times` : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer${outs ? ", " + outs + " players taken off with the seats held to their players" : ""}${again.unsaid ? ", " + again.unsaid + " where the page had asked who it was" : ""} (${Date.now() - t} ms); ${fails.length} failed`);
+              `${nothing ? " (" + nothing + " times nothing to decide)" : ""}${quickTaps ? `; ${quickTaps} taps in the quick tab, looked at ${quicks} times` : ""}${rulesTaps ? `; ${rulesTaps} taps in the rules tab, looked at ${rulesLooks} times, ${opened} lines of hands opened` : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer${outs ? ", " + outs + " players taken off with the seats held to their players" : ""}${again.unsaid ? ", " + again.unsaid + " where the page had asked who it was" : ""} (${Date.now() - t} ms); ${fails.length} failed`);
   await browser.close();
   process.exit(fails.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

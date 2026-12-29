@@ -18,9 +18,11 @@ if (args.includes("--shots")) { shots = args[args.indexOf("--shots") + 1]; args.
 /* --third: only the checks of the third look at the recorder, which need nothing of the others (three minutes);
    --levels: only those of the blinds and of the answer's box (a minute);
    --page13: only those of page 13, the wheel's starting stacks and the drill's choice of spots (two minutes);
-   --quick: only those of the quick tab (a minute) */
-const onlyThird = args.includes("--third"), onlyLevels = args.includes("--levels"), only13 = args.includes("--page13"), onlyQuick = args.includes("--quick");
+   --quick: only those of the quick tab (a minute);
+   --rules: only those of the rules tab (a minute) */
+const onlyThird = args.includes("--third"), onlyLevels = args.includes("--levels"), only13 = args.includes("--page13"), onlyQuick = args.includes("--quick"), onlyRules = args.includes("--rules");
 if (onlyQuick) args.splice(args.indexOf("--quick"), 1);
+if (onlyRules) args.splice(args.indexOf("--rules"), 1);
 if (onlyThird) args.splice(args.indexOf("--third"), 1);
 if (onlyLevels) args.splice(args.indexOf("--levels"), 1);
 if (only13) args.splice(args.indexOf("--page13"), 1);
@@ -79,11 +81,12 @@ function directCalls(st, size) {
     await page.goto(page0);
     return page;
   };
-  if (onlyThird || onlyLevels || only13 || onlyQuick) {
+  if (onlyThird || onlyLevels || only13 || onlyQuick || onlyRules) {
     if (onlyThird) await third();
     if (onlyLevels) await levels();
     if (only13) await page13();
     if (onlyQuick) await quickTab();
+    if (onlyRules) await rulesTab();
     ok(errors.length === 0, "the page raised no errors: " + errors.join("; "));
     await browser.close();
     console.log(`${checks} checks, ${fails.length} failed`);
@@ -2214,7 +2217,7 @@ function directCalls(st, size) {
     /* the tabs, and what the quick tab leaves alone */
     {
       const {ctx, p} = await room();
-      ok(/table/i.test(await says(p, "#tabs .tab.on b")) && await p.isVisible("#inputs") && !(await p.isVisible("#quick")), "the page opens on the table view, and has two tabs: " + await says(p, "#tabs"));
+      ok(/table/i.test(await says(p, "#tabs .tab.on b")) && await p.isVisible("#inputs") && !(await p.isVisible("#quick")), "the page opens on the table view, and has its tabs: " + await says(p, "#tabs"));
       const kept = () => p.evaluate(() => ["menlo.six.v2", "menlo.six.game.v1", "menlo.six.games.v1"].map((k) => localStorage.getItem(k)));
       await p.click('button[data-rank="0"]'); await p.click('button[data-rank="5"]');
       await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
@@ -2429,6 +2432,328 @@ function directCalls(st, size) {
       await p.waitForFunction(() => window.MenloSix.asks(), null, {timeout: 20000});
       const t = await fit("#answer");
       ok(t.seats.length === 5 && new Set(t.seats).size === 1 && t.cut.length === 0, `... and so do the five seats of the table view's question (${t.seats.join(", ")}; cut: ${t.cut.join(", ") || "nothing"})`);
+      await ctx.close();
+    }
+  }
+  await rulesTab();
+
+  /* ---------- the rules tab: its lines of hands against the coach asked directly, its words against the coach,
+     the mistakes as six/review.js has them ---------- */
+  async function rulesTab() {
+    const Quick = require(path.join(__dirname, "..", "guide", "six", "quick.js")), Review = require(path.join(__dirname, "..", "guide", "six", "review.js"));
+    const room = async (viewport, before) => {
+      const ctx = await browser.newContext({viewport: viewport || {width: 390, height: 844}});
+      if (before) await ctx.addInitScript(before);
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+      await p.goto(page0);
+      /* the table view is worked out only while it is the view */
+      await p.waitForFunction(() => window.MenloSix && (document.querySelector("#quick .qin") || document.querySelector("#rules .rule") || window.MenloSix.settled()), null, {timeout: 120000});
+      return {ctx, p};
+    };
+    const says = (p, sel) => p.evaluate((q) => { const e = document.querySelector(q); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; }, sel);
+    const quick = (p) => p.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.quick())));
+    const WEIGHT = (h) => (h % 14 === 0 ? 6 : Math.floor(h / 13) < h % 13 ? 4 : 12);
+    const share = (inside) => { let t = 0; for (let h = 0; h < 169; h++) if (inside(h)) t += WEIGHT(h); return t / 1326; };
+    /* the coach asked directly, every player with the same stack; from: the seats that came in before */
+    const coach = (x) => {
+      const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES.unknown;
+      const a = C.table({stacks: Array(x.n).fill(x.stack), prizes: Coach.GAMES[x.game].prizes, profiles: Array.from({length: x.n}, (_, j) => (j === x.seat ? null : kind))})
+        .ask(Object.assign({hero: x.seat, line: x.line}, x.line === "open" ? {} : {from: [].concat(x.from)}, x.line === "raise" ? {size: Quick.raiseTo} : {}));
+      while (!a.step(1000)) { /* until it is solved */ }
+      return a.answer();
+    };
+    /* a table of the quick tab's file, as the page reads it */
+    const table = (wheel, kind, n, line, seat, from, stack) => {
+      const key = `${n === 2 ? "h" : wheel}|${n === 2 ? "any" : kind}|${n}|${line}|${seat}|${line === "open" ? "" : from}`;
+      const text = Quick.t[key][(line === "raise" ? Quick.stacks.filter((v) => v >= Quick.raiseFrom) : Quick.stacks).indexOf(stack)], codes = new Array(169);
+      let i = 0;
+      for (const m of text.matchAll(/([a-z])(\d*)/g)) for (let k = m[2] ? +m[2] : 1; k > 0; k--) codes[Quick.order[i++]] = Quick.letters[m[1]];
+      return codes;
+    };
+    const IN = (c) => c !== "FOLD";
+    const rows = (p) => p.evaluate(() => Array.from(document.querySelectorAll("#rules .rrow")).map((b) => ({
+      spot: JSON.parse(b.dataset.qgo), hands: b.dataset.hands, label: b.querySelector("b").innerText.trim(), pc: b.querySelector("i").innerText.trim(), rule: +b.closest(".rule").id.slice(5),
+      groups: Array.from(b.querySelectorAll(".grp")).map((g) => [g.querySelector("em").innerText.trim().toLowerCase(), g.innerText.replace(/\s+/g, " ").trim().slice(g.querySelector("em").innerText.trim().length).trim()]),
+    })));
+
+    /* the three tabs, and what the rules tab leaves alone */
+    {
+      const {ctx, p} = await room();
+      const tabs = await p.evaluate(() => Array.from(document.querySelectorAll("#tabs .tab b")).map((b) => b.innerText.trim().toLowerCase()));
+      ok(tabs.join(",") === "table,quick,rules" && /table/i.test(await says(p, "#tabs .tab.on b")) && !(await p.isVisible("#rules")), "three tabs, and the page opens on the table view: " + tabs.join(", "));
+      const kept = () => p.evaluate(() => ["menlo.six.v2", "menlo.six.game.v1", "menlo.six.games.v1"].map((k) => localStorage.getItem(k)));
+      await p.click('button[data-rank="0"]'); await p.click('button[data-rank="5"]');
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      const slabWas = await says(p, "#answer .slab"), before = await kept(), quickWas = await quick(p);
+      await p.click('[data-tab="rules"]');
+      ok(await p.isVisible("#rules .rule") && !(await p.isVisible("#inputs")) && !(await p.isVisible("#answer")) && !(await p.isVisible("#quick")) && /rules/i.test(await says(p, "#tabs .tab.on b")),
+         "a tap on Rules shows the rules tab and puts the table view and the quick tab out of sight");
+      ok(!(await p.isVisible("#btn-next")) && !(await p.isVisible("#btn-reset")) && !(await p.isVisible("#btn-drill")) && /page \d+/.test(await says(p, "#guide > p.foot")),
+         "the bar's buttons are out of sight there (there is no hand to move on), and the foot stays: " + await says(p, "#guide > p.foot"));
+      const count = await p.evaluate(() => ({rules: document.querySelectorAll("#rules .rule").length, rows: document.querySelectorAll("#rules .rrow").length, leaks: document.querySelectorAll("#rules .leak").length,
+                                              right: document.querySelectorAll("#rules .good li").length, ids: Array.from(document.querySelectorAll("#rules [id]")).map((e) => e.id)}));
+      ok(count.rules === 8 && count.rows === 18 && count.leaks === Review.mistakes.length && count.right === Review.right.length,
+         `eight rules with 18 lines of hands, and the ${Review.mistakes.length} mistakes of the review with what is done right: ` + JSON.stringify([count.rules, count.rows, count.leaks, count.right]));
+      ok(new Set(count.ids).size === count.ids.length, "every place a tap can go to has a name of its own: " + count.ids.join(", "));
+      let x = await quick(p);
+      ok(x.rules === true && x.on === false && ["game", "n", "seat", "stack", "line", "kind"].every((k) => x[k] === quickWas[k]), "the choice of the tab is kept with the quick tab's, whose own choices stay: " + JSON.stringify(x));
+      /* the keys of the other two views do nothing here */
+      const stateWas = await p.evaluate(() => JSON.stringify(window.MenloSix.state()));
+      for (const key of ["A", "K", "s", "n", "Backspace"]) await p.keyboard.press(key);
+      ok(JSON.stringify(await quick(p)) === JSON.stringify(x) && await p.evaluate(() => JSON.stringify(window.MenloSix.state())) === stateWas && await p.isVisible("#rules .rule"),
+         "the keys for cards and for the next hand do nothing in the rules tab");
+      ok(JSON.stringify(await kept()) === JSON.stringify(before), "nothing of the table view is written while the rules are read");
+      /* a reload comes back to the tab; a page before it reads "on" alone and would open on the table view */
+      await p.reload();
+      await p.waitForFunction(() => window.MenloSix && document.querySelector("#rules .rule"), null, {timeout: 120000});
+      const stored = await p.evaluate(() => JSON.parse(localStorage.getItem("menlo.six.quick.v1")));
+      ok(await p.isVisible("#rules .rule") && stored.rules === true && stored.on === false, "a reload comes back to the rules tab; the store says on: false, which is all an earlier page reads: " + JSON.stringify({on: stored.on, rules: stored.rules}));
+      await p.click('[data-tab="full"]');
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      ok(await p.isVisible("#inputs") && !(await p.isVisible("#rules")) && await says(p, "#answer .slab") === slabWas && await p.isVisible("#btn-next"), "back at the table view the hand and its answer are as they were: " + slabWas.slice(0, 50));
+      await p.click('[data-tab="quick"]');
+      ok(await p.isVisible("#quick .qin") && !(await p.isVisible("#rules")) && (await quick(p)).rules === false, "... and the quick tab is one tap from either");
+      await ctx.close();
+    }
+
+    /* every line of hands: the spot it names, its hands against the coach asked directly, its words, its number */
+    let lines = [];
+    {
+      const {ctx, p} = await room({width: 1280, height: 900});
+      await p.click('[data-tab="rules"]');
+      lines = await rows(p);
+      const WANT = [[2, "UTG", 6, 0, "open", null], [2, "HJ", 6, 1, "open", null], [2, "CO", 6, 2, "open", null], [2, "BTN", 6, 3, "open", null], [2, "SB", 6, 4, "open", null],
+                    [3, "UTG", 6, 5, "allin", 0], [3, "BTN", 6, 5, "allin", 3], [3, "SB", 6, 5, "allin", 4], [3, "UTG", 6, 3, "allin", 0],
+                    [5, "UTG", 6, 3, "raise", 0], [5, "CO", 6, 3, "raise", 2], [5, "BTN", 6, 4, "raise", 3],
+                    [6, "BTN", 3, 0, "open", null], [6, "SB", 3, 1, "open", null], [6, "BTN", 3, 2, "allin", 0], [6, "SB", 3, 2, "allin", 1],
+                    [7, "SB", 2, 0, "open", null], [7, "BB", 2, 1, "allin", 0]];
+      const named = lines.length === WANT.length && lines.every((l, i) => { const w = WANT[i], q = l.spot; return l.rule === w[0] && l.label === w[1] && q.n === w[2] && q.seat === w[3] && q.line === w[4] && q.from === w[5] && q.game === "x4" && q.kind === "unknown" && q.stack === 10; });
+      ok(named, "the lines are the spots the rules name, each at an x4 table of unknown players with 10bb: " + lines.map((l) => `${l.rule} ${l.label}`).join(", "));
+      const LOW = {pairs: null, aces: "A", kings: "K", queens: "Q", jacks: "J", lower: ""};
+      let differ = 0, misread = 0, miscount = 0, misgrouped = 0;
+      const answers = [];
+      for (const l of lines) {
+        const want = coach(l.spot), of = l.spot.line === "raise" ? (c) => c === "ALLIN" : IN;
+        answers.push(want);
+        /* the hands the line was made from, read back by the coach's own reader of ranges */
+        const range = C.parseRange(l.hands);
+        let d = 0;
+        for (let h = 0; h < 169; h++) if ((range[h] > 0) !== of(want.code[h])) d++;
+        if (d) { differ += d; console.log(`    rule ${l.rule} ${l.label}: ${d} hands are not the coach's`); }
+        /* ... and the words on the line are those hands: each group's list, "any" where every hand of the kind is in */
+        const parts = [];
+        for (const [name, text] of l.groups) {
+          if (!(name in LOW)) { misgrouped++; continue; }
+          const hi = LOW[name], list = text === "any" ? (hi === null ? ["22+"] : [hi + "2s+", hi + "2o+"]) : text.split(",").map((t) => t.trim());
+          for (const part of list) {
+            const pair = part[0] === part[1], lead = pair ? null : "AKQJ".includes(part[0]) ? part[0] : "";
+            if (lead !== hi) misgrouped++;
+            parts.push(part);
+          }
+        }
+        if (parts.join(", ") !== l.hands.split(", ").sort((a, b) => 0).join(", ")) {
+          /* the groups put the hands in another order than the list: the same hands all the same */
+          const again = C.parseRange(parts.join(", "));
+          for (let h = 0; h < 169; h++) if ((again[h] > 0) !== (range[h] > 0)) { misread++; break; }
+        }
+        if (l.pc !== Math.round(100 * share((h) => of(want.code[h]))) + "%") { miscount++; console.log(`    rule ${l.rule} ${l.label}: says ${l.pc}`); }
+      }
+      ok(differ === 0, `the 18 lines of hands and the coach asked directly differ on ${differ} hands`);
+      ok(misread === 0 && misgrouped === 0, `the words on a line are its hands, each under its own heading (${misread} lines read back as other hands, ${misgrouped} hands under a wrong heading)`);
+      ok(miscount === 0, `the number on a line is the share of those hands (${miscount} are not)`);
+      const pick = (rule, label, line) => answers[lines.findIndex((l) => l.rule === rule && l.label === label && l.spot.line === line)];
+
+      /* what the rules say in words, held against the coach and the tables */
+      const text = (n) => says(p, `#rule-${n}`);
+      const HI = (name) => H[name];
+      /* rule 1: all-in or fold with 10bb; queens or better and ace-king raise small from 12 */
+      const btn10 = pick(2, "BTN", "open"), btn12 = coach({game: "x4", kind: "unknown", n: 6, seat: 3, line: "open", stack: 12}), utg12 = coach({game: "x4", kind: "unknown", n: 6, seat: 0, line: "open", stack: 12});
+      const small = (o) => ["QQ", "KK", "AA", "AKs", "AKo"].every((n) => /^RAISE/.test(o.code[HI(n)])) && Array.from(o.code).every((c, h) => !/^RAISE/.test(c) || ["QQ", "KK", "AA", "AKs", "AKo"].includes(E.HANDS[h]));
+      ok(/12 big blinds or less: all-in or fold/.test(await text(1)) && Array.from(btn10.code).every((c) => c === "ALLIN" || c === "FOLD") && small(btn12) && small(utg12),
+         "rule 1: with 10bb every hand is an all-in or a fold, and with 12 queens or better and ace-king, and no other hand, raise small");
+      /* rule 2: more hands with 5 than with 10, more with 10 than with 12, from every seat */
+      const wider = [0, 1, 2, 3, 4].map((s) => [5, 10, 12].map((x) => share((h) => IN(table("a", "unknown", 6, "open", s, null, x)[h]))));
+      ok(/5 big blinds or less a few more hands go in, with 12 a few less/.test(await text(2)) && wider.every((w) => w[0] > w[1] && w[1] > w[2]),
+         "rule 2: from every seat more hands with 5bb than with 10, and more with 10 than with 12: " + wider.map((w) => w.map((v) => Math.round(100 * v)).join(">")).join(", "));
+      /* rule 3: against the first seat a weak ace, a king or a small pair folds; with 5bb the big blind calls far more */
+      const bbUtg = pick(3, "UTG", "allin");
+      const far = [0, 3, 4].map((f) => [5, 10].map((x) => share((h) => IN(table("a", "unknown", 6, "allin", 5, f, x)[h]))));
+      ok(/weak ace, a king or a small pair folds/.test(await text(3)) && ["A2o", "A9o", "ATo", "A5s", "ATs", "KQs", "KQo", "KJs", "22", "55", "66"].every((n) => bbUtg.code[HI(n)] === "FOLD") && far.every((w) => w[0] >= w[1] + 0.1),
+         "rule 3: against a first-seat all-in the big blind folds a weak ace, a king and a small pair, and with 5bb it calls far more: " + far.map((w) => w.map((v) => Math.round(100 * v)).join(" for ")).join(", "));
+      /* rule 4: two all-ins, which no table holds */
+      const two = (n, seat, from) => coach({game: "x4", kind: "unknown", n, seat, line: "allin", from, stack: 10});
+      const early = two(6, 5, [0, 1]), mid = two(6, 5, [2, 3]), late = two(6, 5, [3, 4]), sb = two(6, 4, [2, 3]), three = two(3, 2, [0, 1]);
+      const called = (o) => E.HANDS.filter((_, h) => o.code[h] !== "FOLD").sort().join(" ");
+      ok(/jacks or better, or ace-king suited/.test(await text(4)) && called(early) === ["AA", "KK", "QQ", "JJ", "AKs"].sort().join(" "),
+         "rule 4: in the big blind against two all-ins from the first seats the calls are jacks or better and ace-king suited: " + called(early));
+      ok(/Ace-jack always folds/.test(await text(4)) && [early, mid, late, sb, three].every((o) => o.code[HI("AJo")] === "FOLD" && o.code[HI("AJs")] === "FOLD"), "... ace-jack folds against two all-ins from any seats");
+      ok(/unless both all-ins came from the button and the small blind/.test(await text(4)) && [early, mid, sb].every((o) => o.code[HI("AQo")] === "FOLD" && o.code[HI("AQs")] === "FOLD") && late.code[HI("AQs")] === "CALL",
+         "... and ace-queen too, but against the button and the small blind ace-queen suited calls");
+      ok(/three players left: kings or better/.test(await text(4)) && called(three) === "AA KK", "... with three players left the calls are kings or better: " + called(three));
+      /* rule 5: nobody but the big blind just calls a raise; Q9o, QJo and KTo fold; the big blind may call */
+      const overs = [pick(5, "UTG", "raise"), pick(5, "CO", "raise"), pick(5, "BTN", "raise")];
+      let calls = 0, weak = 0;
+      for (const wheel of ["a", "b", "c"]) for (const kind of ["unknown", "std"]) for (let n = 3; n <= 6; n++) for (let s = 1; s < n; s++) for (let f = 0; f < s; f++) for (const x of Quick.stacks.filter((v) => v >= Quick.raiseFrom)) {
+        const codes = table(wheel, kind, n, "raise", s, f, x);
+        if (s < n - 1 && codes.some((c) => c === "CALL")) calls++;
+        if (wheel !== "c" && kind === "unknown" && x >= 8 && ["Q9o", "QJo", "KTo"].some((name) => codes[HI(name)] === "ALLIN")) weak++;
+      }
+      ok(/never just call/.test(await text(5)) && calls === 0 && overs.every((o) => Array.from(o.code).every((c) => c === "ALLIN" || c === "FOLD")), `rule 5: outside the big blind no table just calls a raise (${calls} do)`);
+      ok(/Q9o, QJo and KTo fold/.test(await text(5)) && weak === 0 && overs.every((o) => ["Q9o", "QJo", "KTo"].every((n) => o.code[HI(n)] === "FOLD")), `... Q9o, QJo and KTo are no all-in over a raise with 8bb or more at a table of unknown players (${weak} tables have one)`);
+      const bbRaise = coach({game: "x4", kind: "unknown", n: 6, seat: 5, line: "raise", from: 3, stack: 10});
+      ok(/big blind a small raise can also be called/.test(await text(5)) && share((h) => bbRaise.code[h] === "CALL") > 0.3, "... and the big blind calls a small raise with many hands: " + Math.round(100 * share((h) => bbRaise.code[h] === "CALL")) + "%");
+      /* rule 6: the button by players left; a table that folds; which wheels pay two */
+      const by = [6, 5, 4, 3].map((n) => Math.round(100 * share((h) => IN(coach({game: "x4", kind: "unknown", n, seat: n - 3, line: "open", stack: 10}).code[h]))));
+      const said = `six players ${by[0]}, five players ${by[1]}, four players ${by[2]}, three players ${by[3]}`;
+      ok((await text(6)).includes(said) && by[0] > by[1] && by[1] > by[2] && by[2] > by[3], "rule 6: the button's hands by players left are the coach's, fewer with every player out: " + said);
+      const fold = [[3, 0], [3, 1]].map(([n, s]) => ["unknown", "std"].map((k) => share((h) => IN(table("a", k, n, "open", s, null, 10)[h]))));
+      ok(/lets far more through/.test(await text(6)) && fold.every((w) => w[1] >= w[0] + 0.15), "... and a table that folds near the money lets far more through: " + fold.map((w) => w.map((v) => Math.round(100 * v)).join(" to ")).join(", "));
+      ok(/Three players left in x4, x6 and x8/.test(await text(6)) && /x10 and x20, which pay three places/.test(await text(6)) && ["x4", "x6", "x8"].every((g) => Coach.GAMES[g].prizes.length === 2) && ["x10", "x20"].every((g) => Coach.GAMES[g].prizes.length === 3),
+         "... x4, x6 and x8 pay two places, x10 and x20 three");
+      /* the head: an x6 game is a touch wider on every line */
+      const touch = lines.filter((l) => l.spot.n > 2).map((l) => { const of = l.spot.line === "raise" ? (c) => c === "ALLIN" : IN, q = l.spot; return ["a", "b"].map((w) => share((h) => of(table(w, "unknown", q.n, q.line, q.seat, q.from, 10)[h]))); });
+      ok(/x6 a touch wider/.test(await says(p, "#rules-card > .hint")) && touch.every((w) => w[1] >= w[0] - 0.005 && w[1] <= w[0] + 0.04), "on every line an x6 game has as many hands or a few more: " + touch.map((w) => w.map((v) => Math.round(100 * v)).join("/")).join(", "));
+      ok(/sevens or better/.test(await says(p, "#rules .rkey")) && (await text(5)).includes(`In your ${Review.games} games the raiser called an all-in over the raise ${Review.raiser.called} times in ${Review.raiser.of}`), "the signs are said in words, and the figure of real games is the review's");
+
+      /* side by side in a wide window, and no list in short there */
+      const wide = await p.evaluate(() => { const a = document.getElementById("rules-card").getBoundingClientRect(), b = document.getElementById("leaks-card").getBoundingClientRect(); return {a: [a.left, a.right, a.top], b: [b.left, b.right, b.top], short: getComputedStyle(document.querySelector("#rules .rshort")).display, over: document.documentElement.scrollWidth - window.innerWidth}; });
+      ok(wide.a[1] <= wide.b[0] && Math.abs(wide.a[2] - wide.b[2]) < 2 && wide.short === "none" && wide.over <= 0, "in a wide window the rules and the mistakes stand side by side, without the list in short: " + JSON.stringify(wide));
+      if (shots) await p.screenshot({path: path.join(shots, "six-rules-desk.png"), fullPage: true});
+
+      /* a tap on a line: the quick tab at that very spot, with the same hands in its chart */
+      for (const i of [3, 6, 11, 12, 16]) {
+        await p.click('[data-tab="rules"]');
+        const l = lines[i];
+        await p.evaluate((k) => window.scrollTo(0, document.querySelectorAll("#rules .rrow")[k].getBoundingClientRect().top + window.scrollY - 200), i);
+        await p.locator("#rules .rrow").nth(i).click();
+        const x = await quick(p), q = l.spot, name = `rule ${l.rule}, ${l.label}`;
+        const there = x.on && !x.rules && x.r1 === null && ["game", "n", "seat", "line", "from", "stack"].every((k) => x[k] === q[k]) && (q.n === 2 || x.kind === q.kind);
+        const words = await p.evaluate(() => Array.from(document.querySelectorAll("#quick .qwords")).map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+        const mine = words.find((w) => (q.line === "open" || q.line === "raise" ? /^All-in /i.test(w) : /^Call /i.test(w))) || "";
+        ok(there && await p.isVisible("#quick .qgrid") && !(await p.isVisible("#rules")) && await p.evaluate(() => window.scrollY) === 0, `${name}: a tap opens the quick tab at that spot, from its top, with no cards: ` + JSON.stringify(x));
+        ok(mine.replace(/^(All-in|Call) /i, "") === l.hands, `${name}: the quick tab's chart says the same hands: ${mine}`);
+      }
+      await ctx.close();
+    }
+
+    /* the mistakes: what six/review.js says, each with what to do and a way to its rule */
+    {
+      const {ctx, p} = await room();
+      await p.click('[data-tab="rules"]');
+      const seen = await p.evaluate(() => Array.from(document.querySelectorAll("#rules .leak")).map((e) => ({
+        cls: e.className, tag: e.querySelector(".tag").innerText.trim(), title: e.querySelector("h3").innerText.replace(/\s+/g, " ").trim(), hands: Array.from(e.querySelectorAll(".lhands span")).map((s) => s.innerText.trim()),
+        text: Array.from(e.querySelectorAll("p")).map((t) => t.innerText.replace(/\s+/g, " ").trim()), go: e.querySelector("[data-rjump]").dataset.rjump, train: (e.querySelector(".lmore .hint") || {innerText: ""}).innerText.trim()})));
+      const up = (t) => t.toUpperCase();
+      const whole = seen.length === Review.mistakes.length && Review.mistakes.every((m, i) => { const e = seen[i]; return up(e.tag) === up(m.tag) && e.title === `${i + 1} ${m.title}` && e.hands.join(" ") === m.hands.join(" ") && e.text[0] === m.seen && e.text[1] === m.cost && e.text[2].replace(/^do this\s*/i, "") === m.fix && e.go === `rule-${m.rule}` && e.cls.split(" ").includes(m.level) && (m.train ? e.train.endsWith(m.train) : !e.train); });
+      ok(whole, "every mistake is shown as the review has it: its name, its hands, what was seen, what it cost, what to do, the way to its rule: " + seen.map((e) => e.title).join("; "));
+      const head = await says(p, "#leaks-card > .hint");
+      ok(head.includes(`${Review.games} games`) && head.includes(`${Review.decisions} decisions`) && head.includes(`${Review.same} of them`) && head.includes(`${Math.round(Review.lost)}% of a buy-in`) && head.includes(`${Review.lostFolding}%`) && (await says(p, "#leaks-card")).includes(Review.note),
+         "... under the games, the decisions and what they gave up, and over what the figures are: " + head);
+      ok(Review.mistakes.every((m) => m.rule >= 1 && m.rule <= 8 && ["high", "mid", "low"].includes(m.level) && m.hands.every((h) => h in H)) && Review.same < Review.decisions && Review.decisions < Review.hands,
+         "the review's file names rules that are there and hands that are hands");
+      const drills = await (async () => { await p.click('[data-tab="full"]'); await p.click("#btn-drill"); const t = await p.evaluate(() => Array.from(document.querySelectorAll(".drill [data-spots]")).map((b) => b.innerText.trim())); await p.click("#btn-drill"); await p.click('[data-tab="rules"]'); return t; })();
+      ok(Review.mistakes.every((m) => !m.train || drills.includes(m.train)), "where a mistake names a drill to train it with, the drill has that choice: " + drills.join(", "));
+      /* the ways about: the list in short, a mistake's rule */
+      /* how far under the bar a place is; where the page ends before the place gets there, as far up as the page goes */
+      const under = (id) => p.evaluate((k) => { const r = document.getElementById(k).getBoundingClientRect(), bar = document.getElementById("top").getBoundingClientRect();
+                                                 return window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2 && r.top > bar.bottom ? 0 : Math.round(r.top - bar.bottom); }, id);
+      const shortList = await p.evaluate(() => Array.from(document.querySelectorAll("#rules .rshort [data-rjump]")).map((b) => [b.dataset.rjump, b.innerText.replace(/\s+/g, " ").trim()]));
+      const titles = await p.evaluate(() => Array.from(document.querySelectorAll("#rules .rule h3")).map((h) => h.innerText.trim()));
+      ok(await p.isVisible("#rules .rshort") && shortList.length === 8 + Review.mistakes.length && titles.every((t, i) => shortList[i][0] === `rule-${i + 1}` && shortList[i][1] === `${i + 1} ${t}`) &&
+         Review.mistakes.every((m, i) => shortList[8 + i][0] === `leak-${i + 1}` && shortList[8 + i][1].toUpperCase() === `${i + 1} ${m.title} ${m.short} ${m.tag}`.toUpperCase()),
+         "on a phone the tab starts with all of it in short: the eight rules, and each mistake with what to do in a line");
+      ok(Review.mistakes.every((m) => m.short && m.short.length <= 100 && m.fix.length > m.short.length), "... a line that is short: " + Review.mistakes.map((m) => m.short.length).join(", ") + " letters");
+      const was = JSON.stringify(await quick(p));
+      let off = [];
+      for (const to of ["rule-6", "leak-3", "rule-1", `leak-${Review.mistakes.length}`]) { await p.click(`#rules .rshort [data-rjump="${to}"]`); await p.waitForTimeout(80); off.push(await under(to)); await p.evaluate(() => window.scrollTo(0, 0)); }
+      ok(off.every((d) => d >= -2 && d <= 40), "a tap on a line of it goes to that rule or mistake, just under the bar: " + off.join(", ") + "px");
+      await p.evaluate(() => document.querySelector('#leak-2 [data-rjump]').scrollIntoView({block: "center"}));
+      await p.click('#leak-2 [data-rjump]');
+      await p.waitForTimeout(80);
+      const at = await under("rule-" + Review.mistakes[1].rule);
+      ok(at >= -2 && at <= 40 && JSON.stringify(await quick(p)) === was, `a mistake's button goes to its rule (${at}px under the bar), and no tap of these changes anything`);
+      if (shots) await p.screenshot({path: path.join(shots, "six-rules-390.png"), fullPage: true});
+      await ctx.close();
+    }
+
+    /* a phone, and the narrowest one: nothing sticks out and nothing is cut */
+    for (const width of [390, 320]) {
+      const {ctx, p} = await room({width, height: width === 390 ? 844 : 640});
+      await p.click('[data-tab="rules"]');
+      const fit = await p.evaluate(() => {
+        const cut = [];
+        for (const el of document.querySelectorAll("#tabs .tab b, #tabs .tab span, #rules .rrow b, #rules .rrow i, #rules .rrow .hd, #rules .rtoc button, #rules .rtoc i, #rules .leak .tag, #rules .lhands span, #rules h2, #rules h3"))
+          if (el.scrollWidth > el.clientWidth + 1) cut.push((el.textContent || "").trim().slice(0, 24));
+        const out = [];
+        for (const el of document.querySelectorAll("#rules .rrow, #rules .rule, #rules .leak, #rules .card")) { const r = el.getBoundingClientRect(); if (r.left < -0.5 || r.right > window.innerWidth + 0.5) out.push(el.className); }
+        return {cut, out, over: document.documentElement.scrollWidth - window.innerWidth, tabs: Array.from(document.querySelectorAll("#tabs .tab")).map((t) => Math.round(t.getBoundingClientRect().top))};
+      });
+      ok(fit.over <= 0 && fit.out.length === 0, `nothing sticks out of a window ${width} wide in the rules tab (${fit.over}px; ${fit.out.join(", ") || "nothing"})`);
+      ok(fit.cut.length === 0 && new Set(fit.tabs).size === 1, `... the three tabs stand in one row and no word of a tab, a line of hands, a heading or a mistake is cut (cut: ${fit.cut.join(", ") || "nothing"})`);
+      for (const tab of ["full", "quick"]) {
+        await p.click(`[data-tab="${tab}"]`);
+        const t = await p.evaluate(() => Array.from(document.querySelectorAll("#tabs .tab b, #tabs .tab span")).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent.trim()));
+        ok(t.length === 0, `... nor in the ${tab === "full" ? "table view" : "quick tab"} (cut: ${t.join(", ") || "nothing"})`);
+      }
+      if (shots && width === 320) { await p.click('[data-tab="rules"]'); await p.screenshot({path: path.join(shots, "six-rules-320.png"), fullPage: true}); }
+      await ctx.close();
+    }
+
+    /* a game that is being recorded: the rules can be read meanwhile, and the game goes on */
+    {
+      const {ctx, p} = await room();
+      await p.click('[data-rec="start"]');
+      await p.click('button[data-rank="0"]'); await p.click('button[data-rank="0"]');
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      await p.click("#btn-next");
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      const game = () => p.evaluate(() => { const r = window.MenloSix.record(); return r.cur ? {id: r.cur.id, hands: r.cur.hands.length} : null; });
+      const g0 = await game();
+      await p.click('[data-tab="rules"]');
+      ok(g0 && g0.hands === 1 && !(await p.isVisible("#rec")) && !(await p.isVisible("#btn-drill")) && await p.isVisible("#rules .rule"), "while a game is recorded the rules can be read: its line and its Finish button are out of sight meanwhile");
+      await p.locator("#rules .rrow").first().click();
+      await p.click('[data-tab="rules"]');
+      const second = await ctx.newPage();
+      await second.goto(page0);
+      await second.waitForFunction(() => window.MenloSix && document.querySelector("#rules .rule"), null, {timeout: 120000});      // it opens on the tab the first one is in
+      const g1 = await second.evaluate(() => { const r = window.MenloSix.record(); return r.cur ? {id: r.cur.id, hands: r.cur.hands.length} : null; });
+      ok(JSON.stringify(g1) === JSON.stringify(g0), "... and nothing of the game is touched: another window finds it as it was (" + JSON.stringify(g1) + ")");
+      await second.click('[data-tab="full"]');
+      await second.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      await second.click("#btn-drill");
+      await second.click('#rec [data-rec="place:2"]');
+      await second.waitForTimeout(300);
+      ok(!(await p.isVisible("#rec")) && await p.isVisible("#rules .rule"), "the game ends in the other window: in the rules tab there is still no line in sight");
+      await p.click('[data-tab="full"]');
+      await p.waitForFunction(() => window.MenloSix.settled(), null, {timeout: 120000});
+      const kept1 = await p.evaluate(() => { const r = window.MenloSix.record(); return {cur: !!r.cur, games: r.games.length, place: r.games.length ? r.games[r.games.length - 1].place : null}; });
+      ok(!kept1.cur && kept1.games === 1 && kept1.place === 2 && !/Recording hand|How did the game end/i.test(await says(p, "#rec")), "... and back at the table view no game is being recorded and the game is kept: " + JSON.stringify(kept1));
+      await second.close();
+      await ctx.close();
+    }
+
+    /* what the store may hold: a page before the rules tab, both views at once, no words at all */
+    for (const [kept, view, what] of [[{on: true, game: "x6", n: 4, seat: 1, stack: 8, line: "open", from: null, kind: "std", r1: null, r2: null, suited: false}, "quick", "a store written by the page before (no word of the rules tab)"],
+                                      [{on: true, rules: true}, "quick", "a store that says both views at once"],
+                                      [{on: false, rules: "yes"}, "rules", "a store whose word for the tab is not yes or no"],
+                                      ["no store at all", "full", "words that are no store"]]) {
+      const {ctx, p} = await room(null, `try { if (!sessionStorage.getItem("set")) { sessionStorage.setItem("set", "1"); localStorage.setItem("menlo.six.quick.v1", ${JSON.stringify(JSON.stringify(kept))}); } } catch (e) {}`);
+      const on = await p.evaluate(() => ({quick: !!document.querySelector("#quick .qin"), rules: !!document.querySelector("#rules .rule"), table: getComputedStyle(document.getElementById("inputs")).display !== "none" && !!document.getElementById("inputs").firstChild && !document.getElementById("guide").classList.contains("quicktab") && !document.getElementById("guide").classList.contains("rulestab")}));
+      const got = on.quick ? "quick" : on.rules ? "rules" : on.table ? "full" : "nothing";
+      ok(got === view && [on.quick, on.rules, on.table].filter(Boolean).length === 1, `${what}: the page opens on one view, the ${view === "full" ? "table view" : view + " tab"} (${got})`);
+      if (typeof kept === "object" && kept.game) { const x = await quick(p); ok(x.game === "x6" && x.n === 4 && x.stack === 8 && x.kind === "std" && x.rules === false, "... with the quick tab's choices as that page left them: " + JSON.stringify(x)); }
+      await ctx.close();
+    }
+
+    /* without the review's file the tab has the rules alone */
+    {
+      const {ctx, p} = await room(null, `Object.defineProperty(window, "SPIN6_REVIEW", {get() { return undefined; }, set() {}, configurable: true});`);
+      await p.click('[data-tab="rules"]');
+      const bare = await p.evaluate(() => ({rules: document.querySelectorAll("#rules .rule").length, rows: document.querySelectorAll("#rules .rrow").length, leaks: document.querySelectorAll("#rules .leak, #rules #leaks-card").length, short: document.querySelectorAll("#rules .rshort [data-rjump]").length}));
+      ok(bare.rules === 8 && bare.rows === 18 && bare.leaks === 0 && bare.short === 8 && /eight short rules/i.test(await says(p, "#tabs .tab.on")) && /A raiser often calls an all-in over the raise, so/.test(await says(p, "#rule-5")) && !/your \d+ games/i.test(await says(p, "#rules")),
+         "without the review's file the tab has the eight rules, says so, and names no game: " + JSON.stringify(bare) + " " + await says(p, "#tabs .tab.on"));
       await ctx.close();
     }
   }

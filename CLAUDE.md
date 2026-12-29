@@ -407,14 +407,16 @@ table. `guide/index.html` with `guide/six/` is that page: the same controls as t
 stacks, what happened; then the play, the reason and the chart), but nothing is read from tables: the answer
 is worked out in the page for the table as it stands. Beside that view ("Table") the page has a second one
 since 28 December 2026, "Quick": push or fold read off tables made beforehand, with rules of thumb ("The
-quick tab", below). The earlier guide (tournaments, three-player spins) is
+quick tab", below), and a third since page 14, "Rules": eight short rules with their hands, and the
+mistakes the reviews found in the user's own games ("The rules tab", below). The earlier guide
+(tournaments, three-player spins) is
 `guide/classic.html`, linked from the foot. @PLAYBOOK.md, "Spin & Gold with six players", has the game, the
 numbers and what they were checked against.
 
 ```bash
 node tools/spin6_test.js                         # the solver's and the coach's tests (tests/test_six.py runs it)
-NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright; eight minutes; --quick, --page13, --levels, --third: one part alone)
-NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js 7 400   # ... and by random taps while games are recorded, the quick tab among them (a seed, the number of taps; four minutes)
+NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright; nine minutes; --rules, --quick, --page13, --levels, --third: one part alone)
+NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js 7 400   # ... and by random taps while games are recorded, the quick tab and the rules tab among them (a seed, the number of taps; four minutes)
 node tools/build_spin6_quick.js --work DIR --shard 1/4   # the quick tab's tables: the coach asked at equal stacks (four shards, twenty minutes on four processors)
 node tools/build_spin6_quick.js --work DIR --write       # ... put together -> guide/six/quick.js (needed after any change to the coach's answers)
 node tools/build_spin6_quick.js --check 40               # ... a sample of the tables asked again of the coach as it answers today (tests/test_six.py runs it)
@@ -699,6 +701,53 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     table view or of a recorded game. It is a chart like the rest: the user trains with it, and the
     point "It is a chart", below, holds for it. The user said they play three or four tables at once;
     nothing was built for use while a game runs, and nothing is to be.
+- **The rules tab** (page 14; asked on 28 December 2026, after page 13 was live: "add a tab, with quick and
+  easy rules; and also my general mistakes also quick and easy to read in the same page please"; the
+  playbook has a section of that name, with every line of hands).
+  - What it is: the page's third view ("Rules", beside "Table" and "Quick"), to read and not to tap.
+    Eight short rules, most with their hands beside them (18 lines of hands), and "Your mistakes": what
+    the reviews of the user's own games found, the costliest first, each with the hands it happened
+    with, how often, what it cost, what to do, a button to its rule and the drill's spots that train
+    it; then what they do right. On a phone the tab starts with all of it in short (a line for each
+    rule, and each mistake with what to do in a line), and a tap on a line goes to its place; in a wide
+    window the rules and the mistakes stand side by side.
+  - The eight rules: 12 big blinds or less is all-in or fold; the later the seat, the more hands go
+    all-in; a call of an all-in needs a much better hand; two all-ins in front: jacks or better, or
+    ace-king suited; a raise in front: all-in or fold; one more out means a prize: tighten up; heads-up
+    it is chips again; stacks far apart change the answer.
+  - Where the hands come from: none is written by hand. Every line is read in the page off the quick
+    tab's tables (`guide/six/quick.js`) at one table: an x4 game, Unknown players, 10bb in play
+    (`RULES_AT` in `six.js`). A line says what the Quick chart says for that spot, and a tap on it
+    opens Quick there, where every stack is one tap. Over a raise a line holds the all-ins only. An x6
+    game has as many hands or up to 3 in 100 more on every line ("x6 a touch wider" in the tab).
+  - What is said in words and is in no table: against two all-ins JJ+ and AKs (the big blind against
+    the first two seats), ace-jack always a fold, ace-queen too unless both all-ins came from the button
+    and the small blind (AQs calls there), kings or better with three left: the coach asked directly,
+    by the page's check at every run. Q9o, QJo and KTo are named as folds over a raise (the user's own
+    hands): no x4 or x6 table of unknown players has them as an all-in with 8bb or more.
+  - The mistakes are `guide/six/review.js`, written by hand from the fourth review (all 44 games):
+    calling an all-in with a weak hand (13 calls that are folds in 147, 3.5% of a buy-in a game at any
+    table); all-in over a raise with a middling hand (18 in 85, the page 4; 1.3%); weak hands all-in
+    when short (35 hands the page folds at an unknown table, 7 at a table that folds; 4.7% and under
+    1%: marked "depends on the table"); all-in with a small ace or king and 13bb or more (0.6%); too
+    tight in the small blind and heads-up (0.6%). Each has what to do in one line (`short`) and at
+    length (`fix`). With them the counts (44 games, 723 decisions, 561
+    the page's play, 11.6% of a buy-in a game given up, 7.5% against tables that fold) and the raiser's
+    calls (22 of 44), which rule 5 quotes. The page shows what the file says and adds nothing; without
+    the file the tab has the rules alone.
+  - After every review of hand histories, write `guide/six/review.js` again from it, and give the page
+    a new number so that browsers ask for the files. Words only: hands, stacks, how often, % of a
+    buy-in. The repository is public: no game's or hand's number, no day, no amount, no player's code
+    (`tests/test_six.py` fails on any of them). The order and the wording follow what the user was told
+    in chat on 28 December 2026 ("tell me my biggest mistakes, in an easy and quick way please").
+  - What to tell the user: the rules are one table's (x4, nothing known of the players, about 10bb in
+    play). Another stack moves the hands (a tap on the line, then the stack); stacks far apart move
+    them most, and there the Table view is the answer (rule 8). The third mistake is no mistake at a
+    table that folds near the money, and the tab says so. A cost is the page's own figure for what a
+    play gives up on average: a hand that was won can be on the list. The mistakes change only when a
+    review is made here from new hand histories: the page reads no file.
+  - It keeps one word (`rules`) with the quick tab's choices (`menlo.six.quick.v1`) and writes nothing
+    else; the keys do nothing there and the bar's buttons are out of sight. A chart like the rest.
 - **Recording a game** (page 11; the user asked for it on 27 December 2026, to see later what can be
   improved, "maybe combined with the poker history of the games"). The playbook, "Recording a game", has
   what a record holds.
@@ -736,7 +785,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     this order: how many decisions, and how many were the page's play; the plays that differ, the
     costliest first in % of a buy-in, each with its three numbers (unknown, solid, for chips) and whether
     a limit of the page touches it (a stack of a few big blinds a hand from its big blind); the pattern
-    they share; then the places, with the margin. A play the page prices close is not a mistake. Nothing
+    they share; then the places, with the margin. Then write the Rules tab's mistakes again from it
+    (`guide/six/review.js`: "The rules tab", above). A play the page prices close is not a mistake. Nothing
     after the flop is judged: say so when a hand was decided there. When the user says how they would
     rather play (as with "more aggressive"), read it both ways and say which parts the count supports:
     their play against the page, and the page against what `field` counted of those tables. Wins are no
@@ -918,13 +968,14 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 633 checks, twenty-one of them all 169 answers against the
-  coach asked directly and fifteen more the quick tab's chart against the coach at equal stacks; two games
+  buttons in a browser (`tools/spin6_page_check.js`, 700 checks, twenty-one of them all 169 answers against the
+  coach asked directly, fifteen more the quick tab's chart against the coach at equal stacks, and the
+  rules tab's 18 lines of hands and what its rules say in words against the coach; two games
   are recorded through the buttons, and every answer in their file is asked again in Node; `--third`,
-  `--levels`, `--page13` and `--quick` run the recorder's later checks, the blinds', page 13's (108) and the
-  quick tab's (137) alone) and by
-  random taps while games are recorded, the quick tab among them (`tools/spin6_page_fuzz.js`; the playbook
-  has the runs); the quick tab's tables by a sample asked again of the coach in the tests; the simulator
+  `--levels`, `--page13`, `--quick` and `--rules` run the recorder's later checks, the blinds', page 13's
+  (108), the quick tab's (137) and the rules tab's (68) alone) and by
+  random taps while games are recorded, the quick tab and the rules tab among them
+  (`tools/spin6_page_fuzz.js`; the playbook has the runs); the quick tab's tables by a sample asked again of the coach in the tests; the simulator
   by its own check (its hand evaluator against a slow one, dealt
   matchups against the equity table, whole games that pay every prize, the answers it plays against
   chips players and unknown ones against the page's on all 169 hands, the same with the blinds to come,
@@ -942,7 +993,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   or a mix of the two), and so is the three in ten of Unknown: it was chosen from simulated games of two
   wheels, and the count of the other players in 44 games holds it without pinning it down. The quick tab
   knows one stack: it is the table view's answer at equal stacks, 19 times in 20 the table view's play on
-  the user's own decisions and furthest off where stacks are far apart. Whole games
+  the user's own decisions and furthest off where stacks are far apart. The rules tab knows one table
+  (x4, unknown players, 10bb in play), and its mistakes are 44 games priced by the page's own numbers. Whole games
   were simulated only in a model in which every player moves all-in or folds and holds exactly the ranges
   of a kind; nothing was measured against results: do not quote a win rate, and do not give the
   simulator's figures as a forecast. An even player loses the 7% fee. How many hands a level lasts is
