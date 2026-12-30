@@ -1,0 +1,80 @@
+Poker Hand #TM9003004112: Tournament #900300400, Daily Hyper $2 Hold'em No Limit - Level5(90/180(22)) - 2026/11/05 19:00:30
+Table '22' 6-max Seat #4 is the button
+Seat 1: 0a6b1e5c (11,178 in chips)
+Seat 2: 17c2d83f (5,578 in chips)
+Seat 3: 28d3fa41 (3,328 in chips)
+Seat 4: Hero (6,668 in chips)
+Seat 5: 39e4ab52 (7,198 in chips)
+17c2d83f: posts the ante 22
+28d3fa41: posts the ante 22
+Hero: posts the ante 22
+39e4ab52: posts the ante 22
+0a6b1e5c: posts the ante 22
+39e4ab52: posts small blind 90
+0a6b1e5c: posts big blind 180
+*** HOLE CARDS ***
+Dealt to 0a6b1e5c 
+Dealt to 17c2d83f 
+Dealt to 28d3fa41 
+Dealt to Hero [5h 4h]
+Dealt to 39e4ab52 
+17c2d83f: folds
+28d3fa41: folds
+Hero: raises 220 to 400
+39e4ab52: folds
+0a6b1e5c: calls 220
+*** FLOP *** [Kc Td 2s]
+0a6b1e5c: checks
+Hero: checks
+*** TURN *** [Kc Td 2s] [9c]
+0a6b1e5c: bets 500
+Hero: folds
+Uncalled bet (500) returned to 0a6b1e5c
+*** SHOWDOWN ***
+0a6b1e5c collected 1,000 from pot
+*** SUMMARY ***
+Total pot 1,000 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Board [Kc Td 2s 9c]
+Seat 1: 0a6b1e5c (big blind) won (1,000)
+Seat 2: 17c2d83f folded before Flop
+Seat 3: 28d3fa41 folded before Flop
+Seat 4: Hero (button) folded on the Turn
+Seat 5: 39e4ab52 (small blind) folded before Flop
+
+Poker Hand #TM9003004075: Tournament #900300400, Daily Hyper $2 Hold'em No Limit - Level5(90/180(22)) - 2026/11/05 18:59:40
+Table '22' 6-max Seat #3 is the button
+Seat 1: 0a6b1e5c (11,200 in chips)
+Seat 2: 17c2d83f (6,000 in chips)
+Seat 3: 28d3fa41 (3,350 in chips)
+Seat 4: Hero (6,000 in chips)
+Seat 5: 39e4ab52 (7,400 in chips)
+0a6b1e5c: posts the ante 22
+17c2d83f: posts the ante 22
+28d3fa41: posts the ante 22
+Hero: posts the ante 22
+39e4ab52: posts the ante 22
+Hero: posts small blind 90
+39e4ab52: posts big blind 180
+*** HOLE CARDS ***
+Dealt to 0a6b1e5c 
+Dealt to 17c2d83f 
+Dealt to 28d3fa41 
+Dealt to Hero [Js Jc]
+Dealt to 39e4ab52 
+0a6b1e5c: folds
+17c2d83f: raises 220 to 400
+28d3fa41: folds
+Hero: raises 900 to 1,300
+39e4ab52: folds
+17c2d83f: folds
+Uncalled bet (900) returned to Hero
+*** SHOWDOWN ***
+Hero collected 1,090 from pot
+*** SUMMARY ***
+Total pot 1,090 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Seat 1: 0a6b1e5c folded before Flop
+Seat 2: 17c2d83f folded before Flop
+Seat 3: 28d3fa41 (button) folded before Flop
+Seat 4: Hero (small blind) collected (1,090)
+Seat 5: 39e4ab52 (big blind) folded before Flop
+

@@ -1,0 +1,391 @@
+Poker Hand #SG7000000037: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level4(30/60) - 2026/11/16 22:53:25
+Table '503' 6-max Seat #6 is the button
+Seat 1: 18025348 (255 in chips)
+Seat 2: Hero (255 in chips)
+Seat 3: 83c3de07 (355 in chips)
+Seat 4: a68703ba (560 in chips)
+Seat 6: d9f03fd1 (375 in chips)
+18025348: posts small blind 30
+Hero: posts big blind 60
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [5c Ac]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to d9f03fd1 
+83c3de07: folds
+a68703ba: folds
+d9f03fd1: folds
+18025348: raises 195 to 255 and is all-in
+Hero: calls 195 and is all-in
+18025348: shows [7c Qh]
+Hero: shows [5c Ac]
+*** FLOP *** [Td Jh 6d]
+*** TURN *** [Td Jh 6d] [Kd]
+*** RIVER *** [Td Jh 6d Kd] [7h]
+*** SHOWDOWN ***
+18025348 collected 510 from pot
+*** SUMMARY ***
+Total pot 510 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Board [Td Jh 6d Kd 7h]
+Seat 1: 18025348 (small blind) showed [7c Qh] and won (510) with a pair of Sevens
+Seat 2: Hero (big blind) showed [5c Ac] and lost with Ace high
+Seat 3: 83c3de07 folded before Flop (didn't bet)
+Seat 4: a68703ba folded before Flop (didn't bet)
+Seat 6: d9f03fd1 (button) folded before Flop (didn't bet)
+
+
+Poker Hand #SG7000000036: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level3(20/40) - 2026/11/16 22:52:37
+Table '503' 6-max Seat #4 is the button
+Seat 1: 18025348 (295 in chips)
+Seat 2: Hero (255 in chips)
+Seat 3: 83c3de07 (355 in chips)
+Seat 4: a68703ba (260 in chips)
+Seat 6: d9f03fd1 (635 in chips)
+d9f03fd1: posts small blind 20
+18025348: posts big blind 40
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [8s 7s]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to d9f03fd1 
+Hero: folds
+83c3de07: folds
+a68703ba: raises 220 to 260 and is all-in
+d9f03fd1: calls 240
+18025348: folds
+a68703ba: shows [6c Ad]
+d9f03fd1: shows [Jh Qc]
+*** FLOP *** [4d Ks 3d]
+*** TURN *** [4d Ks 3d] [3c]
+*** RIVER *** [4d Ks 3d 3c] [9d]
+*** SHOWDOWN ***
+a68703ba collected 560 from pot
+*** SUMMARY ***
+Total pot 560 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Board [4d Ks 3d 3c 9d]
+Seat 1: 18025348 (big blind) folded before Flop
+Seat 2: Hero folded before Flop (didn't bet)
+Seat 3: 83c3de07 folded before Flop (didn't bet)
+Seat 4: a68703ba (button) showed [6c Ad] and won (560) with a pair of Threes
+Seat 6: d9f03fd1 (small blind) showed [Jh Qc] and lost with a pair of Threes
+
+
+Poker Hand #SG7000000035: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level3(20/40) - 2026/11/16 22:51:52
+Table '503' 6-max Seat #3 is the button
+Seat 1: 18025348 (295 in chips)
+Seat 2: Hero (255 in chips)
+Seat 3: 83c3de07 (355 in chips)
+Seat 4: a68703ba (210 in chips)
+Seat 5: 427876fc (50 in chips)
+Seat 6: d9f03fd1 (635 in chips)
+a68703ba: posts small blind 20
+427876fc: posts big blind 40
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [Ts Jc]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+d9f03fd1: folds
+18025348: folds
+Hero: folds
+83c3de07: folds
+a68703ba: raises 40 to 80
+427876fc: calls 10 and is all-in
+Uncalled bet (30) returned to a68703ba
+a68703ba: shows [Ks 9d]
+427876fc: shows [4c Jd]
+*** FLOP *** [Th 4d 9s]
+*** TURN *** [Th 4d 9s] [Ah]
+*** RIVER *** [Th 4d 9s Ah] [9c]
+*** SHOWDOWN ***
+a68703ba collected 100 from pot
+*** SUMMARY ***
+Total pot 100 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Board [Th 4d 9s Ah 9c]
+Seat 1: 18025348 folded before Flop (didn't bet)
+Seat 2: Hero folded before Flop (didn't bet)
+Seat 3: 83c3de07 (button) folded before Flop (didn't bet)
+Seat 4: a68703ba (small blind) showed [Ks 9d] and won (100) with three of a kind, Nines
+Seat 5: 427876fc (big blind) showed [4c Jd] and lost with two pair, Nines and Fours
+Seat 6: d9f03fd1 folded before Flop (didn't bet)
+
+
+Poker Hand #SG7000000034: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level2(15/30) - 2026/11/16 22:50:42
+Table '503' 6-max Seat #2 is the button
+Seat 1: 18025348 (295 in chips)
+Seat 2: Hero (255 in chips)
+Seat 3: 83c3de07 (370 in chips)
+Seat 4: a68703ba (240 in chips)
+Seat 5: 427876fc (345 in chips)
+Seat 6: d9f03fd1 (295 in chips)
+83c3de07: posts small blind 15
+a68703ba: posts big blind 30
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [Jd Qh]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+427876fc: raises 30 to 60
+d9f03fd1: calls 60
+18025348: folds
+Hero: folds
+83c3de07: folds
+a68703ba: folds
+*** FLOP *** [7c 3h 4h]
+427876fc: checks
+d9f03fd1: checks
+*** TURN *** [7c 3h 4h] [Jh]
+427876fc: bets 55
+d9f03fd1: calls 55
+*** RIVER *** [7c 3h 4h Jh] [As]
+427876fc: bets 230 and is all-in
+d9f03fd1: calls 180 and is all-in
+Uncalled bet (50) returned to 427876fc
+427876fc: shows [Ks Ts] (Ace high)
+d9f03fd1: shows [6d Ah] (a pair of Aces)
+*** SHOWDOWN ***
+d9f03fd1 collected 635 from pot
+*** SUMMARY ***
+Total pot 635 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Board [7c 3h 4h Jh As]
+Seat 1: 18025348 folded before Flop (didn't bet)
+Seat 2: Hero (button) folded before Flop (didn't bet)
+Seat 3: 83c3de07 (small blind) folded before Flop
+Seat 4: a68703ba (big blind) folded before Flop
+Seat 5: 427876fc showed [Ks Ts] and lost with Ace high
+Seat 6: d9f03fd1 showed [6d Ah] and won (635) with a pair of Aces
+
+
+Poker Hand #SG7000000033: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level2(15/30) - 2026/11/16 22:49:47
+Table '503' 6-max Seat #1 is the button
+Seat 1: 18025348 (295 in chips)
+Seat 2: Hero (270 in chips)
+Seat 3: 83c3de07 (400 in chips)
+Seat 4: a68703ba (240 in chips)
+Seat 5: 427876fc (345 in chips)
+Seat 6: d9f03fd1 (250 in chips)
+Hero: posts small blind 15
+83c3de07: posts big blind 30
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [6c Kd]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+a68703ba: folds
+427876fc: folds
+d9f03fd1: calls 30
+18025348: folds
+Hero: folds
+83c3de07: checks
+*** FLOP *** [7c 3c 6d]
+83c3de07: checks
+d9f03fd1: bets 30
+83c3de07: folds
+Uncalled bet (30) returned to d9f03fd1
+*** SHOWDOWN ***
+d9f03fd1 collected 75 from pot
+*** SUMMARY ***
+Total pot 75 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Board [7c 3c 6d]
+Seat 1: 18025348 (button) folded before Flop (didn't bet)
+Seat 2: Hero (small blind) folded before Flop
+Seat 3: 83c3de07 (big blind) folded on the Flop
+Seat 4: a68703ba folded before Flop (didn't bet)
+Seat 5: 427876fc folded before Flop (didn't bet)
+Seat 6: d9f03fd1 won (75)
+
+
+Poker Hand #SG7000000032: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level2(15/30) - 2026/11/16 22:49:25
+Table '503' 6-max Seat #6 is the button
+Seat 1: 18025348 (310 in chips)
+Seat 2: Hero (300 in chips)
+Seat 3: 83c3de07 (400 in chips)
+Seat 4: a68703ba (270 in chips)
+Seat 5: 427876fc (270 in chips)
+Seat 6: d9f03fd1 (250 in chips)
+18025348: posts small blind 15
+Hero: posts big blind 30
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [9c Th]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+83c3de07: folds
+a68703ba: calls 30
+427876fc: raises 240 to 270 and is all-in
+d9f03fd1: folds
+18025348: folds
+Hero: folds
+a68703ba: folds
+Uncalled bet (240) returned to 427876fc
+*** SHOWDOWN ***
+427876fc collected 105 from pot
+*** SUMMARY ***
+Total pot 105 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Seat 1: 18025348 (small blind) folded before Flop
+Seat 2: Hero (big blind) folded before Flop
+Seat 3: 83c3de07 folded before Flop (didn't bet)
+Seat 4: a68703ba folded before Flop
+Seat 5: 427876fc collected (105)
+Seat 6: d9f03fd1 (button) folded before Flop (didn't bet)
+
+
+Poker Hand #SG7000000031: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level1(10/20) - 2026/11/16 22:49:01
+Table '503' 6-max Seat #5 is the button
+Seat 1: 18025348 (330 in chips)
+Seat 2: Hero (300 in chips)
+Seat 3: 83c3de07 (370 in chips)
+Seat 4: a68703ba (270 in chips)
+Seat 5: 427876fc (270 in chips)
+Seat 6: d9f03fd1 (260 in chips)
+d9f03fd1: posts small blind 10
+18025348: posts big blind 20
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [Qd 3c]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+Hero: folds
+83c3de07: raises 20 to 40
+a68703ba: folds
+427876fc: folds
+d9f03fd1: folds
+18025348: folds
+Uncalled bet (20) returned to 83c3de07
+*** SHOWDOWN ***
+83c3de07 collected 50 from pot
+*** SUMMARY ***
+Total pot 50 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Seat 1: 18025348 (big blind) folded before Flop
+Seat 2: Hero folded before Flop (didn't bet)
+Seat 3: 83c3de07 collected (50)
+Seat 4: a68703ba folded before Flop (didn't bet)
+Seat 5: 427876fc (button) folded before Flop (didn't bet)
+Seat 6: d9f03fd1 (small blind) folded before Flop
+
+
+Poker Hand #SG7000000030: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level1(10/20) - 2026/11/16 22:48:06
+Table '503' 6-max Seat #4 is the button
+Seat 1: 18025348 (330 in chips)
+Seat 2: Hero (300 in chips)
+Seat 3: 83c3de07 (320 in chips)
+Seat 4: a68703ba (270 in chips)
+Seat 5: 427876fc (280 in chips)
+Seat 6: d9f03fd1 (300 in chips)
+427876fc: posts small blind 10
+d9f03fd1: posts big blind 20
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [2c 7h]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+18025348: folds
+Hero: folds
+83c3de07: raises 20 to 40
+a68703ba: folds
+427876fc: folds
+d9f03fd1: calls 20
+*** FLOP *** [As 9h Ah]
+d9f03fd1: checks
+83c3de07: bets 30
+d9f03fd1: folds
+Uncalled bet (30) returned to 83c3de07
+*** SHOWDOWN ***
+83c3de07 collected 90 from pot
+*** SUMMARY ***
+Total pot 90 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Board [As 9h Ah]
+Seat 1: 18025348 folded before Flop (didn't bet)
+Seat 2: Hero folded before Flop (didn't bet)
+Seat 3: 83c3de07 won (90)
+Seat 4: a68703ba (button) folded before Flop (didn't bet)
+Seat 5: 427876fc (small blind) folded before Flop
+Seat 6: d9f03fd1 (big blind) folded on the Flop
+
+
+Poker Hand #SG7000000029: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level1(10/20) - 2026/11/16 22:47:45
+Table '503' 6-max Seat #3 is the button
+Seat 1: 18025348 (300 in chips)
+Seat 2: Hero (300 in chips)
+Seat 3: 83c3de07 (320 in chips)
+Seat 4: a68703ba (280 in chips)
+Seat 5: 427876fc (300 in chips)
+Seat 6: d9f03fd1 (300 in chips)
+a68703ba: posts small blind 10
+427876fc: posts big blind 20
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [3c 5h]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+d9f03fd1: folds
+18025348: raises 20 to 40
+Hero: folds
+83c3de07: folds
+a68703ba: folds
+427876fc: folds
+Uncalled bet (20) returned to 18025348
+*** SHOWDOWN ***
+18025348 collected 50 from pot
+*** SUMMARY ***
+Total pot 50 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Seat 1: 18025348 collected (50)
+Seat 2: Hero folded before Flop (didn't bet)
+Seat 3: 83c3de07 (button) folded before Flop (didn't bet)
+Seat 4: a68703ba (small blind) folded before Flop
+Seat 5: 427876fc (big blind) folded before Flop
+Seat 6: d9f03fd1 folded before Flop (didn't bet)
+
+
+Poker Hand #SG7000000028: Tournament #900000003, Spin&Gold #3 Hold'em No Limit - Level1(10/20) - 2026/11/16 22:47:24
+Table '503' 6-max Seat #2 is the button
+Seat 1: 18025348 (300 in chips)
+Seat 2: Hero (300 in chips)
+Seat 3: 83c3de07 (300 in chips)
+Seat 4: a68703ba (300 in chips)
+Seat 5: 427876fc (300 in chips)
+Seat 6: d9f03fd1 (300 in chips)
+83c3de07: posts small blind 10
+a68703ba: posts big blind 20
+*** HOLE CARDS ***
+Dealt to 18025348 
+Dealt to Hero [3h 4s]
+Dealt to 83c3de07 
+Dealt to a68703ba 
+Dealt to 427876fc 
+Dealt to d9f03fd1 
+427876fc: folds
+d9f03fd1: folds
+18025348: folds
+Hero: folds
+83c3de07: raises 20 to 40
+a68703ba: folds
+Uncalled bet (20) returned to 83c3de07
+*** SHOWDOWN ***
+83c3de07 collected 40 from pot
+*** SUMMARY ***
+Total pot 40 | Rake 0 | Jackpot 0 | Bingo 0 | Fortune 0 | Tax 0
+Seat 1: 18025348 folded before Flop (didn't bet)
+Seat 2: Hero (button) folded before Flop (didn't bet)
+Seat 3: 83c3de07 (small blind) collected (40)
+Seat 4: a68703ba (big blind) folded before Flop
+Seat 5: 427876fc folded before Flop (didn't bet)
+Seat 6: d9f03fd1 folded before Flop (didn't bet)
+
+

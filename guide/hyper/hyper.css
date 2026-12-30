@@ -1,0 +1,46 @@
+/* Menlo quick guide, Daily Hyper: what this page has that the Spin & Gold page (six/six.css) has not. */
+
+/* the tournament: stage buttons, and the numbers of the lobby */
+.tour .stages{display:flex;flex-wrap:wrap;gap:6px}
+.tour .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+.tour .num{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tour .num span{font-size:11.5px;line-height:1.2;color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tour .num input{width:100%;min-width:0;height:40px;padding:0 8px;border-radius:var(--r-in);border:1px solid var(--line-strong);background:var(--raised);
+  color:var(--white);font:800 18px/1 var(--display);text-align:center;-moz-appearance:textfield;appearance:textfield}
+.tour .num input::-webkit-outer-spin-button,.tour .num input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.tour .num input:focus{outline:none;border-color:var(--yellow)}
+
+/* seven to nine seats: the seat buttons in two rows, the map's pods a little smaller */
+.seats .chip{min-width:0;padding-left:2px;padding-right:2px}
+.map.many .pod{transform:translate(-50%,-50%) scale(.9)}
+
+/* the quick view's second table: the same spot at every stage.  Its rows are named by the kind of table */
+.qmat.qst .qm th[scope=col]{font-size:11px}
+.qmat.qst .qm thead th:first-child{width:64px}
+.qstages{display:flex;flex-wrap:wrap;gap:6px}
+/* ... and its clock comes after the answer, the choices and the tables, not before them */
+#quick .clock{order:5}
+
+/* a line of hands of the rules whose label is longer than a seat's name: the label on a line of its own */
+.rrow.long{grid-template-columns:minmax(0,1fr) auto}
+.rrow.long b{grid-column:1 / -1}
+
+/* the rules view without a review: the second card says how one is made */
+.leaks > p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--soft)}
+
+@media (max-width:640px){
+  .tour .nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* The narrowest phones: a row of the stacks (seat, kind of player, stack with its two buttons, out) is cut to
+   the column.  Page 1 had it some 20 to 40 pixels wider, and with eight or nine players, whose first seats
+   have longer names, the page scrolled sideways. */
+@media (max-width:359px){
+  .sstacks.six .srow{gap:4px;padding-right:2px}
+  .sstacks.six .sname{padding:0 2px 0 6px;gap:5px;font-size:16px;white-space:nowrap}
+  .sstacks.six .sname i{padding:3px 4px}
+  .sstacks.six .stepper{gap:2px}
+  .sstacks.six .stepper button{width:26px}
+  .sstacks.six .srow input{width:44px;font-size:19px}
+  .sstacks.six .prof{max-width:64px;padding:0 5px;font-size:10.5px}
+  .sstacks.six .out{width:24px}
+}

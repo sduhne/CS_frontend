@@ -1,0 +1,327 @@
+/* Spin & Gold 6-max: what this page adds to the quick guide's look (guide.css). */
+
+/* six pods round the table need more room than three */
+.map.tall{aspect-ratio:9/6;max-width:460px}
+.map.tall .pod{min-width:54px}
+
+/* six wheels and six seats in one row each, down to the narrowest phone */
+.field.game .chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+.field.game .chip{min-width:0;padding:0 2px}
+/* the blinds, as the stacks give them, and the button that puts them up */
+.blinds{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:10px}
+.blinds .eyebrow{flex:none}
+.blinds .lvl{flex:1 1 auto;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;white-space:nowrap}
+.blinds .lvl b{font:800 18px/1 var(--display);color:var(--white)}
+.blinds .lvl i{font-style:normal;font-size:12.5px;color:var(--grey)}
+.blinds .stepper button{width:36px;height:36px}
+.blinds .stepper .up{width:auto;padding:0 14px;font:700 13px/1 var(--body);white-space:nowrap}
+.blinds .stepper button:disabled{opacity:.35}
+.blinds + .subhint{margin-top:6px}
+.seats .chip{min-width:0}
+
+/* a stack row: the seat, the kind of player, the stack, out of the game */
+.sstacks.six .srow{gap:6px}
+.sstacks.six .sname{flex:1 1 auto;min-width:0;padding:0 6px 0 10px}
+.sstacks.six .srow input{width:58px}
+.sstacks.six .stepper{gap:4px}
+.sstacks.six .stepper button{width:34px}
+.prof{flex:none;min-height:30px;max-width:92px;padding:0 9px;border-radius:999px;border:1px solid var(--line-strong);background:var(--raised);
+  font:600 11.5px/1 var(--body);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prof.p-std{border-color:#4FD1C5;color:#7FE3DA}
+.prof.p-tight{border-color:#5B8DEF;color:#9DBBFF}
+.prof.p-station{border-color:var(--win);color:var(--win)}
+.prof.p-wild{border-color:var(--hot);color:var(--hot)}
+.prof.p-passive{border-color:var(--white);color:var(--white)}
+.prof.p-chips{border-color:var(--yellow);color:var(--yellow)}
+/* a hand the kinds of player changed: a dot in the lower left corner (the upper right is the close mark's) */
+.cell.moved::before{content:"";position:absolute;left:2px;bottom:2px;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.85}
+.cell.f.moved::before{background:var(--yellow);opacity:1}
+.out{flex:none;width:28px;height:34px;border-radius:8px;font:400 20px/1 var(--body);color:var(--grey)}
+.out.none{visibility:hidden}
+.pod i{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* the solver at work */
+.bar{height:4px;margin-top:10px;border-radius:2px;background:var(--line);overflow:hidden}
+.bar span{display:block;height:100%;background:var(--yellow);transition:width .12s linear}
+
+/* the drill: on a phone its card comes before the answer, which is hidden until you have said yours */
+.guide.drilling #inputs{order:0}
+.drill > .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px}
+.drill .against{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.drill .against .chips{flex:1 1 auto}
+.drill .ask{margin-top:12px;font-size:15px;line-height:1.5;color:var(--white);text-align:center}
+.drill .ask b{font:800 22px/1 var(--display);padding:3px 7px;margin-right:4px;border-radius:6px;background:var(--white);color:var(--ink)}
+.drill .ask.good{color:var(--win)}
+.drill .ask.bad{color:var(--hot)}
+.drill .choices{display:flex;gap:8px;margin-top:12px}
+.choice{flex:1 1 0;min-height:56px;border-radius:var(--r-ctl);border:1px solid var(--line-strong);background:var(--raised);
+  font:italic 800 24px/1 var(--display);text-transform:uppercase;text-align:center;color:var(--white)}
+.choice.go{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.choice.wide{display:block;width:100%;margin-top:12px}
+.drill .rule{margin-top:12px;font-size:13px;color:var(--soft);text-align:center}
+.hint.center{text-align:center;margin-top:6px}
+.foot a{color:var(--soft)}
+
+/* the record of a game: the line under the bar while one is recorded, how it ended, the games that were kept */
+#rec{margin-bottom:12px}
+#rec:empty{display:none}
+#games{order:7}
+.dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--loss)}
+.reset.rec{gap:7px;padding:0 12px;color:var(--white);font-weight:700}
+.recbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:8px 8px 8px 12px;
+  border-radius:var(--r-ctl);border:1px solid var(--line-strong);background:var(--panel)}
+.recbar .live{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;color:var(--soft)}
+.recbar .live b{color:var(--white);font-weight:700}
+.recacts{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mini{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line-strong);
+  background:var(--raised);font:600 13px/1 var(--body);color:var(--soft);white-space:nowrap}
+.mini.go{border-color:var(--yellow);color:var(--yellow)}
+.mini.hot{border-color:var(--loss);color:var(--loss)}
+.recform > .head,.games > .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.recform > .head .hint{text-align:right}
+.places{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.place{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:54px;border-radius:var(--r-in);
+  border:1px solid var(--line-strong);background:var(--raised);color:var(--white)}
+.place b{font:800 19px/1 var(--display)}
+.place i{font:600 11px/1 var(--body);font-style:normal;color:var(--grey)}
+.place.paid i{color:var(--win)}
+.place.on{background:var(--yellow);border-color:var(--yellow);color:var(--ink)}
+.place.on i{color:var(--ink)}
+.recform .recacts,.games .recacts{margin-top:10px}
+.recnote{display:block;width:100%;height:38px;margin-top:10px;padding:0 10px;border-radius:var(--r-in);border:1px solid var(--line-strong);
+  background:var(--ink);font:400 13px/1 var(--body);color:var(--white)}
+.recnote::placeholder{color:var(--grey)}
+.recwarn{margin-top:8px;font-size:12.5px;color:var(--hot)}
+.recstart{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;width:100%;min-height:40px;margin-top:10px;padding:6px 12px;border-radius:var(--r-in);
+  border:1px solid var(--line-strong);background:var(--raised);text-align:left}
+.recstart b{font:700 13px/1.2 var(--body);color:var(--white)}
+.recstart span{font-size:12px;line-height:1.3;color:var(--grey)}
+.recsum{font-size:13px;line-height:1.45;color:var(--soft)}
+.recsum + .recsum{margin-top:4px}
+.glist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.grow{border-radius:var(--r-in);border:1px solid var(--line);background:var(--raised)}
+.grow.open{border-color:var(--line-strong)}
+.ghead{display:grid;grid-template-columns:minmax(0,1fr) 46px 34px 44px 62px;align-items:center;gap:6px;width:100%;min-height:40px;padding:0 10px;
+  font-size:13px;color:var(--soft);text-align:left}
+.ghead .when{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghead .wheel{font-weight:700;color:var(--white)}
+.ghead b{font:800 16px/1 var(--display);color:var(--white)}
+.ghead b.paid{color:var(--win)}
+.ghead .net,.ghead .hn{text-align:right;white-space:nowrap}
+.ghead .hn{font-size:12px;color:var(--grey)}
+.gbody{padding:2px 10px 10px}
+.hands{display:flex;flex-direction:column;gap:2px;margin-top:10px}
+.hrow{display:flex;align-items:baseline;gap:8px;width:100%;padding:5px 6px;border-radius:6px;font-size:12.5px;line-height:1.35;color:var(--soft);text-align:left}
+.hrow b{flex:none;min-width:16px;font-weight:700;color:var(--grey);text-align:right}
+.hrow.miss span{color:var(--hot)}
+button.hrow{background:var(--ink)}
+.more{display:block;width:100%;min-height:34px;margin-top:6px;font:600 13px/1 var(--body);color:var(--grey);text-align:center}
+.rectext{display:block;width:100%;margin-top:10px;padding:8px;border-radius:var(--r-in);border:1px solid var(--line-strong);background:var(--ink);
+  font:400 11px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--soft);resize:vertical}
+/* under the answer: what you played (one tap), or the recorded hand that is on the page */
+.played{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px;padding:8px 10px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--panel)}
+.played .eyebrow{flex:none}
+.played .hint{flex:1 1 150px;min-width:0;font-size:12.5px;color:var(--soft)}
+.played.view{border-color:var(--line-strong)}
+
+/* the page asks who it was: the question in the answer's place, a button a seat; on the map the seats that can
+   be tapped are ringed */
+.slab.asking{border-color:var(--yellow)}
+.slab.asking .verb{color:var(--white)}
+.slab.asking .whom{margin-top:8px}
+.slab.asking .whom .chip{flex:1 1 44px;min-height:44px;padding:0 4px;font:800 15px/1 var(--display);letter-spacing:.01em}
+button.pod.can.ask{border-color:var(--yellow);border-style:dashed;opacity:1}
+.minibar.asking .verb{font-size:19px;color:var(--yellow)}
+
+@media (hover:hover){
+  .prof:hover,.out:hover{border-color:var(--white);color:var(--white)}
+  .mini:hover,.recstart:hover,.place:hover{border-color:var(--white)}
+  .mini:hover,.more:hover{color:var(--white)}
+  .mini.go:hover{border-color:var(--yellow);color:var(--yellow)}
+  .slab.asking .whom .chip:hover{border-color:var(--yellow);color:var(--yellow)}
+  .place.on:hover{border-color:var(--yellow)}
+  .ghead:hover .when,button.hrow:hover span{color:var(--white)}
+}
+@media (min-width:560px){
+  .sstacks.six + .presets{grid-template-columns:repeat(12,1fr)}
+}
+@media (max-width:479px){                      /* a phone: three buttons beside the name, so Next hand is the short word; */
+  .next .long{display:none}                    /* and while the answer is in the bar, the drill button makes room for it */
+  .next .short{display:inline}
+  .top.away .drillbtn{display:none}
+  .roomy{display:none}                         /* the line of a recorded game keeps to one row: Finish is in the bar */
+  .ghead{grid-template-columns:minmax(0,1fr) 40px 30px 36px 54px;padding:0 8px}
+}
+@media (max-width:359px){                      /* the narrowest phones: the mark stands for the name */
+  .brand .word{display:none}
+  .field.game .chip{font-size:13px}
+}
+@media (max-width:399px){
+  .sstacks.six .stepper button{width:30px}
+  .sstacks.six .srow input{width:50px}
+  .prof{max-width:76px;padding:0 7px}
+}
+
+/* ---------- the three views of the page: the table that is solved, the quick tab, the rules tab ---------- */
+/* the guide's two games, a page each: one tap from the top of either (".games" is the card of recorded games) */
+.twogames{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+.twogames > *{display:flex;align-items:center;justify-content:center;min-width:0;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid var(--line);
+  font:700 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;color:var(--grey);text-decoration:none}
+.twogames .on{border-color:var(--line-strong);background:var(--panel);color:var(--white)}
+.twogames a:hover,.twogames a:focus-visible{color:var(--yellow);border-color:var(--yellow);outline:none}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.tabs:empty{display:none}
+.tab{min-height:44px;padding:6px 12px;border-radius:var(--r-in);border:1px solid var(--line-strong);background:var(--panel);text-align:left;
+  display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
+.tab b{font:800 17px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;color:var(--soft)}
+.tab span{font-size:11px;line-height:1.2;color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab span i{font-style:normal}
+.tab.on{border-color:var(--yellow);background:var(--raised)}
+.tab.on b{color:var(--yellow)}
+#quick{display:none}
+.guide.quicktab #quick{display:block}
+.guide.quicktab > .cols,.guide.quicktab > #rec,.guide.quicktab .drillbtn{display:none}
+#rules{display:none}
+.guide.rulestab #rules{display:block}
+.guide.rulestab > .cols,.guide.rulestab > #rec,.guide.rulestab .tools{display:none}
+/* the quick tab: on a phone the answer comes first and stays under the bar while the choices are tapped */
+.qans{order:0;position:sticky;top:calc(52px + env(safe-area-inset-top,0px));z-index:6;background:var(--ink);padding-bottom:4px;margin-bottom:-4px}
+.qin{order:1}.qgrid{order:2}.qmat{order:3}.qrules{order:4}
+.qans .slab{min-height:88px}
+/* a stack: one step less, the tables' stacks, one step more; seven to a row at every width (the minus and the
+   plus are the row's first and last) */
+.qstacks{grid-template-columns:repeat(7,minmax(0,1fr));margin-top:0}
+.qstacks .chip{min-height:38px;font-size:15px}
+.qstacks .qstep{font:700 19px/1 var(--body);color:var(--yellow);background:var(--ink)}
+/* the chart of a spot that is being solved comes when its answer does */
+.qchart{order:2;display:flex;flex-direction:column;gap:var(--gap,12px)}
+.qchart:empty{display:none}
+.qnum{margin-top:10px}
+p.qnum{margin-bottom:0}
+/* who it was: every player who is in the pot is tapped; in a raise the first is the raiser */
+.qwho .chip i,.qwhose .chip i{font-style:normal;font-weight:600;font-size:10.5px;letter-spacing:.02em;opacity:.85}
+.qwho .chip i{margin-left:5px;text-transform:uppercase}
+.qsizes .chip{flex:1}
+/* the other players' stacks: one button a player, his stack under his name ("=" is yours) */
+.field .head.qothers{margin-top:12px}
+.qwhose{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.qwhose .chip{min-width:0;min-height:44px;padding:0 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font:800 14px/1 var(--display);letter-spacing:.01em}
+.qwhose .chip.said{border-color:var(--yellow)}
+.qwhose .chip.said:not(.on) i{color:var(--yellow);opacity:1}
+.qwhose .chip.inpot:not(.on){box-shadow:inset 0 -3px 0 var(--yellow)}
+.qpad{margin-top:8px;padding:8px 8px 10px;border-radius:var(--r-in);background:var(--ink);border:1px solid var(--line)}
+.qpad .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.qpad .head .chip{min-height:30px;font-size:12px}
+/* five lines: in a narrow window they go on two rows before a word is cut */
+.qlines .chip{flex:1 1 auto;padding:0 8px}
+.qn{grid-template-columns:repeat(5,1fr);margin-top:0}
+/* three kinds of table: in a narrow window they go on two rows before a word is cut */
+.qkinds .chip{flex:1 1 auto;padding:0 8px;white-space:nowrap}
+/* who has more chips than the stack in play: three words in a row; under it, the way to each player's stack */
+.qcovers .chip{flex:1 1 auto;padding:0 8px;white-space:nowrap}
+.qmore{margin-top:10px;min-height:30px;font-size:12px;color:var(--soft)}
+.qwords{margin:0 0 6px;font-size:12.5px;line-height:1.4;color:var(--soft);overflow-wrap:anywhere}
+.qwords b{color:var(--white);margin-right:4px}
+.qm{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;margin:2px 0 8px}
+.qm th{font:700 11px/1 var(--body);color:var(--grey);text-align:center;padding:3px 0}
+.qm thead th:first-child{width:38px}                 /* a fixed layout takes its columns from the first row: the names' column */
+.qm tbody th{text-align:left;color:var(--soft);white-space:nowrap}
+.qm td{padding:0;text-align:center}
+.qm td button{display:block;width:100%;height:30px;border-radius:3px;font:700 12px/1 var(--body);font-variant-numeric:tabular-nums}
+.qm .h0{background:var(--ink);color:#6E6E78}
+.qm .h1{background:#3A1D15;color:var(--soft)}
+.qm .h2{background:#5C2A1C;color:var(--white)}
+.qm .h3{background:#8A3B25;color:var(--white)}
+.qm .h4{background:#B84C30;color:var(--white)}
+.qm .h5{background:#E05D3D;color:var(--ink)}
+.qm .h6{background:var(--yellow);color:var(--ink)}
+.qm .me{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--white);position:relative;z-index:1}
+.qrules ol{margin:0 0 8px;padding-left:20px;font-size:13px;line-height:1.45;color:var(--soft)}
+.qrules li + li{margin-top:6px}
+.qrules b{color:var(--white)}
+/* the rules tab: to read.  A rule is its number, one line that says it, and the hands in lines that open in
+   the quick tab; a mistake is what it was, the hands, what it cost and what to do instead */
+.rshort{margin-bottom:12px}
+.rshort .rtoc + .eyebrow{display:block;margin:14px 0 10px}
+.rtoc{list-style:none;margin:0;padding:0}
+.rtoc button{display:flex;align-items:center;gap:10px;width:100%;min-height:38px;padding:6px 0;border-top:1px solid var(--line);text-align:left;
+  font:600 13.5px/1.3 var(--body);color:var(--white)}
+.rtoc .no{width:22px;height:22px;border-radius:50%;font:800 13px/22px var(--display);text-align:center;flex:none;background:var(--yellow);color:var(--ink)}
+.rtoc.leaks .no{background:var(--loss)}
+.rtoc button > span:nth-child(2){flex:1;min-width:0}
+.rtoc small{display:block;margin-top:2px;font:400 12.5px/1.35 var(--body);color:var(--grey)}
+.rtoc.leaks button{align-items:flex-start}
+.rtoc.leaks .no{margin-top:1px}
+.rtoc.leaks i{margin-top:3px}
+.rtoc i{flex:none;font:700 10px/1.2 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--grey);text-align:right;max-width:76px}
+.rcols{display:flex;flex-direction:column;gap:12px}
+.rules h2,.leaks h2{font:italic 800 26px/1 var(--display);text-transform:uppercase;letter-spacing:-.01em;margin:2px 0 8px}
+.rules h2{color:var(--yellow)}
+.leaks h2{color:var(--hot)}
+.rules > .hint,.leaks > .hint{line-height:1.45}
+/* a rule of the rules tab.  Not every .rule: the clock's sentence and the plan's are paragraphs of that class */
+.rules .rule{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.rule .no,.leak .no{width:26px;height:26px;border-radius:50%;font:800 16px/26px var(--display);text-align:center;flex:none}
+.rule .no{background:var(--yellow);color:var(--ink)}
+.rule h3,.leak h3,.good h3{font:700 15px/1.3 var(--body);color:var(--white);margin:3px 0 0}
+.rule p{margin-top:6px;font-size:13px;line-height:1.45;color:var(--soft)}
+.rule p.lead{margin-top:10px;font-size:12px;color:var(--grey)}
+.rrow{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:baseline;width:100%;margin-top:4px;padding:8px 9px;border-radius:8px;
+  border:1px solid var(--line);background:var(--raised);text-align:left}
+.rrow b{font:800 15px/1.2 var(--display);text-transform:uppercase;letter-spacing:.01em;color:var(--yellow)}
+.rrow .hd{font-size:13px;line-height:1.5;color:var(--white);overflow-wrap:anywhere}
+.rrow .grp{display:inline-block;margin-right:10px}
+.rrow .grp:last-child{margin-right:0}
+.rrow .grp em{font:700 10.5px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--grey);margin-right:4px}
+.rrow i{font:700 12px/1.2 var(--body);color:var(--soft);font-variant-numeric:tabular-nums}
+.rules .rkey{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);line-height:1.5}
+.rules .rkey b{color:var(--soft)}
+.leak{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.leak .tag{display:inline-block;padding:3px 8px;border-radius:999px;font:700 10.5px/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;
+  background:rgba(255,92,92,.14);color:var(--loss)}
+.leak.mid .tag{background:var(--yellow-wash);color:var(--yellow)}
+.leak.low .tag{background:var(--raised);color:var(--soft)}
+.leak h3{display:flex;align-items:flex-start;gap:8px;margin:8px 0 0}
+.leak .no{background:var(--loss);color:var(--ink);margin-top:-3px}
+.leak.mid .no{background:var(--yellow)}
+.leak.low .no{background:var(--line-strong);color:var(--white)}
+.leak .lhands{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 2px}
+.leak .lhands span{padding:3px 7px;border-radius:6px;border:1px solid var(--line-strong);background:var(--raised);font:700 12px/1.2 var(--body)}
+.leak p{margin-top:6px;font-size:13px;line-height:1.45;color:var(--soft)}
+.leak .fix{margin-top:8px;padding:8px 10px;border-radius:8px;border-left:3px solid var(--win);background:rgba(61,220,132,.09);color:var(--white)}
+.leak .fix b{display:block;margin-bottom:2px;font:700 10.5px/1.2 var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--win)}
+.leak .lmore{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.good{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.good h3{color:var(--win)}
+.good ul{margin:6px 0 10px;padding-left:18px;font-size:13px;line-height:1.45;color:var(--soft)}
+.good li + li{margin-top:4px}
+@media (max-width:479px){                            /* three tabs in a phone's width: the short half of each line */
+  .tab{padding:6px 9px}
+  .tab span i{display:none}
+}
+@media (max-width:359px){                            /* the narrowest phones: "100" has to fit a column of the table of widths */
+  .tab{padding:6px 7px}
+  .tab span{font-size:10.5px;letter-spacing:-.01em}
+  .qm{border-spacing:1px}
+  .qm thead th:first-child{width:34px}
+  .qm td button{font-size:11px;letter-spacing:-.02em}
+}
+@media (min-width:560px){
+  .presets.qn{grid-template-columns:repeat(5,1fr)}
+}
+@media (min-width:960px){
+  .qans{position:static;padding-bottom:0;margin-bottom:0}
+  .guide.quicktab .top{margin-bottom:0}
+  /* the rules and the mistakes side by side: both are read, so neither stays put */
+  .rshort{display:none}
+  .rcols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+  .rcols.one{grid-template-columns:minmax(0,720px)}
+}
+@media (hover:hover){
+  .rrow:hover{border-color:var(--grey)}
+  .rtoc button:hover{color:var(--yellow)}
+  .tab:hover{border-color:var(--grey)}
+  .tab.on:hover{border-color:var(--yellow)}
+  .qm td button:hover{filter:brightness(1.2)}
+}
