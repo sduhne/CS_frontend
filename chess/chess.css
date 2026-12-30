@@ -1,0 +1,193 @@
+/* Menlo Chess: one dark look, phone first. The colours and the type are the site's. */
+
+/* ---------- 1. Tokens ---------- */
+:root{
+  color-scheme:dark;
+  --ink:#0A0A0B;--panel:#151518;--raised:#1D1D22;--line:#26262B;--line-strong:#3A3A42;
+  --yellow:#FFD60A;--yellow-hover:#FFE55C;--yellow-wash:#1E1A0B;
+  --white:#FFFFFF;--soft:#C9C9D1;--grey:#9A9AA3;--loss:#FF5C5C;--win:#3DDC84;
+  --p0:#F2484B;--p1:#4A8CFF;--p2:#FFD60A;--p3:#33C973;--pdead:#74767F;
+  --sq-l:#DCDDE4;--sq-d:#A7AAB8;--pc-line:#111115;
+  --display:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif;
+  --body:Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+}
+
+/* ---------- 2. Base ---------- */
+*{box-sizing:border-box}
+html,body{margin:0}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--ink);color:var(--white);font:400 14px/1.45 var(--body);
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;padding-top:env(safe-area-inset-top,0px)}
+button{font:inherit;color:inherit;margin:0;cursor:pointer;background:none;border:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.4}
+h1,h2,h3,p,ul{margin:0}
+[hidden]{display:none!important}
+:focus{outline:0}
+:focus-visible{outline:2px solid var(--white);outline-offset:2px}
+.eyebrow{font:700 11px/1.2 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--grey)}
+.hint{font-size:12.5px;color:var(--grey)}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+
+.app{max-width:1180px;margin:0 auto;padding:0 max(10px,env(safe-area-inset-right,0px)) 20px max(10px,env(safe-area-inset-left,0px))}
+
+/* ---------- 3. Header ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;height:52px}
+.brand{display:flex;align-items:center;gap:9px;min-width:0;color:inherit;text-decoration:none}
+.mark{width:28px;height:28px;flex:none;display:block}
+.mark-bg{fill:var(--yellow)}.mark-m{fill:var(--ink)}
+.word{font:italic 800 22px/1 var(--display);text-transform:uppercase;letter-spacing:-.01em;white-space:nowrap}
+.word b{color:var(--yellow);font-weight:800}
+.sub{font:700 11px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--grey);white-space:nowrap;
+  padding-left:10px;border-left:1px solid var(--line-strong)}
+.tools{display:flex;align-items:center;gap:8px;flex:none}
+.pill{height:36px;padding:0 13px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel);
+  font:600 13px/1 var(--body);color:var(--soft);white-space:nowrap}
+.pill.strong{border-color:var(--yellow);background:var(--yellow);color:var(--ink);font-weight:700}
+.pill.strong:hover{background:var(--yellow-hover)}
+@media (max-width:520px){.sub{display:none}}
+@media (max-width:359px){.word{font-size:19px}.pill{padding:0 10px;font-size:12px}}
+
+/* ---------- 4. The page: the board, and beside or below it the rest ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.stage{display:flex;justify-content:center;min-width:0}
+.side{display:flex;flex-direction:column;gap:10px;min-width:0}
+@media (min-width:940px){
+  .layout{grid-template-columns:minmax(0,1fr) 340px;align-items:start;gap:18px}
+  .side{position:sticky;top:10px;max-height:calc(100vh - 20px)}
+}
+
+/* ---------- 5. The board ---------- */
+.board{position:relative;width:100%;max-width:min(780px,calc(100vh - 84px));max-width:min(780px,calc(100svh - 84px));aspect-ratio:1/1;
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:default;-webkit-tap-highlight-color:transparent}
+/* a phone treats the board as something to be tapped */
+@media (hover:none){.board{cursor:pointer}}
+.squares{position:absolute;top:0;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(14,1fr);grid-template-rows:repeat(14,1fr)}
+.sq{position:relative;min-width:0;min-height:0}
+.sq.l{background:var(--sq-l)}.sq.d{background:var(--sq-d)}
+.sq.x{visibility:hidden}
+/* the cross's outer corners, rounded a little */
+.sq.tl{border-top-left-radius:22%}.sq.tr{border-top-right-radius:22%}.sq.bl{border-bottom-left-radius:22%}.sq.br{border-bottom-right-radius:22%}
+/* the last move of each player, in that player's colour */
+.sq.m0::before,.sq.m1::before,.sq.m2::before,.sq.m3::before,.sq.sel::before,.sq.hint::before,.sq.chk::before{content:"";position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}
+.sq.m0::before{background:rgba(242,72,75,.42)}.sq.m1::before{background:rgba(74,140,255,.42)}
+.sq.m2::before{background:rgba(255,214,10,.5)}.sq.m3::before{background:rgba(51,201,115,.42)}
+.sq.sel::before{background:rgba(255,255,255,.62);box-shadow:inset 0 0 0 2px var(--ink)}
+.sq.hint::before{background:rgba(255,255,255,.3);box-shadow:inset 0 0 0 3px var(--white)}
+.sq.chk::before{background:radial-gradient(circle,rgba(255,40,40,.95) 0,rgba(255,40,40,.55) 45%,rgba(255,40,40,0) 75%)}
+/* where the chosen piece may go: a dot on an empty square, a ring round a piece */
+.sq.go::after{content:"";position:absolute;left:34%;top:34%;width:32%;height:32%;border-radius:50%;background:rgba(10,10,11,.42);pointer-events:none}
+.sq.tk::after{content:"";position:absolute;left:5%;top:5%;width:90%;height:90%;border-radius:50%;border:3px solid rgba(10,10,11,.5);pointer-events:none}
+.board.mine .sq.go,.board.mine .sq.tk{cursor:pointer}
+.lab{position:absolute;font:700 9px/1 var(--body);color:rgba(10,10,11,.55);pointer-events:none}
+.lab.f{right:2px;bottom:2px}.lab.r{left:2px;top:2px}
+@media (max-width:520px){.lab{font-size:7px}}
+
+.pieces{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}
+.pc{position:absolute;left:0;top:0;width:7.142857%;height:7.142857%;transition:transform .2s cubic-bezier(.2,.7,.3,1),opacity .18s;will-change:transform}
+.board.still .pc{transition:none}
+.pc svg{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.pc.c0{color:var(--p0)}.pc.c1{color:var(--p1)}.pc.c2{color:var(--p2)}.pc.c3{color:var(--p3)}
+.pc.dead{color:var(--pdead)}
+.pc.dead svg{filter:none;opacity:.82}
+.pc.gone{opacity:0}
+.pc.top{z-index:3}
+.bd{fill:currentColor;stroke:var(--pc-line);stroke-width:1.5;stroke-linejoin:round}
+.ln{fill:none;stroke:var(--pc-line);stroke-width:1.4;stroke-linecap:round;opacity:.75}
+.dt{fill:var(--pc-line)}
+
+/* ---------- 6. The four players, in the cut corners ---------- */
+.plates{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none}
+.plate{position:absolute;width:21.428571%;height:21.428571%;padding:5%  0 0 0;display:flex}
+.plate.s0{right:0;bottom:0;padding:1.4% 0 0 1.4%}
+.plate.s1{left:0;bottom:0;padding:1.4% 1.4% 0 0}
+.plate.s2{left:0;top:0;padding:0 1.4% 1.4% 0}
+.plate.s3{right:0;top:0;padding:0 0 1.4% 1.4%}
+.plate .in{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;padding:6px 8px;border-radius:12px;
+  background:var(--panel);border:1.5px solid var(--line);overflow:hidden;transition:border-color .15s,box-shadow .15s}
+.plate.c0{--pc:var(--p0)}.plate.c1{--pc:var(--p1)}.plate.c2{--pc:var(--p2)}.plate.c3{--pc:var(--p3)}
+.plate .nm{display:flex;align-items:center;gap:5px;font:700 10.5px/1.15 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--pc);white-space:nowrap}
+.plate .nm i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--pc)}
+.plate .pts{font:italic 800 30px/1 var(--display);font-variant-numeric:tabular-nums lining-nums;color:var(--white)}
+.plate .pts small{font:700 12px/1 var(--body);font-style:normal;color:var(--win);margin-left:4px;opacity:0;transition:opacity .3s}
+.plate .pts small.on{opacity:1}
+.plate .st{font:600 10.5px/1.2 var(--body);color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.2em}
+.plate.turn .in{border-color:var(--pc);box-shadow:0 0 0 1px var(--pc),0 0 18px -4px var(--pc)}
+.plate.out .in{opacity:.55}
+.plate.out .nm{color:var(--grey)}.plate.out .nm i{background:var(--grey)}
+.plate.think .st::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1s steps(4,end) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (max-width:620px){
+  .plate .in{padding:4px 6px;border-radius:9px}
+  .plate .nm{font-size:8.5px;gap:4px}.plate .nm i{width:6px;height:6px}
+  .plate .pts{font-size:22px}.plate .pts small{font-size:10px;margin-left:3px}
+  .plate .st{font-size:8.5px}
+}
+@media (max-width:359px){.plate .pts{font-size:19px}.plate .st{font-size:8px}}
+
+.toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;max-width:70%;padding:10px 16px;border-radius:12px;
+  background:rgba(10,10,11,.92);border:1px solid var(--line-strong);font:700 14px/1.3 var(--body);text-align:center;pointer-events:none;
+  box-shadow:0 10px 30px rgba(0,0,0,.5)}
+
+/* ---------- 7. Beside the board ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.status .headline{font:italic 800 24px/1.1 var(--display);text-transform:uppercase;letter-spacing:.01em;margin-top:4px}
+.status .hint{margin-top:4px;min-height:1.45em}
+.actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.btn{min-height:42px;padding:0 10px;border-radius:12px;border:1px solid var(--line-strong);background:var(--raised);
+  font:600 13.5px/1 var(--body);color:var(--white);white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--grey)}
+.btn.danger.sure{border-color:var(--loss);color:var(--loss)}
+.btn.gold{grid-column:1/-1;border-color:var(--yellow);background:var(--yellow);color:var(--ink);font-weight:700}
+.moves{margin-top:8px;max-height:260px;overflow-y:auto;font-variant-numeric:tabular-nums;-webkit-overflow-scrolling:touch}
+@media (min-width:940px){.moves{max-height:calc(100vh - 420px);min-height:120px}}
+.mrow{display:grid;grid-template-columns:22px repeat(4,minmax(0,1fr));gap:4px;align-items:baseline;padding:2px 0}
+.mrow .n{font-size:11px;color:var(--grey)}
+.mrow span{font:500 12px/1.35 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .c0{color:var(--p0)}.mrow .c1{color:var(--p1)}.mrow .c2{color:var(--p2)}.mrow .c3{color:var(--p3)}
+.mrow b{font-weight:700;color:var(--win);margin-left:3px;font-size:10.5px}
+.mnote{padding:3px 0 3px 26px;font:600 11.5px/1.35 var(--body);color:var(--soft)}
+.moves .none{font-size:12.5px;color:var(--grey);padding:2px 0}
+.rules summary{cursor:pointer;list-style:none}
+.rules summary::-webkit-details-marker{display:none}
+.rules summary::after{content:" +";color:var(--yellow)}
+.rules[open] summary::after{content:" \2212"}
+.rules ul{margin-top:8px;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--soft)}
+.foot{padding:16px 0 0;font-size:11.5px;color:var(--grey);text-align:center}
+
+/* ---------- 8. The sheet: a new game, a finished game ---------- */
+.veil{position:fixed;top:0;left:0;right:0;bottom:0;z-index:20;background:rgba(5,5,6,.72);display:flex;align-items:center;justify-content:center;
+  padding:max(12px,env(safe-area-inset-top,0px)) 12px max(12px,env(safe-area-inset-bottom,0px));overflow-y:auto}
+.sheet{width:min(460px,100%);max-height:100%;overflow-y:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:18px;padding:18px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.sheet h2{font:italic 800 30px/1 var(--display);text-transform:uppercase;letter-spacing:.01em}
+.sheet h2 b{color:var(--yellow)}
+.sheet .lead{margin-top:6px;color:var(--soft);font-size:13.5px}
+.sheet .eyebrow{margin-top:16px}
+.levels{margin-top:8px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.lv{min-height:52px;border-radius:12px;border:1px solid var(--line-strong);background:var(--raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 2px}
+.lv b{font:800 20px/1 var(--display)}
+.lv i{font:600 9.5px/1 var(--body);font-style:normal;color:var(--grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (max-width:359px){.levels{gap:4px}.lv i{font-size:8px;letter-spacing:-.02em}}
+.lv.on{border-color:var(--yellow);background:var(--yellow);color:var(--ink)}
+.lv.on i{color:var(--ink)}
+.lvnote{margin-top:8px;font-size:12.5px;color:var(--soft);min-height:2.9em}
+.lvnote b{color:var(--white)}
+.seats{margin-top:8px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.seat{min-height:40px;border-radius:12px;border:1px solid var(--line-strong);background:var(--raised);font:600 12.5px/1 var(--body);display:flex;align-items:center;justify-content:center;gap:5px}
+.seat i{width:8px;height:8px;border-radius:50%;flex:none}
+.seat.c0 i{background:var(--p0)}.seat.c1 i{background:var(--p1)}.seat.c2 i{background:var(--p2)}.seat.c3 i{background:var(--p3)}
+.seat.on{border-color:var(--white);box-shadow:0 0 0 1px var(--white)}
+.sheet .row{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.sheet .row .btn{flex:1 1 0;min-height:48px;font-size:15px}
+.sheet .row .btn.gold{grid-column:auto;flex:2 1 0}
+/* on a phone the main button takes a line of its own, above the others */
+@media (max-width:520px){.sheet .row .btn{flex:1 1 40%;font-size:14px}.sheet .row .btn.gold{flex:1 1 100%;order:-1}}
+.final{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.frow{display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.frow .pl{font:800 18px/1 var(--display);color:var(--grey)}
+.frow .who{display:flex;align-items:center;gap:7px;font-weight:600}
+.frow .who i{width:9px;height:9px;border-radius:50%}
+.frow.c0 .who i{background:var(--p0)}.frow.c1 .who i{background:var(--p1)}.frow.c2 .who i{background:var(--p2)}.frow.c3 .who i{background:var(--p3)}
+.frow .p{font:italic 800 22px/1 var(--display);font-variant-numeric:tabular-nums}
+.frow.me{border-color:var(--yellow)}
+.frow.me .pl{color:var(--yellow)}
