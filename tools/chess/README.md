@@ -50,6 +50,9 @@ When a file of the page changes, raise `PAGE` in `ui.js` and the `?v=` marks in 
 
 ## Putting it up
 
+`GO_LIVE.md` is the request to the session that keeps menlo.bet: the files and their sha256, what the
+server would need, what was checked, and what to look at in a preview.
+
 The folder `chess/` is served as it is at `/chess/` (and `/chess` sent on to `/chess/`). It needs
 nothing from the server but its own files, and holds under
 `default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:`.
