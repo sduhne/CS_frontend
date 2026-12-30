@@ -26,8 +26,17 @@ of more than 20 can be claimed.
 
 ## The levels
 
-`LEVELS` in `chess/engine.js`. 1 moves at random, 2 takes what it can, 3 to 7 look one to four moves
-ahead with less and less carelessness, 8 to 10 look deeper and take up to 2.5, 4 and 7 seconds a move.
+`LEVELS` in `chess/engine.js`. 1 moves at random, 2 takes what it can, 3 to 9 look one to four moves
+ahead (four is a full round: every player's answer) with less and less carelessness. 10 looks as far as
+9 and plays the player first: in its reckoning the player's standing weighs more than the other bots'
+(`focus`; the page tells the bots which seat is the player's).
+
+How they were set: `ladder.js` holds two levels against each other, two seats each. Each of 1 to 9 was
+held against the next that way, 16 to 24 games a pair, and came out below it, clearly up to 6 and by
+a small margin from 6 to 9. Looking deeper than a full round did not come out stronger (depth 5 against
+depth 4 over 16 games, and four times the thinking time over 24), so no level rests on it. For 10 the
+measure was the game as the page plays it: a level 9 in one seat against three bots finished 2.58th on
+average against level 9 and 3.00th against level 10 (24 games each).
 
 ## Checking it
 

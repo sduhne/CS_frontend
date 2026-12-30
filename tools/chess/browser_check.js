@@ -169,6 +169,16 @@ function clean(log, what) {
     await s.ctx.close();
   }
 
+  console.log('the top level');
+  s = await open(browser, {}); page = s.page;
+  await newGame(page, 10, 2); await myTurn(page, 60000);
+  await move(page, await page.evaluate(pageThink, 5)); await myTurn(page, 60000);
+  v = await page.evaluate(() => ({ n: window.MenloChess.engine.actions().length, level: window.MenloChess.game().level, label: document.getElementById('level-label').textContent, worker: window.MenloChess.run.workerOk }));
+  ok(v.n === 6 && v.level === 10 && v.label === 'Level 10' && v.worker, 'level 10 as Yellow: two bots before you, a full round after, in the worker');
+  await compare(page, 'level 10');
+  clean(s.log, 'level 10');
+  await s.ctx.close();
+
   console.log('resigning and skipping to the end');
   s = await open(browser, {}); page = s.page;
   await newGame(page, 3, 0); await myTurn(page);

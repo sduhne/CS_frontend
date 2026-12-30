@@ -332,7 +332,7 @@ const kings = [[0, K, 'h1'], [1, K, 'a7'], [2, K, 'g14'], [3, K, 'n8']];
     return good === 6;
   }
   const quiet = [[0, P, 'g2'], [0, P, 'h2'], [0, P, 'i2'], [1, P, 'b6'], [1, P, 'b7'], [1, P, 'b8'], [2, P, 'f13'], [2, P, 'g13'], [2, P, 'h13'], [3, P, 'm7'], [3, P, 'm8'], [3, P, 'm9']];
-  for (let level = 5; level <= 10; level++) {
+  for (let level = 6; level <= 10; level++) {
     eq(best(level, { turn: 0, pieces: kings.concat(quiet, [[0, R, 'e5'], [1, Q, 'e9'], [1, B, 'a6']]) }), 'e5e9', 'level ' + level + ' takes a loose queen');
     eq(best(level, { turn: 0, pieces: kings.concat(quiet, [[0, R, 'e5'], [1, Q, 'e9']]) }), 'e5a5', 'level ' + level + ' prefers the mate on the a-file to the queen');
     ok(best(level, { turn: 0, pieces: kings.concat(quiet, [[0, Q, 'e5'], [1, R, 'e9'], [1, R, 'c9'], [0, N, 'j1']]) }) !== 'e5e9', 'level ' + level + ' does not give a queen for a guarded rook');
@@ -343,6 +343,16 @@ const kings = [[0, K, 'h1'], [1, K, 'a7'], [2, K, 'g14'], [3, K, 'n8']];
     /* Red's queen is attacked by a pawn; it must move away, wherever to */
     ok(/^e5/.test(best(level, { turn: 0, pieces: kings.concat(quiet, [[0, Q, 'e5'], [1, P, 'd4'], [1, P, 'c5']]) })), 'level ' + level + ' moves a queen a pawn attacks');
   }
+  /* the top level plays one player before the others: of two equal takes it makes the one from that player */
+  (function () {
+    /* Red's rook can take Blue's on f10 or Green's on j6, both loose; its king has h2 to step to */
+    const spec = { turn: 0, pieces: kings.concat(quiet.filter(x => x[2] !== 'h2'), [[0, P, 'h3'], [0, R, 'f6'], [1, R, 'f10'], [3, R, 'j6']]) };
+    const take = human => { E.place(spec); const r = E.think(Object.assign({}, L[10], { blunder: 0, ms: 1200, human: human })); return C.sqName(C.from(r.move)) + C.sqName(C.to(r.move)); };
+    ok(L[10].focus > 0 && L.slice(1, 10).every(l => !l.focus), 'only the top level plays one player first');
+    eq(take(1), 'f6f10', 'level 10 takes from Blue when Blue is the player');
+    eq(take(3), 'f6j6', 'level 10 takes from Green when Green is the player');
+    E.place(spec); const h = E.hash(); E.think(Object.assign({}, L[10], { ms: 300, human: 0 })); ok(E.hash() === h, 'and plays as ever in the player\u2019s own seat');
+  })();
   /* every level answers with a legal move, in every phase of a game, and in time */
   const rand = rng(77);
   for (let level = 1; level <= 10; level++) {

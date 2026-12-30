@@ -9,14 +9,14 @@ var NAMES = C.COLORS, LEVELS = C.LEVELS, DEAD = C.DEAD;
 var NOTES = ['',
   'Moves at random and takes a piece now and then.',
   'Takes whatever it can and sees no danger.',
+  'Looks one move ahead, when it looks at all.',
   'Looks one move ahead, often carelessly.',
   'Sees the next player\u2019s answer, with slips.',
   'Rarely gives a piece away; misses longer plans.',
   'Counts three moves ahead.',
-  'Counts a full round ahead: every player\u2019s answer.',
-  'Looks past the round. Steady, no slips.',
-  'Deeper still. Takes up to 4 seconds a move.',
-  'As deep as it can in 7 seconds a move.'];
+  'Counts a full round ahead, every player\u2019s answer, with a slip now and then.',
+  'A full round ahead, and steady.',
+  'A full round ahead, steady, and all three play you first: your pieces before each other\u2019s.'];
 var PLACES = ['', '1st', '2nd', '3rd', '4th'];
 
 var E = C.create(), brain = null;
@@ -310,6 +310,7 @@ function hush() {                        /* nobody is to answer what was asked b
 function botCfg() {
   var cfg = {}, base = LEVELS[game.level], k;
   for (k in base) cfg[k] = base[k];
+  cfg.human = game.human;                /* the top level plays the player first */
   if (!E.alive(game.human) && cfg.ms) cfg.ms = Math.min(cfg.ms, run.skip ? 50 : 350);
   return cfg;
 }
@@ -417,8 +418,8 @@ function hint() {
   game.assisted = true; save();
   $('btn-hint').disabled = true; $('status-hint').textContent = 'Looking for a move\u2026';
   var cfg = {}, k, turnAt = E.actions().length;
-  for (k in LEVELS[8]) cfg[k] = LEVELS[8][k];
-  cfg.ms = 1500;
+  for (k in LEVELS[9]) cfg[k] = LEVELS[9][k];
+  cfg.noise = 0; cfg.ms = 1500;
   ask(cfg, function (move) {
     if (!run.input || E.actions().length !== turnAt) return;
     view.hint = { from: C.from(move), to: C.to(move) };

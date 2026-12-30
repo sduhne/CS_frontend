@@ -113,14 +113,14 @@ var ZRL = new Int32Array(4), ZRH = new Int32Array(4);
 var LEVELS = [null,
   { name: 'Novice',   kind: 'random', capture: 0.3 },
   { name: 'Beginner', kind: 'greedy', wander: 0.3 },
-  { name: 'Casual',   kind: 'search', depth: 1, q: 1, noise: 170, blunder: 0.12, ms: 500 },
-  { name: 'Amateur',  kind: 'search', depth: 2, q: 2, noise: 140, blunder: 0.08, ms: 700 },
-  { name: 'Skilled',  kind: 'search', depth: 2, q: 4, noise: 45, blunder: 0.01, ms: 900 },
-  { name: 'Club',     kind: 'search', depth: 3, q: 4, noise: 20, ms: 1200 },
-  { name: 'Advanced', kind: 'search', depth: 4, q: 4, noise: 10, ms: 1500 },
-  { name: 'Expert',   kind: 'search', depth: 5, q: 6, noise: 0, ms: 2500 },
-  { name: 'Master',   kind: 'search', depth: 6, q: 6, noise: 0, ms: 4000 },
-  { name: 'Champion', kind: 'search', depth: 12, q: 8, noise: 0, ms: 7000 }
+  { name: 'Casual',   kind: 'search', depth: 1, q: 1, noise: 260, blunder: 0.25, ms: 500 },
+  { name: 'Amateur',  kind: 'search', depth: 1, q: 1, noise: 170, blunder: 0.12, ms: 500 },
+  { name: 'Skilled',  kind: 'search', depth: 2, q: 2, noise: 140, blunder: 0.08, ms: 700 },
+  { name: 'Club',     kind: 'search', depth: 2, q: 4, noise: 45, blunder: 0.01, ms: 900 },
+  { name: 'Advanced', kind: 'search', depth: 3, q: 4, noise: 20, ms: 1200 },
+  { name: 'Expert',   kind: 'search', depth: 4, q: 4, noise: 70, blunder: 0.02, ms: 1500 },
+  { name: 'Master',   kind: 'search', depth: 4, q: 4, noise: 10, ms: 1500 },
+  { name: 'Champion', kind: 'search', depth: 4, q: 4, noise: 0, focus: 0.6, ms: 1500 }
 ];
 
 var MAXPLY = 96, MAXMOVES = 768, INF = 1 << 28;
@@ -513,7 +513,7 @@ function create() {
   var moveBuf = new Int32Array(MAXPLY * MAXMOVES), scoreBuf = new Int32Array(MAXPLY * MAXMOVES);
   var killers = new Int32Array(MAXPLY * 2), hist = null;
   var ttLo = null, ttHi = null, ttMv = null, ttVal = null, ttDepth = null, ttFlag = null;
-  var nodes = 0, deadline = 0, stopped = false, rootC = 0, extLimit = 0, qLimit = 4;
+  var nodes = 0, deadline = 0, stopped = false, rootC = 0, extLimit = 0, qLimit = 4, focusC = -1, focusW = 0;
   var evS = new Int32Array(4);
 
   /* how a position stands for the player the search works for: its own score against the others',
@@ -541,7 +541,11 @@ function create() {
       evS[c] = v;
     }
     for (c = 0; c < 4; c++) if (c !== rootC) { if (evS[c] > max) max = evS[c]; sum += evS[c]; }
-    return evS[rootC] - ((max * 3 + sum) / 6 | 0);
+    v = (max * 3 + sum) / 6;
+    /* a level that plays one player before the others counts that player's standing once more, on top
+       of its share among the others: what the other bots gain still weighs what it did */
+    if (focusC >= 0) v += evS[focusC] * focusW;
+    return evS[rootC] - (v | 0);
   }
 
   function scoreMoves(base, end, ply, ttMove, c) {
@@ -698,7 +702,8 @@ function create() {
     return ((pc & 7) === Q || flag === F_PROMO) ? (n === 2 ? 1 : 5) : (n === 2 ? 5 : 20);
   }
 
-  /* cfg: a level's line from LEVELS, with ms and depth as limits. Returns { move, score, depth, nodes, ms }. */
+  /* cfg: a level's line from LEVELS, with ms and depth as limits, and for a level with `focus` the seat
+     of the player it plays first as `human`. Returns { move, score, depth, nodes, ms }. */
   function think(cfg) {
     var t0 = now(), c = turn, legal = legalMoves(), i, j, m, mv, caps, pool, pick1, top;
     if (!legal.length) return { move: 0, score: 0, depth: 0, nodes: 0, ms: 0 };
@@ -732,6 +737,8 @@ function create() {
     } else { ttLo.fill(0); ttHi.fill(0); ttDepth.fill(0); hist.fill(0); }
     killers.fill(0);
     rootC = c; stopped = false; deadline = t0 + (cfg.ms || 1000); qLimit = cfg.q || 4;
+    focusW = cfg.focus || 0;
+    focusC = (focusW > 0 && cfg.human >= 0 && cfg.human < 4 && cfg.human !== c && alive[cfg.human]) ? cfg.human : -1;
     var noise = cfg.noise || 0, win = noise ? 2 * noise : 6, before = kingsAttackedBy(c);
     var list = legal.map(function (x) {
       var p = board[(x >> 9) & 511];
@@ -857,7 +864,7 @@ function create() {
     lists: function () { return [0, 1, 2, 3].map(function (c) { return Array.prototype.slice.call(pl[c], 0, pn[c]).join(','); }).join('|'); },
     state: function () { return { lo: hashLo, hi: hashHi, mat: [mat[0], mat[1], mat[2], mat[3]], pst: [pst[0], pst[1], pst[2], pst[3]], count: [pn[0], pn[1], pn[2], pn[3]], castle: castle, sp: sp,
       ep: [epSq[0], epSq[1], epSq[2], epSq[3]], epPawn: [epPawn[0], epPawn[1], epPawn[2], epPawn[3]] }; },
-    evalFor: function (c) { var r = rootC, v; rootC = c; v = evaluate(); rootC = r; return v; }
+    evalFor: function (c) { var r = rootC, f = focusC, v; rootC = c; focusC = -1; v = evaluate(); rootC = r; focusC = f; return v; }
   };
 }
 
