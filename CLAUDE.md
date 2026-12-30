@@ -536,6 +536,12 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
 - **On the site.** The page is `hyper.html` in the folder menlo.bet/poker serves: menlo.bet/poker/hyper.html,
   behind the same login; the row at the top of the Spin & Gold page leads to it, and the foot of the page
   gives its number.
+  - Page 4 (commit d50b613: Quick asks one stack again, with the word for who has more; two files change,
+    `hyper.html` and `hyper/hyper.js`, and `hyper/coach.js` keeps this page's Unknown apart from the Spin
+    & Gold page's new one; no answer of the coach changes) was asked for on 30 December 2026, 23:44 UTC,
+    with page 18 of the Spin & Gold page: "On the site" in that section has the request. Until the Menlo
+    Gaming session reports the swap, the live page is page 3. If the foot of the user's page says page 3
+    afterwards: Quick asks "Your stack" and "The others".
   - Page 3 (commit b9e7fba: Quick with the stacks said, the Table view not served, the first review; it
     went up with page 17 of the Spin & Gold page, 34 files) is live there since 30 December 2026, 20:06
     UTC, by the Menlo Gaming session's report. "On the site" in the Spin & Gold section has the request,
@@ -586,7 +592,7 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
     left need while those are more (what was typed is kept beside them, as `base`, under the same name
     in the browser; page 1 ignores it, so a swap back loses nothing).
   - The Artifacts: "Menlo Hyper: GGPoker Daily Hyper" was created on 29 December 2026 with page 1 and has
-    page 3 now; the Spin & Gold Artifact has page 17 (both updated on 30 December 2026).
+    page 4 now; the Spin & Gold Artifact has page 18 (both updated on 30 December 2026, 23:43 UTC).
 - **Limits.** Places paid and the prizes are guesses until a lobby is seen. The prize model knows this hand
   only, and nothing is counted for the blinds to come. Unknown's share is another game's. First in with 9 to
   12bb is all-in or fold and the small raise starts at 13, so a seat plays more hands with 15bb than with 12.
@@ -1461,6 +1467,27 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   to learn the ranges from (the whole range, the widths by seat and stack, the rules), and described to
   the user as that. It changes nothing in this point.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
+  - Page 18 (commit d50b613: Unknown as the players were counted, one stack again, the wheel's start,
+    the seventh review; 34 files, 11 of them changed against the live copy: `index.html`, `hyper.html`,
+    `six/six.js`, `six/six.css`, `six/spot.js`, `six/coach.js`, `six/engine.js`, `six/quick.js`,
+    `six/review.js`, `hyper/hyper.js` and `hyper/coach.js`; none new) was asked for on 30 December 2026,
+    23:44 UTC, with page 4 of the Daily Hyper page: the hashes of the 34 files, what was checked here and
+    nine cases for a preview (the wheel's start; the three kinds of table; the button of three with 6bb
+    under each of the three words: 13, 27 and 70 hands in 100; the big blind against a button all-in of
+    3bb: 18, 32, and 70 with each stack said; two all-ins by seat; the rules' new sentences; the Daily
+    Hyper's button on the bubble with 6bb: 17, 54 and 14; its big blind near the money; a swap back).
+    The request is the go-ahead under the owner's standing word ("How a page goes up changed", below),
+    and the user was told so in the same turn. Until that session reports the swap, the live page is
+    page 17: record its report here when it comes (the time, what it read back, its remarks), and what
+    the user says their page shows.
+  - If the foot of the user's page says page 17 after page 18 is up (a copy the browser kept: a reload
+    brings the new one; or a swap back): Quick asks "Your stack" and "The others", has two kinds of
+    table, starts with 10bb, and Unknown is the old mix (the button of six with 10bb: 23 hands in 100
+    where page 18 has 35).
+  - What the browser keeps under page 18: the same names, with `cover`, `more`, `own` and `fresh` beside
+    page 17's words. Page 17 reads its own words and carries the others along; where it changed the
+    spot, the mark (`own`) no longer fits and the word for who has more goes. Tried here with the live
+    page's own files (39 checks, both pages): a swap back loses nothing.
   - Page 17 (commit b9e7fba: Quick with the stacks said, the Table view not served, the fifth review; 34
     files: seven changed against the live copy, `index.html`, `six/six.js`, `six/six.css`,
     `six/review.js`, `hyper.html`, `hyper/hyper.js` and `hyper/review.js`, and one new, `six/spot.js`)
