@@ -534,6 +534,26 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   six. A review's players left are reckoned, not read. Bounty hypers and 8-Max specials are not covered.
   Nothing was measured against results: do not quote a win rate; an even player loses the 8% fee. Checked in
   headless Chromium on Linux only. Say so.
+- **Daily Hyper or Spin & Gold** (asked on 30 December 2026: which is better for them, for the pages, and
+  for dollars, at small buy-ins; the playbook has the figures under that name).
+  - For the pages as they stand: Spin & Gold. Its structure, the other players and the user's own play are
+    known; the hyper page has none of the three yet.
+  - For dollars: not known for either; nothing was measured against results. By the structure: a Spin &
+    Gold game costs an even player 7% whatever they do, and three or four tables (about 30 games an hour)
+    put ten times the buy-ins or more through that fee, which pays only with an edge nothing shows yet.
+    A Daily Hyper entered late costs an even player little by the prize model (a fresh 10bb stack: 0.97
+    to 1.07 buy-ins, a figure that leaves out the blinds it is about to pay) and has more room for each
+    buy-in. But an entry swings by about 6 buy-ins against 1.5, about 85 entries in 100 return nothing,
+    the money is at the last table, and at one to three entries an hour the results say nothing for
+    thousands of entries.
+  - The pick given, as a judgment: the hourly Daily Hyper (not the bounty one) as the game played for
+    money, at the lowest buy-in of their range and entered in the last third of late registration; Spin &
+    Gold beside it as the game that can be measured (400 games place the return within 7.5 points); a
+    higher buy-in in neither until then; the drill's "An all-in" first, because the calls cost most on a
+    bubble and at a final table.
+  - Do not turn it into a promise or a forecast. Keep what they report from either game: it is the check
+    on the pick. If the spins show a return over the fee after a few hundred games, say so and put the
+    pick to them again: that game then earns more an hour.
 
 ## Spin & Gold 6-max guide
 

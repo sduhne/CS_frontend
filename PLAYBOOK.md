@@ -3552,6 +3552,55 @@ node tools/hyper_history.js pace   FILE...   # the levels by the clock, hands a 
   with the chips the one before ended with, the summary's rows name what the play had; a file bent in one
   place (twelve ways) is reported each time.
 
+### Daily Hyper or Spin & Gold
+
+Asked on 30 December 2026: which of the two games is better for the player, for the pages, and for money, at
+small buy-ins. Neither page has been measured against results, so what can be set side by side is the
+structure:
+
+| | Spin & Gold, six players | Daily Hyper |
+|---|---|---|
+| The fee | 7% | 8% |
+| An even player gets back | 93%, every game | 92% from the start; for a stack bought late about 97 to 107% by the prize model (below) |
+| Paid | a third of the players | about 15 entries in 100 (taken, not read) |
+| One entry swings by (standard deviation) | 1.5 buy-ins | about 6 buy-ins |
+| Entries an hour | about 30 at three or four tables | one to three (it starts once an hour) |
+| Entries until the return is known within 7.5 points of a buy-in | about 400: some 14 hours of play | about 6,400: thousands of hours |
+| What the page rests on | GGPoker's own table and 44 games of the player's; 220 other players counted; four reviews | two tournaments of another player; the prizes a stand-in; no count and no review yet |
+
+- **The swing of a Daily Hyper** is by the page's ladder: 6.0 buy-ins an entry among 1,000 entries, 6.4 among
+  1,300. First place is 124 buy-ins. The last six places take 44% of the pool, and an even player is among
+  them once in about 170 entries; three quarters of the swing come from the first three places. Of the 150
+  paid places 86 pay less than three buy-ins. Four times in ten, a hundred entries of an even player pass
+  without a place among the last nine, and they give back about 47 buy-ins.
+- **A stack bought late.** At the start every stack is the same and worth 0.92 buy-ins. By the prize model a
+  fresh stack is worth 0.94 to 0.97 at 125/250 (24bb; with 85 to 60 entries in 100 left), 0.95 to 1.00 at
+  200/400 (15bb; 70 to 45 left) and 0.97 to 1.07 at 300/600 (10bb; 60 to 31 left), for the price of one: a
+  stack under the average is worth more a chip. (How many are left at those moments is not in the files,
+  but for the 31 in 100 reckoned at one tournament's close: each figure is given over a range.) The model
+  counts nothing for the blinds that stack is about
+  to pay (2.25bb a round), so the figures are high; published ICM work has a late entry at about break-even
+  after the fee. In Spin & Gold nothing gives the fee back.
+- **Money an hour** is the edge times the buy-ins put in. The player's 44 games lasted six minutes on average
+  from the first hand to the last (twelve of them under three), so three or four tables are about 30 games
+  an hour: ten times the buy-ins of three entries an hour in a tournament, and ten times the fee. That pays
+  only with an edge over the 7%, which nothing shows yet (43 games: +0.24 buy-ins a game, give or take
+  0.31, one x20 game in it; by the page's numbers the play gives up 12% of a buy-in a game to the page's
+  own).
+- **Room for an edge**, as a judgment. Spin & Gold: little. A game is 17 hands and two places in six are
+  paid. In the model the page's answers were worth more than the fee only where everybody at the table
+  ignores the prizes (about 14 points of a buy-in over an even player there, 8 for the answer made for
+  solid players), and the tables counted are mostly not that; the best regulars of the three-player game
+  are said to make a few points. The Daily Hyper: more for each buy-in (a field of a thousand at a small
+  buy-in, more hands for an edge to add up, and far from the money the antes make wide first all-ins
+  right), less than any slower tournament, and none of it measured.
+- **What was answered.** For the pages as they stand: Spin & Gold. For money: not known for either. The pick
+  given: the hourly Daily Hyper (not the bounty one) as the game played for money, at the lowest buy-in of
+  the range and entered in the last third of late registration, where a fresh stack is 10 to 17bb and the
+  page's answers are solved ones; Spin & Gold beside it as the game that can be measured (400 games); a
+  higher buy-in in neither before that. A judgment, not a measurement: what the player reports from either
+  game is the check on it.
+
 ### Limits
 
 - **The structure is two tournaments' word.** Places paid, the prizes and the close of registration are
