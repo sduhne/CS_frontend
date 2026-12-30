@@ -178,7 +178,8 @@ function coach() {
    the game without a raise shared by tables that differ only in the kinds of player */
 function tableOf(h, kinds) {
   const {K, C, tables, mains} = coach(), P = K.PROFILES, prizes = K.GAMES[h.game].prizes;
-  const profiles = kinds.map((p, k) => (k === h.seat || p === "std" ? null : P[p].chips ? {bet: P[p].bet, call: P[p].call, chips: P[p].chips} : {bet: P[p].bet, call: P[p].call}));
+  const kindFor = (p) => { const o = {bet: P[p].bet, call: P[p].call}; for (const k of ["chips", "floor", "safe", "often"]) if (P[p][k] != null) o[k] = P[p][k]; return o; };
+  const profiles = kinds.map((p, k) => (k === h.seat || p === "std" ? null : kindFor(p)));
   const base = JSON.stringify([h.stacks, prizes]), key = base + JSON.stringify(profiles);
   let t = tables.get(key);
   if (!t) {

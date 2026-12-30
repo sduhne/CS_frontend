@@ -210,6 +210,16 @@ const FLASHED = made({no: 109, button: 5, level: "Level2(15/30)", cards: "[Kc 7h
   rows: ["Board [8s Ad Ac 4d 7s]", "Seat 1: a1a1a1a1 (big blind) folded before Flop", "Seat 2: b2b2b2b2 folded before Flop (didn't bet)", "Seat 3: c3c3c3c3 folded before Flop (didn't bet)",
          "Seat 4: Hero showed [Kc 7h] and won (555) with two pair, Aces and Sevens", "Seat 5: d5d5d5d5 (button) showed [Jd 9d] and lost with a pair of Aces",
          "Seat 6: e6e6e6e6 (small blind) folded before Flop"]});
+/* a hand of the 53rd game, made again the same way: a player calls, folds to two all-ins, and after the river
+   shows both of his cards, with what they would have made; his row of the summary still says that he folded */
+const FLASHED_BOTH = made({no: 111, button: 2, level: "Level4(30/60)", cards: "[6d 2c]", pot: 470,
+  seats: [[1, "a1a1a1a1", "900"], [2, "b2b2b2b2", "190"], [4, "Hero", "280"], [5, "d5d5d5d5", "430"]],
+  posts: ["Hero: posts small blind 30", "d5d5d5d5: posts big blind 60"],
+  play: ["a1a1a1a1: calls 60", "b2b2b2b2: raises 130 to 190 and is all-in", "Hero: folds", "d5d5d5d5: raises 240 to 430 and is all-in", "a1a1a1a1: folds",
+         "Uncalled bet (240) returned to d5d5d5d5", "d5d5d5d5: shows [Qs Qh]", "b2b2b2b2: shows [3c Ad]", "*** FLOP *** [5c Jc 6c]", "*** TURN *** [5c Jc 6c] [4d]",
+         "*** RIVER *** [5c Jc 6c 4d] [7s]", "a1a1a1a1: shows [9c Tc] (a flush Jack high)", "*** SHOWDOWN ***", "b2b2b2b2 collected 470 from pot"],
+  rows: ["Board [5c Jc 6c 4d 7s]", "Seat 1: a1a1a1a1 folded before Flop", "Seat 2: b2b2b2b2 (button) showed [3c Ad] and won (470) with a straight, Seven to Three",
+         "Seat 4: Hero (small blind) folded before Flop", "Seat 5: d5d5d5d5 (big blind) showed [Qs Qh] and lost with a pair of Queens"]});
 const TIED = made({no: 110, button: 1, cards: "[Kd 4s]", pot: 900,
   posts: ["b2b2b2b2: posts small blind 10", "c3c3c3c3: posts big blind 20"],
   play: ["Hero: raises 280 to 300 and is all-in", "d5d5d5d5: folds", "e6e6e6e6: folds", "a1a1a1a1: folds", "b2b2b2b2: calls 290 and is all-in", "c3c3c3c3: calls 280 and is all-in",
@@ -250,6 +260,21 @@ test("a winner nobody called shows his cards: read from the summary's row, and n
   /* in a pot that was shown down the row names the hand: one that does not is reported */
   assert.ok(/the summary has Hero show cards with no hand named, in a pot that was not his alone/.test(
     H.readHistory(FLASHED.replace("Seat 4: Hero showed [Kc 7h] and won (555) with two pair, Aces and Sevens", "Seat 4: Hero showed [Kc 7h] and won (555)")).problems.join("\n")));
+});
+
+test("a player who had folded shows both of his cards after the river: read, and no hand at the showdown", () => {
+  const h = one(FLASHED_BOTH);
+  assert.deepStrictEqual(h.flashed, [{name: "a1a1a1a1", card: "9c", cards: ["9c", "Tc"]}]);
+  assert.deepStrictEqual(Object.keys(h.shown).sort(), ["b2b2b2b2", "d5d5d5d5"]);
+  assert.deepStrictEqual([h.end.a1a1a1a1, h.end.b2b2b2b2, h.end.Hero, h.end.d5d5d5d5, h.total.pot], [840, 470, 250, 240, 470]);
+  /* his cards are his choice to show: no hand of the count of the other players */
+  assert.strictEqual(H.spot(h, "a1a1a1a1").hand, null);
+  /* only that was seen: both cards with what they make, from a player who had folded.  The same line from a
+     player who is still in is a hand at the showdown, and the summary has to say so */
+  const said = (from, to) => H.readHistory(swap(from, to)(FLASHED_BOTH)).problems.join("\n");
+  assert.ok(/the summary and the play do not show the same cards for a1a1a1a1/.test(said("a1a1a1a1: shows [9c Tc] (a flush Jack high)", "a1a1a1a1: shows [9c Tc]")));
+  assert.ok(/the summary and the play do not show the same cards for a1a1a1a1/.test(said("Seat 1: a1a1a1a1 folded before Flop", "Seat 1: a1a1a1a1 showed [9c Tc] and lost with a flush, Jack high")));
+  assert.ok(/a line this reader has not seen: "a1a1a1a1: shows \[9c Tc 2d\] \(a flush Jack high\)"/.test(said("a1a1a1a1: shows [9c Tc] (a flush Jack high)", "a1a1a1a1: shows [9c Tc 2d] (a flush Jack high)")));
 });
 
 test("a player who had folded shows one of his cards: read, and no hand at the showdown", () => {
@@ -524,44 +549,68 @@ test("a recorded game beside the hands: which hand was which, and how far what w
 test("the review: every decision asked of the coach at the real table, and set against what was played", () => {
   const rows1 = H.review(G1), rows2 = H.review(G2);
   const marks = (rows) => rows.map((r) => r.decisions.map((d) => (d.judge.same ? "=" : d.judge.fine ? "~" : "x")).join("")).join("");
-  assert.strictEqual(marks(rows1), "======x=====x");
+  assert.strictEqual(marks(rows1), "======x=~====");
   assert.strictEqual(marks(rows2), "==============");
   const call = rows1[6].decisions[0], last = rows1[12].decisions[0];
-  assert.deepStrictEqual([call.did, call.page.play, last.did, last.page.play], ["CALL", "FOLD", "ALLIN", "FOLD"]);
-  assert.ok(near(call.judge.cost, 0.415, 0.02) && !last.judge.fine && near(last.judge.cost, 0.183, 0.02), `${call.judge.cost} ${JSON.stringify(last.judge)}`);
-  /* the last hand: an all-in on the button of three with 3.1bb, the big blind next hand.  By the one hand alone the
-     page folds it by 0.22bb.  With what the coach counts for the blinds to come the all-in is right against solid
-     players; against unknown players less is counted (by the share of play for chips), and it stays a fold */
+  assert.deepStrictEqual([call.did, call.page.play, last.did, last.page.play], ["CALL", "FOLD", "ALLIN", "ALLIN"]);
+  assert.ok(near(call.judge.cost, 0.447, 0.02) && last.judge.same && last.judge.cost === 0, `${call.judge.cost} ${JSON.stringify(last.judge)}`);
+  /* the last hand: an all-in on the button of three with 3.1bb, the big blind next hand.  With what the coach
+     counts for the blinds to come the all-in is right against solid players, and by this hand alone it is not.
+     Against unknown players the same is counted (they are taken to play for the prizes); against players who
+     call a lot a fifth of it (by their share of play for chips) */
   const lu = last.answers.unknown, ls = last.answers.std;
-  assert.ok(ls.lee > 0.1 && ls.lee < 0.25 && near(lu.lee, K.leeKeep(K.PROFILES.unknown.chips) * ls.lee, 1e-9) && near(K.leeKeep(K.PROFILES.unknown.chips), 0.2, 1e-9), `counted for the blinds to come: ${lu.lee} ${ls.lee}`);
-  assert.ok(near(lu.delta - lu.lee, -0.218, 0.02) && lu.play === "FOLD" && !lu.close && lu.delta < -0.05, `${lu.delta} ${lu.close}`);
+  assert.ok(ls.lee > 0.1 && ls.lee < 0.25 && near(lu.lee, ls.lee, 1e-9) && near(K.leeKeep(K.PROFILES.loose.chips), 0.2, 1e-9) && K.PROFILES.unknown.chips == null, `counted for the blinds to come: ${lu.lee} ${ls.lee}`);
+  assert.ok(lu.play === "ALLIN" && !lu.close && lu.delta - lu.lee > 0.05, `against unknown players an all-in by this hand alone too: ${lu.delta} ${lu.close}`);
   assert.ok(ls.play === "ALLIN" && ls.delta > 0 && ls.delta - ls.lee < 0, `against solid players: ${ls.delta}`);
   assert.strictEqual(call.answers.unknown.lee, 0, "a call has nothing counted");
   /* the answer is the coach's, asked directly with the table typed exactly */
-  const {E, C} = Games.coach(), U = K.PROFILES.unknown, kind = {bet: U.bet, call: U.call, chips: U.chips};
+  const {E, C} = Games.coach(), U = K.PROFILES.unknown, kind = {bet: U.bet, call: U.call, floor: U.floor, safe: U.safe, often: U.often};
   const direct = C.table({stacks: [1.75, 4.25, 6.08, 7.05, 5.17, 5.7], prizes: [2.5, 1.5], profiles: [kind, kind, kind, kind, kind, null]}).ask({hero: 5, line: "allin", from: [1]});
   while (!direct.step(1000)) { /* until it is solved */ }
   const out = direct.answer(), i = E.HAND_INDEX.K3o;
   assert.deepStrictEqual([call.answers.unknown.play, out.code[i]], ["FOLD", "FOLD"]);
   assert.ok(near(call.answers.unknown.delta, out.delta[i], 1e-9));
   assert.ok(near(call.answers.unknown.facts.need, 0.394, 0.002) && near(call.answers.unknown.facts.chips, 3.25 / 9, 1e-6), "a call needs 39% for the prizes and 36% for the chips");
-  /* against solid players and against players who play for chips the numbers are others; heads-up the kinds are one */
-  assert.ok(call.answers.std.delta < call.answers.unknown.delta && call.answers.unknown.delta < call.answers.chips.delta);
+  /* an unknown player's first all-in is the solved range, moved in less often: a call of it is priced as against a
+     solid player.  Against players who play for chips the number is another; heads-up the kinds are one */
+  assert.ok(near(call.answers.std.delta, call.answers.unknown.delta, 1e-9) && call.answers.unknown.delta < call.answers.chips.delta);
   const duel = rows2[13].decisions[0];
   assert.ok(duel.answers.std === duel.answers.unknown && duel.answers.chips === duel.answers.unknown);
   /* in buy-ins: a big blind's worth of prize money is the prizes over the big blinds in play */
   assert.ok(near(H.buyins(G1, rows1[6].spot), 4 / 30, 1e-6) && near(H.buyins(G1, rows1[12].spot), 4 / 15, 1e-9));
   const shown = H.showReview(G1, rows1).join("\n");
-  assert.ok(/13 decisions asked: the page's play in 11, as good in 0 \(a close hand\), another in 2\./.test(shown), shown);
-  assert.ok(/your big blind was next hand: 0\.0[34] of the first number is counted for that, 0\.1\d of the second; by this hand alone the first is fold -0\.2\d/.test(shown), shown);
-  /* the costliest first, counted in buy-ins: 0.41bb with six players is more than 0.10bb with three, and less than
-     0.22bb with three (the last hand judged here as it was by the one hand alone) */
-  assert.ok(shown.indexOf("hand 7: BB of 6") > 0 && shown.indexOf("hand 7: BB of 6") < shown.indexOf("hand 13: BTN of 3"), shown);
-  const alone = rows1.map((r, i) => (i !== 12 ? r : Object.assign({}, r, {decisions: [Object.assign({}, r.decisions[0], {judge: {same: false, fine: false, cost: 0.218}})]})));
-  const before13 = H.showReview(G1, alone).join("\n");
-  assert.ok(/another in 2\./.test(before13) && before13.indexOf("hand 13: BTN of 3") > 0 && before13.indexOf("hand 13: BTN of 3") < before13.indexOf("hand 7: BB of 6"), before13);
-  assert.ok(/hand 7: BB of 6 · 5\.7bb · K3o · HJ all-in: you call, the page fold: 0\.4\dbb given up, 5\.\d% of a buy-in/.test(shown));
+  assert.ok(/13 decisions asked: the page's play in 11, as good in 1 \(a close hand\), another in 1\./.test(shown), shown);
+  assert.ok(/your big blind was next hand: 0\.1\d of the first number is counted for that, 0\.1\d of the second; by this hand alone the first is all-in \+0\.1\d/.test(shown), shown);
+  /* the costliest first, counted in buy-ins: 0.45bb with six players is more than 0.10bb with three, and less than
+     0.30bb with three (the last hand, which is the page's play, given a made-up cost) */
+  assert.ok(shown.indexOf("hand 7: BB of 6") > 0 && shown.indexOf("hand 13: BTN of 3") < 0, shown);
+  const with13 = (cost) => H.showReview(G1, rows1.map((r, i) => (i !== 12 ? r : Object.assign({}, r, {decisions: [Object.assign({}, r.decisions[0], {judge: {same: false, fine: false, cost}})]})))).join("\n");
+  const little = with13(0.10), much = with13(0.30);
+  assert.ok(/another in 2\./.test(little) && little.indexOf("hand 7: BB of 6") > 0 && little.indexOf("hand 7: BB of 6") < little.indexOf("hand 13: BTN of 3"), little);
+  assert.ok(/another in 2\./.test(much) && much.indexOf("hand 13: BTN of 3") > 0 && much.indexOf("hand 13: BTN of 3") < much.indexOf("hand 7: BB of 6"), much);
+  assert.ok(/hand 7: BB of 6 · 5\.7bb · K3o · HJ all-in: you call, the page fold: 0\.4\dbb given up, [56]\.\d% of a buy-in/.test(shown));
   assert.ok(/14 decisions asked: the page's play in 14/.test(H.showReview(G2, rows2).join("\n")));
+});
+
+test("the other players: what a raiser did whose small raise met an all-in", () => {
+  /* hands made by hand: who raised, to how much of his chips, who moved all-in behind, what the raiser did */
+  const act = (name, what, more) => Object.assign({type: "act", name, act: what}, more || {});
+  const hand = (pre, n, chips) => ({n: n || 4, hero: "Hero", chips: chips || {a: 300, b: 300, c: 300, Hero: 300}, pre});
+  const called = hand([act("a", "raise", {to: 40}), act("b", "raise", {to: 300, allin: true}), act("c", "fold"), act("Hero", "fold"), act("a", "call")]);
+  const folded = hand([act("a", "raise", {to: 40}), act("Hero", "raise", {to: 300, allin: true}), act("b", "fold"), act("c", "fold"), act("a", "fold")]);
+  assert.deepStrictEqual(H.raisers({hands: [called, folded]}), {met: 2, called: 1});
+  /* not counted: a raise that commits the raiser; your own raise; an all-in that is only a call; a raise nobody
+     moved in over; a raise that was itself all-in; a hand of two players; a game with no hands */
+  const commits = hand([act("a", "raise", {to: 130}), act("b", "raise", {to: 300, allin: true}), act("c", "fold"), act("Hero", "fold"), act("a", "call")]);
+  const mine = hand([act("Hero", "raise", {to: 40}), act("a", "raise", {to: 300, allin: true}), act("b", "fold"), act("c", "fold"), act("Hero", "call")]);
+  const short = hand([act("a", "raise", {to: 40}), act("b", "call", {allin: true}), act("c", "fold"), act("Hero", "fold")], 4, {a: 300, b: 30, c: 300, Hero: 300});
+  const quiet = hand([act("a", "raise", {to: 40}), act("b", "fold"), act("c", "fold"), act("Hero", "fold")]);
+  const shove = hand([act("a", "raise", {to: 300, allin: true}), act("b", "call", {allin: true}), act("c", "fold"), act("Hero", "fold")]);
+  const duel = hand([act("a", "raise", {to: 40}), act("Hero", "raise", {to: 300, allin: true}), act("a", "call")], 2, {a: 300, Hero: 300});
+  for (const h of [commits, mine, short, quiet, shove, duel]) assert.deepStrictEqual(H.raisers({hands: [h]}), {met: 0, called: 0});
+  assert.deepStrictEqual(H.raisers({}), {met: 0, called: 0});
+  /* the four games of the tests: one such raise, and its raiser called */
+  assert.deepStrictEqual([G1, G2].map((g) => H.raisers(g)), [{met: 0, called: 0}, {met: 1, called: 1}]);
 });
 
 let F1 = null, F2 = null;
@@ -609,7 +658,10 @@ test("the other players: the first thing each did in a hand, beside a solid play
   assert.ok(near(t.solid, 3.75, 0.05) && near(t.chips, 7.04, 0.05), JSON.stringify(t));
   const shown = H.showField([G1, G2], [F1, F2]).join("\n");
   for (const want of [/70 spots in 2 games/, /at most two players from the money +11 +5 +3\.7 +7\.0/, /earlier in the game +21 +4 +3\.6 +5\.3/, /earlier in the game +30 +7 +2 +9\.1 +10\.0/,
-                      /Their calls of an all-in are those of players who play for chips 0\.3\d of the time, give or take 0\.4\d \(the page takes 0\.3 for a player of whom nothing is known\)/,
+                      /Their calls of an all-in are those of players who play for chips 0\.3\d of the time, give or take 0\.4\d \(a table set to "Calls a lot" is taken to do so 0\.3 of the time\)/,
+                      /Where a solid player calls with fewer than 12 hands in 100 \(18 spots\) they called 2 times: solid players would have 1\.\d times, players who never fold their best 12 hands in 100 2\.\d \(the page's unknown players\)/,
+                      /A player who covered the all-in called 4 times in 20 \(solid players: 3\.\d, players who play for chips: 5\.\d\); one who was out if he lost, 5 times in 12/,
+                      /After a small raise: another player's raise met an all-in 1 time, and the raiser called 1 time\./,
                       /That margin is too wide to say anything\. About 1\d games like these would bring it to 0\.15\./,
                       /hand 13: BB of 3, 2\.4bb, BTN and SB all-in: +called with A6s +for chips only: a solid player folds it/,
                       /hand +7: HJ of 6, 4\.3bb, first in: +all-in with AJo +as a solid player does too/,

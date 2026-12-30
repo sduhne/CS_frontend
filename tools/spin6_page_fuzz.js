@@ -34,15 +34,21 @@ const Spin6 = require(path.join(ROOT, "guide/six/engine.js")), SP = require(path
 const E = Spin6.create(require(path.join(ROOT, "guide/six/eq.js")), require(path.join(ROOT, "guide/six/three.js"))), C = Coach.create(E);
 const CLS = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CALL: "rc", ALLIN: "j"};
 /* The coach asked about the table the quick tab's choices describe.  The table is worked out here, not by the
-   page's code: your stack; a player's own where it was said; every other player's where that was; otherwise
-   yours.  A raise of two fifths of the raiser's chips or more is his all-in. */
+   page's code.  One stack for the table: every player has it, and whoever was said to have more chips has
+   twice as many (the nearest stack the page can have).  Each stack said: your stack; a player's own where it
+   was said; every other player's where that was; otherwise yours.  A raise of two fifths of the raiser's
+   chips or more is his all-in. */
+const twice = (v) => SP.LADDER.reduce((a, t) => (Math.abs(t - 2 * v) < Math.abs(a - 2 * v) - 1e-9 ? t : a), SP.LADDER[0]);
+const saidQuick = (x) => x.rest != null || Object.keys(x.their || {}).length > 0;
+const tableQuick = (x) => Array.from({length: x.n}, (_, k) => (saidQuick(x) ? (k === x.seat ? x.stack : x.their[k] != null ? x.their[k] : x.rest != null ? x.rest : x.stack)
+                                                                          : x.cover === (k === x.seat ? "me" : "they") ? twice(x.stack) : x.stack));
 function directQuick(x) {
-  const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES.unknown;
-  const stacks = Array.from({length: x.n}, (_, k) => (k === x.seat ? x.stack : x.their[k] != null ? x.their[k] : x.rest != null ? x.rest : x.stack));
+  const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES[x.kind === "loose" ? "loose" : "unknown"];
+  const stacks = tableQuick(x);
   const who = x.who.slice(), sorted = who.slice().sort((a, b) => a - b);
   let behind = 0;
   for (let k = x.seat + 1; k < x.n; k++) behind = Math.max(behind, stacks[k]);
-  const deep = Math.min(x.stack, behind) >= 25, own = x.n > 2 && x.seat === x.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
+  const deep = Math.min(stacks[x.seat], behind) >= 25, own = x.n > 2 && x.seat === x.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
   const ask = x.line === "open" ? {line: "open"}
     : x.line === "allin" ? {line: "allin", from: sorted}
     : x.line === "raise" ? (x.size >= 0.4 * stacks[who[0]] ? {line: "allin", from: sorted} : {line: "raise", from: who, size: x.size})
@@ -59,6 +65,10 @@ function soundQuick(q) {
   if (!(q.n >= 2 && q.n <= 6)) bad.push("players " + q.n);
   if (!(q.seat >= 0 && q.seat < q.n)) bad.push("seat " + q.seat);
   if (!SP.LADDER.includes(q.stack)) bad.push("stack " + q.stack);
+  if (!["unknown", "std", "loose"].includes(q.kind)) bad.push("kind of table " + q.kind);
+  /* fresh: no stack was said yet, and yours is the one the wheel starts with, at a table of six */
+  if (typeof q.fresh !== "boolean") bad.push("fresh " + q.fresh);
+  else if (q.fresh && Coach.GAMES[q.game] && !(q.n === 6 && q.rest == null && !Object.keys(q.their || {}).length && q.stack === Coach.GAMES[q.game].chips / 20)) bad.push(`fresh, with ${q.stack}bb in ${q.game} among ${q.n}`);
   if (!["open", "allin", "raise", "limp", "mine"].includes(q.line)) bad.push("line " + q.line);
   if (!Array.isArray(q.who) || new Set(q.who).size !== q.who.length) bad.push("who " + JSON.stringify(q.who));
   else {
@@ -75,6 +85,13 @@ function soundQuick(q) {
   if (!(q.rest === null || SP.LADDER.includes(q.rest))) bad.push("the others' stack " + q.rest);
   if (![2, 2.5, 3, 4].includes(q.size)) bad.push("a raise to " + q.size);
   if (!(q.pad === null || q.pad === "rest" || (Number.isInteger(q.pad) && q.pad >= 0 && q.pad < q.n && q.pad !== q.seat))) bad.push("the stack pad of " + q.pad);
+  /* one stack for the table, with a word for who has more chips; or each stack said (more), and then no word.
+     A stack that was said for another player shows: the row of the others is on */
+  if (typeof q.more !== "boolean") bad.push("more " + q.more);
+  if (![null, "they", "me"].includes(q.cover)) bad.push("who has more: " + q.cover);
+  if (q.more && q.cover !== null) bad.push("each stack is said, and who has more as well: " + q.cover);
+  if (!q.more && saidQuick(q)) bad.push("a stack was said for another player, and the row of the others is off");
+  if (!q.more && q.pad !== null) bad.push("one stack for the table, and a stack pad open for " + q.pad);
   if (q.on && q.rules) bad.push("the quick tab and the rules tab both on");
   return bad;
 }
@@ -121,7 +138,9 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
               quick: JSON.parse(JSON.stringify(window.MenloSix.quick())), qstore: get("menlo.six.quick.v1"),
               qa: (() => { const a = window.MenloSix.quickAnswer(); return a.asking ? "asking" : a.working ? "working" : a.none ? "none" : a.out ? "solved" : "table"; })(),
               tabs: Array.from(document.querySelectorAll("#tabs .tab"), (e) => e.dataset.tab).join(),
-              qrow: {said: Array.from(document.querySelectorAll("#quick .qwhose .chip.said"), (e) => e.dataset.qpad), inpot: Array.from(document.querySelectorAll("#quick .qwhose .chip.inpot"), (e) => +e.dataset.qpad),
+              qrow: {row: !!document.querySelector("#quick .qwhose"), covers: Array.from(document.querySelectorAll("#quick .qcovers .chip"), (e) => (e.classList.contains("on") ? "!" : "") + e.textContent).join(),
+                     head: (Array.from(document.querySelectorAll("#quick .qin .field .eyebrow"), (e) => e.textContent).find((t) => /stack in play|your stack/i.test(t)) || ""),
+                     said: Array.from(document.querySelectorAll("#quick .qwhose .chip.said"), (e) => e.dataset.qpad), inpot: Array.from(document.querySelectorAll("#quick .qwhose .chip.inpot"), (e) => +e.dataset.qpad),
                      mine: Array.from(document.querySelectorAll("#quick [data-qstack*='\"me\"'].on"), (e) => e.textContent)},
               qdom: {on: getComputedStyle(document.getElementById("quick")).display !== "none", table: getComputedStyle(document.querySelector("#guide > .cols")).display !== "none",
                      slab: !!document.querySelector("#quick .qans .slab"), asking: !!document.querySelector("#quick .qans .slab.asking"), whom: document.querySelectorAll("#quick .qans .whom .chip").length,
@@ -156,11 +175,16 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       if ((s.qa === "solved" || s.qa === "table") && s.qdom.me !== (hand ? 1 : 0)) fail(`the quick tab marks ${s.qdom.me} hands, and ${hand ? "one is" : "none is"} chosen`);
       if ((s.qa === "solved" || s.qa === "table") && hand && !/^(All-in|Fold|Call|Raise|Check)$/i.test(s.qdom.verb)) fail("the quick tab's answer for a hand is: " + s.qdom.verb);
       /* the row of the others: the stacks that were said, and the players in the pot; your own stack lit */
-      const said = Object.keys(q.their).concat(q.rest !== null ? ["rest"] : []).sort().join(), pot = q.who.slice().sort((x, y) => x - y).join();
+      const said = Object.keys(q.their).concat(q.rest !== null ? ["rest"] : []).sort().join(), pot = q.more ? q.who.slice().sort((x, y) => x - y).join() : "";
+      /* one stack for the table: "Stack in play", the three words for who has more with the said one lit, and
+         no row of the others; each stack said: "Your stack", the row, and no such words */
+      const lit = q.cover === "they" ? "About the same,!They do,I do" : q.cover === "me" ? "About the same,They do,!I do" : "!About the same,They do,I do";
+      if (q.more ? !s.qrow.row || s.qrow.covers !== "" || !/your stack/i.test(s.qrow.head) : s.qrow.row || s.qrow.covers !== lit || !/stack in play/i.test(s.qrow.head))
+        fail(`the stack is asked as "${s.qrow.head}", with ${s.qrow.row ? "the" : "no"} row of the others and the words "${s.qrow.covers}", where ${q.more ? "each stack is said" : "one stack is said, and who has more: " + q.cover}`);
       if (s.qrow.said.slice().sort().join() !== said || s.qrow.inpot.slice().sort((x, y) => x - y).join() !== pot) fail(`the row of the others marks the stacks ${s.qrow.said} as said (they are ${said || "none"}) and the players ${s.qrow.inpot} as in the pot (they are ${pot || "none"})`);
       if (s.qrow.mine.length !== 1 || Number(s.qrow.mine[0]) !== q.stack) fail(`your stack is ${q.stack}bb, and the buttons that are lit say ${s.qrow.mine.join(", ") || "nothing"}`);
       /* which spots are read off the tables: level stacks of the tables' own, and one of their three lines */
-      const level = Object.keys(q.their).every((k) => q.their[k] === q.stack) && (q.rest === null || q.rest === q.stack), shove = q.line === "raise" && q.who.length === 1 && q.size >= 0.4 * q.stack;
+      const level = tableQuick(q).every((v) => v === q.stack), shove = q.line === "raise" && q.who.length === 1 && q.size >= 0.4 * q.stack;
       const tabled = Coach.GAMES[q.game].prizes.length < 4 && level && QK.stacks.includes(q.stack) && (q.line === "open" || (q.who.length === 1 && (q.line === "allin" || shove || (q.line === "raise" && q.size === 2 && q.stack >= QK.raiseFrom))));
       if (s.qa === "table" && !tabled) fail("a spot the tables do not have was read off them: " + JSON.stringify(q));
       if (s.qa === "working" && tabled) fail("a spot the tables have is not answered at once: " + JSON.stringify(q));
@@ -344,7 +368,8 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       else if (r < 0.22) { done = await tap("#btn-next, #btn-reset", "the bar in the quick tab"); quickTapped = done; }
       else if (r < 0.30) { done = await tap("#quick .qans .whom .chip, #quick .qm td button", "who it was, or a number"); quickTapped = done; }
       else if (r < 0.44) { done = await tap("#quick .qin [data-qwho]", "who is in the pot"); quickTapped = done; }
-      else if (r < 0.52) { done = await tap("#quick .qwhose [data-qpad]", "whose stack"); quickTapped = done; }
+      else if (r < 0.49) { done = await tap("#quick .qwhose [data-qpad], #quick .qcovers [data-q]", "whose stack, or who has more"); quickTapped = done; }
+      else if (r < 0.52) { done = await tap("#quick .qmore", "each stack, or one"); quickTapped = done; }
       else if (r < 0.66) { done = await tap("#quick [data-qstack], #quick [data-qstep]", "a stack"); quickTapped = done; }
       else if (r < 0.74) { done = await tap("#quick .qlines [data-q], #quick .qsizes [data-q]", "what happened, or the size of the raise"); quickTapped = done; }
       else { done = await tap("#quick [data-q], #quick [data-qrank], #quick [data-qhand], #quick [data-qact]", "the quick tab"); quickTapped = done; }

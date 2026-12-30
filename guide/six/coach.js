@@ -15,8 +15,9 @@
    A player's profile {bet, call} makes his ranges wider or narrower than solved (1: as solved), and the
    answer is then the best reply to him, not to a perfect player.  A profile with chips set is a player who
    takes no account of the prizes: every game is then solved a second time for chips alone, and he holds the
-   ranges of that game (chips: 1), or holds them that share of the time (chips: 0.3: the kind Unknown, a
-   player of whom that is not known).
+   ranges of that game (chips: 1), or holds them that share of the time (chips: 0.3: the kind "Calls a lot").
+   A player of whom nothing is known has a profile of his own, counted in real games (often, floor, safe:
+   PROFILES, below).
 
    Players are numbered in the order they act before the flop, as in engine.js. */
 (function (root, factory) {
@@ -48,15 +49,29 @@
   const FEE = 0.07;
 
   /* What kind of player: the width of his all-ins and raises, and of his calls, against the solved ones.
+     often: how often he moves all-in first with a hand of the solved range (the same hands, less often).
+     floor: a share of his hands that he never folds to an all-in, the best ones first; safe: the same where
+     the call is not for all his chips (he has more than every player who is all-in before him).
      chips: the share of the time he takes no account of the prizes.  His ranges are then those of the same
      table solved for chips alone: about one and a half times the calls early in a game, up to five times
-     with three left.  Unknown, the kind every player starts as, is taken to be of that kind three times in
-     ten.  The share is a choice, not a count of players: of the shares tried in whole games it gave up least
-     over tables of every kind, and one in two (page 9) cost too much where the table was solid
-     (tools/spin6_sim.js plays the games; the playbook has the numbers). */
+     with three left.
+     Unknown, the kind every player starts as, is the other players as they were counted in the player's own
+     games (the hand histories of 52 games: 727 calls and folds against an all-in, 997 spots first in):
+       - first in they moved all-in 0.64 times as often as the solved game, and not only with better hands;
+         with the hands that came in another way, two of them had all the chips of the shorter in against
+         each other 0.77 times as often as the solved game has it after the player's own fold (49 times in 241
+         hands, for 63.3): often 0.7, which has it 49 times;
+       - a player who is out if he loses the call called 83 times where solid players make 65.5, and all of
+         the difference is where a solid player all but never calls (31 calls for 13.9): a floor of 0.12;
+       - a player who covers the all-in called as solid players do, or less (60 times for 70.0): no floor.
+     A share of play for chips, which Unknown was until page 17 (three in ten; one in two on page 9), has
+     too many calls by players who cover: near the money they called 27 times where it has 45.  That kind is
+     still there as "Calls a lot", for a table that has shown such calls.  tools/spin6_sim.js plays the games
+     that set the two against each other; the playbook has the count and the numbers. */
   const PROFILES = {
-    unknown: {label: "Unknown", bet: 1, call: 1, chips: 0.3, does: "is unknown", say: "nothing is known yet: may fold for the prizes, or call as if chips were money"},
+    unknown: {label: "Unknown", bet: 1, call: 1, floor: 0.12, safe: 0, often: 0.7, does: "is unknown", say: "nothing is known yet: taken to play as the players of your own games were counted"},
     std: {label: "Solid", bet: 1, call: 1, does: "is solid", say: "plays the solved ranges: folds for the prizes"},
+    loose: {label: "Calls a lot", bet: 1, call: 1, chips: 0.3, does: "calls a lot", say: "calls an all-in as if chips were money three times in ten"},
     tight: {label: "Tight", bet: 0.7, call: 0.7, does: "is tight", say: "moves in and calls with fewer hands"},
     station: {label: "Calls wide", bet: 1, call: 1.6, does: "calls wide", say: "calls an all-in with far too many hands"},
     wild: {label: "Wild", bet: 1.6, call: 1.5, does: "is wild", say: "moves in and calls with far too many hands"},
@@ -162,7 +177,7 @@
       for (const h of E.BY_STRENGTH) { const at = acc / 1326; if (at >= 0.06 && at < Math.min(1, 0.6 * factor)) out[h] = 1; acc += COMBOS[h]; }
       return out;
     }
-    const std = (p) => !p || (!p.chips && Math.abs((p.bet == null ? 1 : p.bet) - 1) < 1e-9 && Math.abs((p.call == null ? 1 : p.call) - 1) < 1e-9);
+    const std = (p) => !p || (!p.chips && !p.floor && (p.often == null || p.often >= 1) && Math.abs((p.bet == null ? 1 : p.bet) - 1) < 1e-9 && Math.abs((p.call == null ? 1 : p.call) - 1) < 1e-9);
     const closeBand = (eff) => Math.max(0.05, 0.008 * eff);
     const TWIN_PASSES = 30;
 
@@ -218,7 +233,10 @@
     Table.prototype.shaped = function (run, hero) {
       const twin = this.chips && run.twin && run.twin.done ? run.twin.sol : null;
       /* without a second game (heads-up, where the two games are one) a chips profile leaves its widths, if any */
-      const profiles = this.profiles.map((p, k) => (k === hero || std(p) ? null : !p.chips ? p : twin ? {bet: p.bet, call: p.call, from: twin, share: p.chips === true ? 1 : +p.chips}
+      /* fewer first all-ins (often) were counted where nobody had come in: in the games after a raise or a call
+         the kind keeps its other numbers */
+      const main = run.key === "main", own = (p) => (main || p.often == null ? p : Object.assign({}, p, {often: null}));
+      const profiles = this.profiles.map((p, k) => (k === hero || std(p) ? null : !p.chips ? (std(own(p)) ? null : own(p)) : twin ? {bet: p.bet, call: p.call, from: twin, share: p.chips === true ? 1 : +p.chips}
         : std({bet: p.bet, call: p.call}) ? null : {bet: p.bet, call: p.call}));
       if (!profiles.some(Boolean)) return run.sol;
       /* kept by the table, not by the run: tables with other kinds of player may share a solved game */

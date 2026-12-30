@@ -42,19 +42,24 @@ function direct(st) {
   while (!a.step(1000)) { /* until it is solved */ }
   return a.answer();
 }
-/* ... and for a spot of the quick view.  The table is worked out here from the choices (your stack; a player's
-   own stack where it was said; every other player's where that was; otherwise yours), not by the page's code:
-   who is in the pot, a raise that commits the raiser, what your own first raise was to.  A row of the rules
-   names one seat, as "from". */
+/* ... and for a spot of the quick view.  The table is worked out here from the choices, not by the page's
+   code.  One stack for the table: every player has it, and whoever was said to have more chips has twice as
+   many (the nearest stack the page can have).  Each stack said: your stack; a player's own stack where it was
+   said; every other player's where that was; otherwise yours.  Then who is in the pot, a raise that commits
+   the raiser, what your own first raise was to.  A row of the rules names one seat, as "from". */
+const QLADDER = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 25, 30, 35, 40, 50, 60];
+const twice = (v) => QLADDER.reduce((a, t) => (Math.abs(t - 2 * v) < Math.abs(a - 2 * v) - 1e-9 ? t : a), QLADDER[0]);
 function directStacks(q) {
-  return Array.from({length: q.n}, (_, k) => (k === q.seat ? q.stack : q.their && q.their[k] != null ? q.their[k] : q.rest != null ? q.rest : q.stack));
+  const said = q.rest != null || Object.keys(q.their || {}).length > 0;
+  return Array.from({length: q.n}, (_, k) => (said ? (k === q.seat ? q.stack : q.their[k] != null ? q.their[k] : q.rest != null ? q.rest : q.stack)
+                                                   : q.cover === (k === q.seat ? "me" : "they") ? twice(q.stack) : q.stack));
 }
 function directQuick(q) {
   const kind = q.n === 2 ? null : q.kind === "std" ? null : G.PROFILES.unknown, stacks = directStacks(q);
   const who = Array.isArray(q.who) ? q.who.slice() : q.from == null ? [] : [q.from], sorted = who.slice().sort((a, b) => a - b), size = q.size || 2;
   let behind = 0;
   for (let k = q.seat + 1; k < q.n; k++) behind = Math.max(behind, stacks[k]);
-  const deep = Math.min(q.stack, behind) >= 25, own = q.n > 2 && q.seat === q.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
+  const deep = Math.min(stacks[q.seat], behind) >= 25, own = q.n > 2 && q.seat === q.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
   const ask = q.line === "open" ? {line: "open"}
     : q.line === "allin" ? {line: "allin", from: sorted}
     : q.line === "raise" ? (size >= 0.4 * stacks[who[0]] ? {line: "allin", from: sorted} : {line: "raise", from: who, size})
@@ -148,7 +153,7 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
     ok(await p.evaluate(() => window.MenloHyper.view()) === "rules" && !/Table view/.test(await p.$eval("#rules", (e) => e.innerText)), "the rules are there, and none of them sends to the table view");
     await p.click('[data-tab="quick"]');
     /* a spot solved in the page, in the page as it is served */
-    await p.click("#btn-reset"); await p.click(`#quick [data-q='{"line":"allin"}']`); await p.click('#quick .slab .whom [data-qwho="2"]'); await p.click(`#quick [data-qstack='{"t":2,"v":4}']`);
+    await p.click("#btn-reset"); await p.click(`#quick [data-q='{"line":"allin"}']`); await p.click('#quick .slab .whom [data-qwho="2"]'); await p.click(`#quick [data-q='{"cover":"me"}']`);
     await settle(p);
     const ref = directQuick(await quick(p)), cells = await p.$$eval("#quick .qgrid .cell", (els) => els.map((e) => e.className.split(" ")[1]));
     let off = 0; for (let h = 0; h < 169; h++) if (cells[h] !== KIND[ref.code[h]]) off++;
@@ -410,12 +415,14 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
   if (part("quick")) {
     const p = await open();
     let q = await quick(p);
-    ok(q.view === "quick" && q.stage === "early" && q.n === 6 && q.seat === 3 && q.stack === 10 && q.line === "open" && q.kind === "unknown" && same(q.who, []) && same(q.their, {}) && q.rest === null && q.size === 2,
+    ok(q.view === "quick" && q.stage === "early" && q.n === 6 && q.seat === 3 && q.stack === 10 && q.line === "open" && q.kind === "unknown" && same(q.who, []) && same(q.their, {}) && q.rest === null && q.size === 2 && q.more === false && q.cover === null,
        "the quick view starts on the button of six with 10bb, early, at an unknown table: nobody in, no other stack said");
     ok(/of hands play/i.test(await slab(p, "#quick .slab")), "without cards it says how many hands play: " + (await slab(p, "#quick .slab")).slice(0, 80));
     const set = (patch) => p.click(`#quick [data-q='${JSON.stringify(patch)}']`);
     /* a stack: "me", "rest" (every other player) or a seat; a seat tapped in or out of the pot */
-    const pad = async (k) => { if (k !== "me" && (await quick(p)).pad !== k) await p.click(`#quick .qwhose [data-qpad="${k}"]`); };
+    /* another player's stack is said in the row of the others, which is asked for ("Say each stack instead") */
+    const each = async () => { if (!(await quick(p)).more) await p.click('#quick [data-qact="each"]'); };
+    const pad = async (k) => { if (k === "me") return; await each(); if ((await quick(p)).pad !== k) await p.click(`#quick .qwhose [data-qpad="${k}"]`); };
     const stack = async (k, x) => { await pad(k); await p.click(`#quick [data-qstack='{"t":${JSON.stringify(k)},"v":${x === null ? "null" : x}}']`); };
     const step = async (k, by) => { await pad(k); await p.click(`#quick [data-qstep='{"t":${JSON.stringify(k)},"by":${by}}']`); };
     const who = (k) => p.click(`#quick .qin .qwho [data-qwho="${k}"]`);
@@ -461,7 +468,7 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
     ok(same(await p.$$eval("#quick .slab .whom .chip", (els) => els.map((e) => e.textContent)), ["UTG", "HJ", "CO", "BTN", "SB"]), "... offering the five seats before it");
     await p.click('#quick .slab .whom .chip:nth-child(4)');
     q = await quick(p);
-    ok(q.from === 3 && same(q.who, [3]) && q.pad === 3, "a tap names the seat: the button, whose stack can be said next");
+    ok(q.from === 3 && same(q.who, [3]) && q.pad === null && !(await p.$("#quick .qpad")), "a tap names the seat: the button; no stack is asked for it");
     await spotAgrees("the big blind against the button's all-in", "table");
     /* spots through the buttons: stages, kinds, players, lines, stacks */
     await set({stage: "bubble"}); await spotAgrees("... on the bubble", "table");
@@ -524,8 +531,73 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
       ok(same(names, [["Unknown", true], ["Folding", true]]), "the table of stages names its two rows, neither cut");
     }
 
-    /* --- who is in the pot, and the stacks: spots the tables do not have are solved in the page --- */
+    /* --- one stack for the table: the stack in play (yours, or the lower stack that can call), and with it one
+           word for who has more chips.  The chart is then the coach's answer at a table where that player has
+           twice as many --- */
     await p.click("#btn-reset");
+    {
+      const field = () => p.evaluate(() => { const e = Array.from(document.querySelectorAll("#quick .qin .field")).find((v) => /stack in play|your stack/i.test(v.querySelector(".eyebrow").textContent)); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
+      const covers = () => p.$$eval("#quick .qcovers .chip", (els) => els.map((e) => e.textContent + (e.classList.contains("on") ? "!" : "")));
+      const foot = () => p.$eval("#quick .qgrid .foot", (e) => e.innerText.replace(/\s+/g, " "));
+      const inside = (o) => o.code.filter((c) => c !== "FOLD").length;
+      ok(/^stack in play yours, or the lower that can call/i.test(await field()) && !(await p.$("#quick .qwhose")) && !(await p.$("#quick .qpad")),
+         "the quick view asks one stack, the stack in play, and has no row of the other players' stacks: " + (await field()).slice(0, 52));
+      ok(same(await covers(), ["About the same!", "They do", "I do"]) && /who has more chips\? only if far apart/i.test(await field()), "under it, who has more chips: about the same, until it is said");
+      ok(/Your stack, or the biggest stack still to act behind you if that is lower\./.test(await field()), "first in, the stack in play is yours, or the biggest stack behind you if that is lower");
+      await set({stage: "bubble"}); await stack("me", 6);
+      const even = await spotAgrees("the button on the bubble with 6bb each", "table");
+      await set({cover: "me"});
+      q = await quick(p);
+      ok(q.cover === "me" && same(await covers(), ["About the same", "They do", "I do!"]) && /BTN of 6 · 6bb, you have more · nobody in/.test(await slab(p, "#quick .slab")) && /Taken: the others have 6bb and you about 12bb/.test(await field()),
+         "I do: the stack is theirs and you have more: " + (await slab(p, "#quick .slab")).slice(0, 60));
+      const over = await spotAgrees("... with you on twice the others' stack", "solved");
+      ok(/Solved in the page for this table \(more chips taken as twice the stack\): UTG 6, HJ 6, CO 6, BTN 12, SB 6, BB 6 big blinds/.test(await foot()), "the chart says which table was taken: " + (await foot()).slice(0, 150));
+      ok(inside(over) > inside(even), `on the bubble the stack that covers the table moves in with more hands (${inside(over)} of 169 for ${inside(even)})`);
+      await set({cover: "they"});
+      q = await quick(p);
+      ok(q.cover === "they" && /BTN of 6 · 6bb, they have more · nobody in/.test(await slab(p, "#quick .slab")) && /Taken: you have 6bb and the others about 12bb/.test(await field()), "They do: the stack is yours and the others have more: " + (await slab(p, "#quick .slab")).slice(0, 60));
+      await spotAgrees("... with the others on twice your stack", "solved");
+      ok(/UTG 12, HJ 12, CO 12, BTN 6, SB 12, BB 12 big blinds/.test(await foot()), "... and that table is named");
+      /* against an all-in the stack in play is that player's, or yours if yours is lower */
+      await set({line: "allin"}); await who(1);
+      q = await quick(p);
+      ok(same(q.who, [1]) && q.pad === null && !(await p.$("#quick .qpad")) && q.cover === "they", "a seat tapped into the pot asks for no stack, and who has more stays said");
+      await spotAgrees("the button with 6bb against an all-in from a hijack with twice that", "solved");
+      await set({cover: null});
+      ok((await quick(p)).cover === null && /The stack of the player who is in, or yours if yours is lower\./.test(await field()), "against an all-in the stack in play is that player's, or yours if yours is lower");
+      await spotAgrees("... and with about the same chips", "table");
+      /* the word stays for the next hand and over a reload */
+      await set({cover: "me"}); await p.click("#btn-next");
+      q = await quick(p);
+      ok(q.cover === "me" && q.seat === 2 && q.line === "open" && q.stack === 6, "Next hand: the stack and who has more are still said");
+      await settle(p); await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#quick .qin"));
+      ok(same(await quick(p), q), "a reload comes back to the spot with who has more");
+      await spotAgrees("... and it is solved again", "solved");
+      /* each stack instead, and back */
+      await p.click('#quick [data-qact="each"]');
+      q = await quick(p);
+      ok(q.more === true && q.cover === null && /^your stack big blinds/i.test(await field()) && !!(await p.$("#quick .qwhose")) && !(await p.$("#quick .qcovers")) && /Back to one stack/.test(await field()),
+         "Say each stack instead: the number is your own stack, the other players have their row, and who has more is not asked");
+      await stack(0, 15);
+      ok(same((await quick(p)).their, {0: 15}), "... where a player's stack is said");
+      await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#quick .qin"));
+      ok((await quick(p)).more === true && !!(await p.$("#quick .qwhose")), "a reload keeps the row of the others");
+      await p.click('#quick [data-qact="one"]');
+      q = await quick(p);
+      ok(q.more === false && same(q.their, {}) && q.rest === null && q.pad === null && /^stack in play/i.test(await field()) && !(await p.$("#quick .qwhose")), "Back to one stack: what was said of the others is gone");
+      /* a spot the page before this one changed: its words stand, and the word it does not know goes */
+      await set({cover: "they"}); await settle(p);
+      const kept = JSON.parse(await p.evaluate(() => localStorage.getItem("menlo.hyper.quick.v1")));
+      ok(kept.cover === "they" && typeof kept.own === "string" && kept.own.split("|")[4] === String(kept.stack), "the kept spot is marked with what the word was said of: " + kept.own);
+      await p.evaluate((o) => localStorage.setItem("menlo.hyper.quick.v1", JSON.stringify(Object.assign({}, o, {stack: 12, mark: [o.n, o.seat, o.line, o.from == null ? "" : o.from, 12].join("|")}))), kept);
+      await p.reload(); await p.waitForFunction(() => window.MenloHyper && document.querySelector("#quick .qin"));
+      q = await quick(p);
+      ok(q.stack === 12 && q.cover === null && q.more === false, "a stack changed by the page before this one: who has more was said of another stack, and goes");
+    }
+
+    /* --- who is in the pot, and each player's stack: spots the tables do not have are solved in the page --- */
+    await p.click("#btn-reset");
+    await each();
     await set({line: "allin"});
     ok(/Who moved all-in\?/i.test(await slab(p, "#quick .slab")) && (await p.$$("#quick .qin .qwho .chip")).length === 3, "an all-in before the button: three seats it can have come from, in the answer and under Before you");
     await who(1);
@@ -710,7 +782,7 @@ const KIND = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CAL
       const three = pct({stage: "near", seat: 5, line: "allin", who: [3], stack: 15, their: {3: 3}}), five = pct({stage: "near", seat: 5, line: "allin", who: [3], stack: 15, their: {3: 5}}), equal = pct({stage: "near", seat: 5, line: "allin", who: [3], stack: 15});
       ok(/big blind with 15 big blinds calls an all-in of 3 with any two cards, and one of 5 with nearly every second hand/.test(rule9) && three === 100 && five >= 42 && five <= 50 && equal < 15,
          `... near the money the big blind that covers calls an all-in of 3bb with every hand (${three}) and one of 5bb with nearly every second (${five}); with 15bb each it would be ${equal}`);
-      ok(/let that player go out first/.test(rule9) && /say the stacks in Quick, under The others/.test(rule9), "... and it sends to Quick, where the stacks are said");
+      ok(/let that player go out first/.test(rule9) && /In Quick, tap who has more chips, under the stack/.test(rule9) && /say each stack/.test(rule9), "... and it sends to Quick, where who has more chips is said");
     }
     /* the keys do nothing here, and nothing is written but the view */
     const before = await p.evaluate(() => [localStorage.getItem("menlo.hyper.v1"), localStorage.getItem("menlo.hyper.quick.v1")]);

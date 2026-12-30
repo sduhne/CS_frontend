@@ -106,13 +106,14 @@ class Page(unittest.TestCase):
 
     def test_the_quick_tab_is_a_view_of_its_own(self):
         """The quick tab reads tables that come with the page, keeps its choices under a name of its own, and
-        its tables say what they are made for: equal stacks, the wheels by what they pay, two kinds of table."""
+        its tables say what they are made for: equal stacks, the wheels by what they pay, three kinds of table
+        (players as they were counted, players who fold for the prizes, players who call a lot)."""
         page, quick = self.read("six/six.js"), self.read("six/quick.js")
         self.assertIn('"menlo.six.quick.v1"', page)
         self.assertIn("window.SPIN6_QUICK", page)
         self.assertIn('<script src="six/quick.js', self.read("index.html"))
         self.assertLess(self.read("index.html").index("six/quick.js"), self.read("index.html").index("six/six.js?"))
-        for part in ('"stacks":[2,3,4,5,6,8,10,12,15,20]', '"raiseFrom":4', '"raiseTo":2', '"kinds":["unknown","std"]',
+        for part in ('"stacks":[2,3,4,5,6,8,10,12,15,20]', '"raiseFrom":4', '"raiseTo":2', '"kinds":["unknown","std","loose"]',
                      '"wheels":{"x4":"a","x8":"a","x6":"b","x10":"c","x20":"c","x100":"c"}'):
             self.assertIn(part, quick, part)
         self.assertLess(len(quick), 200_000)                         # a page's worth, not a table per stack of every player
@@ -158,7 +159,9 @@ class Page(unittest.TestCase):
         self.assertLess(html.index("six/quick.js"), html.index("six/review.js"))
         self.assertLess(html.index("six/review.js"), html.index("six/six.js?"))
         self.assertIn("q.rules = !q.on && !!q.rules;", page)           # one view at a time; "on" alone is all page 13 reads
-        hands = re.findall(r"\b(?:[2-9TJQKA]{2}[so]?\+?)\b", page[page.index("function rulesList"):page.index("function rulesHtml")])
+        # a hand in words: a pair, two ranks with s or o, or two ranks that begin with a picture card (27 and 48 are counts)
+        words = page[page.index("function rulesList"):page.index("function rulesHtml")]
+        hands = [m.group(0) for m in re.finditer(r"\b(?:([2-9TJQKA])\1|[2-9TJQKA]{2}[so]|[TJQKA][2-9TJQKA])\+?(?![\w+])", words)]
         self.assertEqual(sorted(set(hands)), ["KTo", "Q9o", "QJo"], "the rules name three hands in words, the ones that fold over a raise; every other hand is read off the tables")
 
     def test_the_review_holds_words_and_nothing_of_a_game(self):
@@ -221,7 +224,7 @@ class Solver(unittest.TestCase):
         every player has the same stack.  It fails after a change to the coach until the tables are built again."""
         run = subprocess.run(["node", os.path.join(ROOT, "tools", "build_spin6_quick.js"), "--check", "30", "--seed", "3"], capture_output=True, text=True, timeout=900)
         self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
-        self.assertRegex(run.stdout, r"^ok: 30 of the quick tab's 4540 tables")
+        self.assertRegex(run.stdout, r"^ok: 30 of the quick tab's 6796 tables")
 
     def test_the_simulator_of_whole_games(self):
         """Hands by rule and against a slow evaluator, pots and prizes, and its replies against the page's answers."""

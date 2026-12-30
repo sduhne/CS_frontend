@@ -31,7 +31,15 @@
 })(typeof self !== "undefined" ? self : this, function (Six, Prize) {
   "use strict";
   const NH = 169, GRID = "AKQJT98765432";
-  const parseRange = Six.parseRange, realised = Six.realised, PROFILES = Six.PROFILES;
+  const parseRange = Six.parseRange, realised = Six.realised;
+  /* The kinds of player are the Spin & Gold page's, all but Unknown.  There it is the other players as they
+     were counted in that game (the solved ranges with a floor on the calls; page 18 of that page).  For these
+     tournaments nobody has counted them yet, so here Unknown stays what it was: three calls in ten are made as
+     if chips were money. */
+  const PROFILES = Object.assign({}, Six.PROFILES, {
+    unknown: {label: "Unknown", bet: 1, call: 1, chips: 0.3, does: "is unknown", say: "nothing is known yet: may fold for the prizes, or call as if chips were money"},
+  });
+  delete PROFILES.loose;
 
   /* The Daily Hyper.  GGPoker's pages name the events and publish no structure; what is here was read off
      real hand histories of two Daily Hypers of October 2026 (a third party's, public on GitHub: 208 hands):

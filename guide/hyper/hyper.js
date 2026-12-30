@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  const PAGE = 3;
+  const PAGE = 4;
   /* The table view (every stack and every player's kind typed, the table solved) is no longer offered: the
      quick view solves the spots its tables do not have.  The view is still in this file, behind a word that
      only the page's own checks say, because the quick view asks the coach through its functions. */
@@ -595,8 +595,11 @@
   const QUICK_KINDS = [[NOBODY, "Unknown"], ["std", "Folds for the prizes"]];
   const QUICK_SIZES = [2, 2.5, 3, 4];
   const QOPT = {least: 2, most: SEATS, sizes: QUICK_SIZES, commits: G.commits, stacks: QK ? QK.stacks : [], raise: QK ? QK.raiseTo : 2, raiseFrom: QK ? QK.raiseFrom : 6};
-  const QUICK_START = {view: "quick", stage: "early", n: SEATS, seat: 3, stack: 10, line: "open", who: [], their: {}, rest: null, size: 2, pad: null, kind: NOBODY,
+  const QUICK_START = {view: "quick", stage: "early", n: SEATS, seat: 3, stack: 10, cover: null, more: false, line: "open", who: [], their: {}, rest: null, size: 2, pad: null, kind: NOBODY,
                        r1: null, r2: null, suited: false, level: START_LEVEL};
+  /* The stack is one number for the table, the stack in play: yours, or the lower stack that can call.  cover
+     says who has more chips than that, if anybody does by much.  more: each stack is said instead (the others'
+     row), and the number is your own. */
   const quickFresh = () => JSON.parse(JSON.stringify(QUICK_START));
   let quick = quickFresh();
   let qwhy = "";                       // the spot whose numbers were asked for: a spot the tables have is solved only then
@@ -609,26 +612,35 @@
     if (!Array.isArray(q.who)) q.who = Number.isInteger(q.from) ? [q.from] : [];       // a page before this one kept one seat, as "from"
     SP.fix(q, Object.assign({}, QOPT, {least: q.stage === "final" ? 2 : 3}));
     q.from = q.who.length ? q.who[0] : null;                                             // ... and reads one
+    q.more = !!q.more || SP.said(q);                                                     // a stack that was said shows
+    if (q.more) q.cover = null;
     if (!QUICK_KINDS.some((k) => k[0] === q.kind)) q.kind = NOBODY;
     if (q.r1 != null && !(q.r1 >= 0 && q.r1 < 13)) q.r1 = null;
     if (q.r2 != null && !(q.r2 >= 0 && q.r2 < 13)) q.r2 = null;
     if (q.r1 == null) q.r2 = null;
     q.level = whole(q.level, 0, LEVELS.length - 1, START_LEVEL);
-    if (!(q.pad === "rest" || (Number.isInteger(q.pad) && q.pad >= 0 && q.pad < q.n && q.pad !== q.seat))) q.pad = null;
+    if (!q.more || !(q.pad === "rest" || (Number.isInteger(q.pad) && q.pad >= 0 && q.pad < q.n && q.pad !== q.seat))) q.pad = null;
     return q;
   }
-  /* What the page before this one can change of a kept spot: it keeps one seat ("from") and one stack, and
-     knows nothing of who else is in or of the others' stacks.  Where these words are not the ones this page
-     wrote the mark with, the page before wrote last: its word stands, and what was said of the others for
-     the spot before goes. */
+  /* What a page before this one can change of a kept spot.  The one before the last keeps one seat ("from")
+     and one stack, and knows nothing of who else is in or of the others' stacks: where those words are not
+     the ones the mark was written with, that page wrote last, its word stands, and what was said of the
+     others for the spot before goes.  The last one knows all of that but not who has more chips: where the
+     spot is not the one this page wrote (own), that word goes. */
   const quickMark = (q) => [q.n, q.seat, q.line, q.from == null ? "" : q.from, q.stack].join("|");
-  const quickTheirs = (kept) => { if (kept.mark !== quickMark(kept)) { kept.who = null; kept.their = null; kept.rest = null; kept.size = null; kept.pad = null; } return kept; };
+  const quickOwn = (q) => [q.n, q.seat, q.line, Array.isArray(q.who) ? q.who.join(".") : "", q.stack, q.rest == null ? "" : q.rest,
+                           Object.keys(q.their || {}).sort().map((k) => k + ":" + q.their[k]).join(",")].join("|");
+  const quickTheirs = (kept) => {
+    if (kept.own !== quickOwn(kept)) { kept.cover = null; kept.more = null; }
+    if (kept.mark !== quickMark(kept)) { kept.who = null; kept.their = null; kept.rest = null; kept.size = null; kept.pad = null; }
+    return kept;
+  };
   function quickLoad() {
     try { const kept = JSON.parse(localStorage.getItem(QUICK_KEPT) || "null"); if (kept && typeof kept === "object" && !Array.isArray(kept)) quick = Object.assign(quickFresh(), {who: null}, quickTheirs(kept)); } catch (e) { quick = quickFresh(); }
     quickFix(quick);
   }
   function quickSave() {
-    quick.from = quick.who && quick.who.length ? quick.who[0] : null; quick.mark = quickMark(quick);
+    quick.from = quick.who && quick.who.length ? quick.who[0] : null; quick.mark = quickMark(quick); quick.own = quickOwn(quick);
     try { localStorage.setItem(QUICK_KEPT, JSON.stringify(quick)); } catch (e) { /* a private window: nothing is kept */ }
   }
 
@@ -679,6 +691,7 @@
     }
     return parts;
   }
+  const QUICK_COVERS = [[null, "About the same"], ["they", "They do"], ["me", "I do"]];
   const QGROUPS = [["ALLIN", "All-in", "j"], ["RAISE_CALL", "Raise, call an all-in", "rc"], ["RAISE", "Raise", "r"], ["CALL", "Call", "c"], ["LIMP", "Call", "c"], ["CHECK", "Check", "k"]];
 
   /* --- a spot the tables do not have: solved in the page --- */
@@ -688,7 +701,7 @@
     const st = SP.stacks(q);
     let behind = 0;
     for (let k = q.seat + 1; k < q.n; k++) behind = Math.max(behind, st[k]);
-    const deep = Math.min(q.stack, behind) >= 25;
+    const deep = Math.min(st[q.seat], behind) >= 25;
     return q.n > 2 && q.seat === q.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
   }
   /* The spot as a table the coach can be asked about: the stacks the taps describe, every other player of
@@ -735,9 +748,18 @@
 
   /* --- drawing --- */
 
-  /* What to say next of the stacks.  By the measurement on real decisions the stack that moves the answer most
-     is that of the player who is in; first in, the stacks behind you. */
+  /* Under the stack.  One stack for the table: which stack that is, in the words of the spot, or what was
+     taken for "more chips".  Each stack said: what to say next (by the measurement on real decisions the stack
+     that moves the answer most is that of the player who is in; first in, the stacks behind you). */
   function stacksHint(q) {
+    if (!q.more) {
+      const up = SP.more(q.stack);
+      if (q.cover === "they") return `Taken: you have ${q.stack}bb and the others about ${up}bb. The play is worked out for that.`;
+      if (q.cover === "me") return `Taken: the others have ${q.stack}bb and you about ${up}bb. The play is worked out for that.`;
+      return q.line === "open" ? "Your stack, or the biggest stack still to act behind you if that is lower."
+           : q.line === "limp" ? "Your stack, or the biggest stack still in the hand if that is lower."
+           : "The stack of the player who is in, or yours if yours is lower.";
+    }
     const nm = G.seatNames(q.n), unsaid = q.line === "open" ? [] : q.who.filter((k) => q.their[k] == null);
     if (unsaid.length) {
       const names = unsaid.map((k) => nm[k]).join(" and "), taken = q.rest != null ? `${q.rest}bb, as the others` : "your stack";
@@ -749,7 +771,8 @@
   }
   function quickSpot(q) {
     const nm = G.seatNames(q.n);
-    return `${nm[q.seat]} of ${q.n} &middot; ${q.stack}bb &middot; ${esc(SP.before(q, nm))}`;
+    const cover = q.more ? "" : q.cover === "they" ? ", they have more" : q.cover === "me" ? ", you have more" : "";
+    return `${nm[q.seat]} of ${q.n} &middot; ${q.stack}bb${cover} &middot; ${esc(SP.before(q, nm))}`;
   }
   const quickTable = (q) => (q.n === 2 ? "the last two players" : `${STAGES[q.stage].label.toLowerCase()} &middot; ${q.kind === "std" ? "folding table" : "unknown table"}`);
   /* a hand's play at every stack of the tables, in a few words (a spot the tables have) */
@@ -861,12 +884,15 @@
         <div class="chips qlines">${chips(lines, q.line, "line")}</div>${who}${sized}${small}
       </div>
       <div class="field">
-        <div class="head"><span class="eyebrow">Your stack</span><span class="hint">big blinds</span></div>
+        <div class="head"><span class="eyebrow">${q.more ? "Your stack" : "Stack in play"}</span><span class="hint">${q.more ? "big blinds" : "yours, or the lower that can call"}</span></div>
         ${stackPad("me", q.stack)}
-        <div class="head qothers"><span class="eyebrow">The others</span><span class="hint">tap one to say its stack</span></div>
+        ${q.more ? `<div class="head qothers"><span class="eyebrow">The others</span><span class="hint">tap one to say its stack</span></div>
         <div class="qwhose" role="group" aria-label="The other players' stacks: tap one to say it">${whose}</div>
-        ${padOf}
+        ${padOf}`
+                 : `<div class="head qothers"><span class="eyebrow">Who has more chips?</span><span class="hint">only if far apart</span></div>
+        <div class="chips qcovers" role="group" aria-label="Who has more chips than that stack">${chips(QUICK_COVERS, q.cover, "cover", "small")}</div>`}
         <p class="hint subhint">${stacksHint(q)}</p>
+        <button class="chip small qmore" data-qact="${q.more ? "one" : "each"}">${q.more ? "Back to one stack" : "Say each stack instead"}</button>
       </div>
       <div class="field">
         <div class="head"><span class="eyebrow">Your seat</span><span class="hint">Next hand moves it on</span></div>
@@ -907,9 +933,10 @@
     const legend = groups.map((g) => `<span><i class="${g.kind}"></i>${g.label} ${pct(g.share)}</span>`).join("") + (fold ? `<span><i class="f"></i>Fold ${pct(fold)}</span>` : "");
     const words = groups.length ? groups.map((g) => `<p class="qwords"><b>${g.label}</b> ${g.share > 0.999 ? "any two cards" : esc(g.words.join(", "))}</p>`).join("") : '<p class="qwords">Every hand folds here.</p>';
     const st = SP.stacks(q), stacksText = st.map((x, k) => `${nm[k]} ${x}`).join(", ");
+    const taken = !q.more && q.cover ? " (more chips taken as twice the stack)" : "";
     const foot = out ? (out.byRule ? "With this many big blinds in play the chart is a rule written by hand (re-raise, call or fold), not a solved answer."
-                                   : `Solved in the page for this table: ${esc(stacksText)} big blinds. A cut corner marks a close hand.`)
-                     : `Read off tables in which every player has ${q.stack}bb. If the stacks at your table are far apart, say them under The others: the spot is then solved for them.`;
+                                   : `Solved in the page for this table${taken}: ${esc(stacksText)} big blinds. A cut corner marks a close hand.`)
+                     : `Read off tables in which every player has ${q.stack}bb. If the stacks at your table are far apart, say who has more chips: the spot is then solved for that.`;
     return `<div class="card chart qgrid">
       <div class="head"><span class="title">${quickSpot(q)}</span></div>
       <div class="legend">${legend}</div>${words}
@@ -928,7 +955,7 @@
       const over = line === "open" ? {seat: k, from: null} : {from: k}, on = here && (line === "open" ? k === q.seat : k === q.who[0]);
       const tds = QK.stacks.map((x) => {
         const codes = readAt(flat(q, Object.assign({stack: x}, over))), sh = codes ? quickShare(codes, (c) => c !== "FOLD") : 0, heat = sh <= 0 ? 0 : sh < 0.1 ? 1 : sh < 0.2 ? 2 : sh < 0.35 ? 3 : sh < 0.5 ? 4 : sh < 0.75 ? 5 : 6;
-        const go = Object.assign({stack: x, their: {}, rest: null, size: QK.raiseTo}, line === "open" ? {seat: k} : {who: [k]});
+        const go = Object.assign({stack: x, their: {}, rest: null, cover: null, more: false, size: QK.raiseTo}, line === "open" ? {seat: k} : {who: [k]});
         return `<td><button class="h${heat}${on && x === q.stack ? " me" : ""}"${qset(go)} aria-label="${nm[k]}, ${x}bb: ${pct(sh)} of hands">${Math.round(100 * sh)}</button></td>`;
       }).join("");
       rows.push(`<tr><th scope="row">${nm[k]}</th>${tds}</tr>`);
@@ -951,7 +978,7 @@
       <p class="hint">Hands in 100 with ${q.stack}bb each. Unknown: a table you know nothing about. Folding: one that has shown it folds for the prizes; its all-ins near the money are right only against such a table.</p></div>`;
   }
   function quickHtml(q) {
-    return `<div class="cols"><div class="col left">${quickInputs(q)}${quickWidths(q)}${quickStages(q)}${clockCard(q.n, q.seat, q.stack, q.level)}</div>
+    return `<div class="cols"><div class="col left">${quickInputs(q)}${quickWidths(q)}${quickStages(q)}${clockCard(q.n, q.seat, SP.stackOf(q, q.seat), q.level)}</div>
       <div class="col right"><div class="qans" id="qans" aria-live="polite">${quickSlab(q)}</div><div class="qchart" id="qchart">${quickChart(q)}</div></div></div>`;
   }
   /* the answer came while the page stood: the answer and its chart are drawn again, and nothing else */
@@ -981,7 +1008,8 @@
     else if (d.qwho != null) {
       const k = +d.qwho, had = quick.who.includes(k);
       SP.toggle(quick, k);
-      quick.pad = quick.who.includes(k) ? k : had && quick.pad === k ? null : quick.pad;          // a player who is in: his stack is the next thing to say
+      /* where each stack is said, that of a player who is in is the next thing to say */
+      quick.pad = !quick.more ? null : quick.who.includes(k) ? k : had && quick.pad === k ? null : quick.pad;
     }
     else if (d.qpad != null) { const t = d.qpad === "rest" ? "rest" : +d.qpad; quick.pad = quick.pad === t ? null : t; }
     else if (d.qstack != null || d.qstep != null) {
@@ -998,9 +1026,11 @@
     else if (d.qact === "next") quickNext();
     else if (d.qact === "reset") quick = Object.assign(quickFresh(), {view: "quick"});
     else if (d.qact === "why") { quickFix(quick); qwhy = quickKey(quick); }
+    else if (d.qact === "each") Object.assign(quick, {more: true, cover: null});
+    else if (d.qact === "one") Object.assign(quick, {more: false, their: {}, rest: null, pad: null});
     else if (d.qgo) {
       const to = JSON.parse(d.qgo);
-      Object.assign(quick, to, {view: "quick", who: to.from == null ? [] : [to.from], their: {}, rest: null, size: QK.raiseTo, pad: null, r1: null, r2: null, suited: false});
+      Object.assign(quick, to, {view: "quick", who: to.from == null ? [] : [to.from], their: {}, rest: null, cover: null, more: false, size: QK.raiseTo, pad: null, r1: null, r2: null, suited: false});
       window.scrollTo(0, 0);
     }
     else if (d.rjump) { const el = $(d.rjump); if (el) el.scrollIntoView({behavior: "smooth", block: "start"}); return; }
@@ -1073,7 +1103,7 @@
                ["<b>You cover the players behind you.</b> Far more hands go in first: they risk their tournament and you do not. On the bubble the button with 20 big blinds against blinds of 6 moves in with two hands in three; with 12 big blinds each, with about one in eight."],
                ["<b>A much shorter stack moves all-in and you cover.</b> The price decides, not the lines of rule 3. Near the money the big blind with 15 big blinds calls an all-in of 3 with any two cards, and one of 5 with nearly every second hand."],
                ["<b>A much shorter player who is not in the hand.</b> Fold more near the money, and let that player go out first."],
-               ["For all three, say the stacks in Quick, under The others: the play is then worked out for them."]]},
+               ["In Quick, tap who has more chips, under the stack: the play is then worked out with that player on twice the stack. Where one stack is far more than twice another, or a much shorter player is not in the hand, say each stack."]]},
     ];
   }
   function rulesHtml() {

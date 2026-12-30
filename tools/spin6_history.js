@@ -137,7 +137,13 @@ function readHand(block) {
     if (stage === "play" || stage === "showdown") {
       const nm = player(t, ": ");
       m = nm ? SHOWS.exec(t.slice(nm.length + 2)) : null;
-      if (m) { h.shows.push({name: nm, cards: [m[1], m[2]]}); continue; }
+      if (m) {
+        /* both cards of a hand that was folded, with what they make: his choice to show them after the river.
+           No hand at the showdown, and the summary still says "folded" */
+        if (m[3] && h.events.some((e) => e.type === "act" && e.act === "fold" && e.name === nm)) h.flashed.push({name: nm, card: m[1], cards: [m[1], m[2]]});
+        else h.shows.push({name: nm, cards: [m[1], m[2]]});
+        continue;
+      }
     }
     if (stage === "play") {
       /* a card of a hand that was folded: no hand at the showdown, and the summary still says "folded" */
@@ -646,16 +652,40 @@ function field(g, say) {
   return out;
 }
 
+/* What the other players did when their small raise met an all-in: the first raise of a hand, by a player
+   other than Hero, that did not commit him (under COMMITS of his chips); then an all-in raise from a player
+   behind before he acted again; three players or more.  -> {met, called}: how often, and how often he called.
+   It needs no solved game: the page's rule on an all-in over a raise quotes it. */
+function raisers(g) {
+  let met = 0, called = 0;
+  for (const h of g.hands || []) {
+    if (h.n < 3) continue;
+    const pre = (h.pre || []).filter((e) => e.type === "act"), i = pre.findIndex((e) => e.act === "raise" || e.act === "bet");
+    if (i < 0 || pre[i].allin || pre[i].name === h.hero || pre[i].to >= COMMITS * h.chips[pre[i].name]) continue;
+    let over = false;
+    for (let j = i + 1; j < pre.length; j++) {
+      const e = pre[j];
+      if (e.name === pre[i].name) { if (over) { met++; if (e.act !== "fold") called++; } break; }
+      if (e.allin && e.act === "raise") over = true;
+    }
+  }
+  return {met, called};
+}
+
 /* Spots counted: how often the players were in, and how often a solid player and one who plays for chips would
    have been.  share: the part of play for chips at which a player who holds the chips ranges that often, and
    the solved ones the rest of the time, is in as often as these players were.  error: what chance alone does to
-   it (one standard error, with the page's own guess for a player of whom nothing is known as the spread). */
+   it (one standard error, with the share of the page's kind "Calls a lot" as the spread).  counted: how often
+   players of the page's unknown kind would have been in: the solved ranges, but never fewer hands than its
+   floor (a call), or the solved range itself (first in). */
 function tally(spots) {
-  const guess = K.PROFILES.unknown.chips, t = {times: spots.length, inn: 0, other: 0, solid: 0, chips: 0, spread: 0, share: null, error: null};
+  const guess = K.PROFILES.loose.chips, floor = K.PROFILES.unknown.floor || 0;
+  const t = {times: spots.length, inn: 0, other: 0, solid: 0, chips: 0, counted: 0, spread: 0, share: null, error: null};
   let v = 0;
   for (const x of spots) {
     if (x.did === "IN") t.inn++; else if (x.did === "OTHER") t.other++;
     t.solid += x.solid.width; t.chips += x.chips.width;
+    t.counted += x.line === "allin" ? Math.max(x.solid.width, floor) : x.solid.width;
     const p = (1 - guess) * x.solid.width + guess * x.chips.width;
     v += p * (1 - p);
   }
@@ -918,7 +948,7 @@ function showPace(games) {
 /* what the other players did: lists is field() of each game, in the order of games */
 const MARGIN = 0.15;                      // a margin of the share that begins to say something
 function showField(games, lists) {
-  const all = [].concat(...lists), out = [], guess = K.PROFILES.unknown.chips;
+  const all = [].concat(...lists), out = [], guess = K.PROFILES.loose.chips, floor = K.PROFILES.unknown.floor || 0;
   const row = (label, cells) => `    ${pad(label, 46)}` + cells.map((c) => lead(c, 13)).join("");
   const part = (line, head, cells) => {
     out.push(`  ${pad(head[0], 48)}` + head.slice(1).map((c) => lead(c, 13)).join(""));
@@ -935,11 +965,27 @@ function showField(games, lists) {
   out.push("");
   if (calls.share == null) out.push("  No spot here in which the two kinds call differently: nothing can be said of how often these players play for chips.");
   else {
-    const as = `${calls.share.toFixed(2)}, give or take ${calls.error.toFixed(2)}`, page = `the page takes ${guess} for a player of whom nothing is known`;
+    const as = `${calls.share.toFixed(2)}, give or take ${calls.error.toFixed(2)}`, page = `a table set to "Calls a lot" is taken to do so ${guess} of the time`;
     if (calls.share < 0) out.push(`  They called an all-in less often than solid players would have (${calls.inn} times against ${calls.solid.toFixed(1)}): as a share of play for chips that is ${as} (${page}).`);
     else if (calls.share > 1) out.push(`  They called an all-in more often than players who play for chips would have (${calls.inn} times against ${calls.chips.toFixed(1)}): as a share of play for chips that is ${as} (${page}).`);
     else out.push(`  Their calls of an all-in are those of players who play for chips ${calls.share.toFixed(2)} of the time, give or take ${calls.error.toFixed(2)} (${page}).`);
     if (calls.error > MARGIN) out.push(`  That margin is too wide to say anything. About ${Math.ceil(games.length * Math.pow(calls.error / MARGIN, 2))} games like these would bring it to ${MARGIN}.`);
+  }
+  /* What the page's unknown kind is made of: where a solid player all but never calls, these players call with
+     their best hands all the same; where he calls with more, they call as he does or less.  And the same by
+     what the call can cost: a player who covers the all-in is not out when he loses. */
+  if (floor > 0) {
+    const faced = all.filter((x) => x.line === "allin"), few = tally(faced.filter((x) => x.solid.width < floor)), more = tally(faced.filter((x) => x.solid.width >= floor));
+    const hands = Math.round(100 * floor);
+    if (few.times && more.times)
+      out.push(`  Where a solid player calls with fewer than ${hands} hands in 100 (${plural(few.times, "spot")}) they called ${plural(few.inn, "time")}: solid players would have ${few.solid.toFixed(1)} times, ` +
+               `players who never fold their best ${hands} hands in 100 ${few.counted.toFixed(1)} (the page's unknown players). Where he calls with more (${plural(more.times, "spot")}): ${plural(more.inn, "time")}, solid players ${more.solid.toFixed(1)}.`);
+    const sized = faced.filter((x) => Array.isArray(x.from) && x.from.length && Array.isArray(x.stacks));
+    const covers = (x) => x.stack > Math.max(...x.from.map((k) => x.stacks[k])) + 1e-9;
+    const safe = tally(sized.filter(covers)), out2 = tally(sized.filter((x) => !covers(x)));
+    if (safe.times && out2.times)
+      out.push(`  A player who covered the all-in called ${plural(safe.inn, "time")} in ${safe.times} (solid players: ${safe.solid.toFixed(1)}, players who play for chips: ${safe.chips.toFixed(1)}); ` +
+               `one who was out if he lost, ${plural(out2.inn, "time")} in ${out2.times} (solid players: ${out2.solid.toFixed(1)}, for chips: ${out2.chips.toFixed(1)}).`);
   }
   /* First in the two kinds move in with nearly the same hands, so this says nothing of play for chips.  It says
      whether a first all-in is the solved range, which the page takes it to be when it prices a call. */
@@ -979,6 +1025,8 @@ function showField(games, lists) {
     out.push("", "  The cards they showed after moving all-in or calling:", ...shown,
              `    ${plural(both + chips + solid + neither, "hand")}: ${both} in both ranges, ${chips} for chips only, ${solid} in the solved range only, ${neither} in neither.`);
   }
+  const after = games.map(raisers).reduce((a, r) => ({met: a.met + r.met, called: a.called + r.called}), {met: 0, called: 0});
+  if (after.met) out.push("", `  After a small raise: another player's raise met an all-in ${plural(after.met, "time")}, and the raiser called ${plural(after.called, "time")}.`);
   return out;
 }
 
@@ -1037,7 +1085,7 @@ function main(argv) {
   return 0;
 }
 
-module.exports = {chart, leftOf, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, tally, width, lies, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
+module.exports = {chart, leftOf, readHand, readHistory, readSummary, wheelOf, kindOf, gather, spot, before, ask, review, buyins, field, raisers, tally, width, lies, fit, pair, recordOf, levelSeconds, fitsLevels, handSeconds,
                   showHands, showReview, showRecord, showField, showPace, KINDS};
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }

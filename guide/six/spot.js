@@ -5,7 +5,7 @@
    those the table and the question the coach is asked.  It knows no wheel, no stage and no prize: a page adds
    those.  Nothing here touches the page, so the same code runs in the tests.
 
-   A spot: {n, seat, line, who, stack, their, rest, size}
+   A spot: {n, seat, line, who, stack, cover, their, rest, size}
      n      players at the table
      seat   yours, in the order of play: 0 is the first to act, n-2 the small blind, n-1 the big blind
      line   "open"   nobody has entered
@@ -19,9 +19,14 @@
             "limp"   players only called                       who: all of them
             "mine"   you raised first, and players behind you  who: all of them
                      moved all-in
-     stack  yours, in big blinds
-     rest   the stack of every other player, if it was said; otherwise they are taken to have yours
+     stack  the stack in play, in big blinds: yours, or the lower stack that can call (against an all-in or a
+            raise that player's, or yours if yours is lower).  Every player is taken to have it.
+     cover  with that one stack, who has more chips than it: null (nobody, by much), "they" (the stack is
+            yours, and the others have more), "me" (the stack is theirs, and you have more).  More is taken
+            as twice the stack.
+     rest   the stack of every other player, if it was said
      their  {seat: stack} for the players whose own stack was said (in the pot or not)
+            Once a stack was said for another player, stack is your own and cover says nothing.
      size   what the raise was to, in big blinds ("raise": the raiser's)
 
    A page says once what its game and its tables are, and hands that to the functions that need it:
@@ -39,6 +44,8 @@
   const LINES = ["open", "allin", "raise", "limp", "mine"];
   /* every stack the minus and the plus step through; the buttons of a page are some of them */
   const LADDER = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 25, 30, 35, 40, 50, 60];
+  /* what "more chips" is taken to be, in stacks in play (set by a measurement on real decisions) */
+  const MORE = 2;
   const onLadder = (x) => LADDER.includes(x);
   const nearest = (x, list) => list.reduce((a, s) => (Math.abs(s - x) < Math.abs(a - x) - 1e-9 ? s : a), list[0]);
 
@@ -70,6 +77,7 @@
     if (s.their && typeof s.their === "object") for (let k = 0; k < s.n; k++) if (k !== s.seat && onLadder(s.their[k])) their[k] = s.their[k];
     s.their = their;
     s.rest = onLadder(s.rest) ? s.rest : null;
+    s.cover = !said(s) && (s.cover === "they" || s.cover === "me") ? s.cover : null;
     const sizes = o.sizes || [2];
     s.size = sizes.includes(s.size) ? s.size : sizes[0];
     return s;
@@ -85,8 +93,16 @@
     else s.who.splice(at, 1);
     return s;
   }
-  /* one player's stack: his own if it was said, or every other player's if that was, or yours */
-  const stackOf = (s, k) => (k === s.seat ? s.stack : s.their[k] != null ? s.their[k] : s.rest != null ? s.rest : s.stack);
+  /* was a stack said for another player?  Then yours is your own, and each player has his */
+  const said = (s) => s.rest != null || Object.keys(s.their || {}).length > 0;
+  /* "more chips" than the stack in play: twice as many, as a stack of the ladder */
+  const more = (x) => nearest(MORE * x, LADDER);
+  /* One player's stack.  With the others' stacks said: his own if it was said, or every other player's if
+     that was, or yours.  With one stack for the table: that stack, and twice as much for whoever has more. */
+  function stackOf(s, k) {
+    if (said(s)) return k === s.seat ? s.stack : s.their[k] != null ? s.their[k] : s.rest != null ? s.rest : s.stack;
+    return s.cover === (k === s.seat ? "me" : "they") ? more(s.stack) : s.stack;
+  }
   /* the stack of every player, in the order of play */
   function stacks(s) {
     const out = [];
@@ -123,11 +139,12 @@
     return s.size === opt.raise && s.stack >= opt.raiseFrom ? {line: "raise", from: s.who[0], stack: s.stack} : null;
   }
   const bb = (x) => String(x) + "bb";
-  /* what happened before you, in words: "HJ (8bb) all-in, CO called".  A stack is named where it is not yours. */
+  /* what happened before you, in words: "HJ (8bb) all-in, CO called".  A stack that was said is named where
+     it is not yours. */
   function before(s, names) {
     if (s.line === "open") return "nobody in";
     if (asks(s)) return {allin: "all-in", raise: "a raise", limp: "called", mine: "you raised, all-in"}[s.line];
-    const tell = (k) => names[k] + (stackOf(s, k) !== s.stack ? ` (${bb(stackOf(s, k))})` : ""), list = (a) => a.map(tell).join(" and ");
+    const tell = (k) => names[k] + (said(s) && stackOf(s, k) !== s.stack ? ` (${bb(stackOf(s, k))})` : ""), list = (a) => a.map(tell).join(" and ");
     if (s.line === "allin") return `${list(s.who)} all-in`;
     if (s.line === "limp") return `${list(s.who)} called`;
     if (s.line === "mine") return `you raised, ${list(s.who)} all-in`;
@@ -151,5 +168,5 @@
   }
   /* the spot as a text that is the same for the same spot (a page keys what it has solved by it) */
   const key = (s) => [s.n, s.seat, s.line, s.who.join("."), stacks(s).join("/"), s.line === "raise" ? s.size : ""].join("|");
-  return {LINES, LADDER, can, seats, fix, asks, toggle, stacks, stackOf, level, shoved, lineOf, query, tabled, before, did, step, next, key, nearest};
+  return {LINES, LADDER, MORE, can, seats, fix, asks, toggle, said, more, stacks, stackOf, level, shoved, lineOf, query, tabled, before, did, step, next, key, nearest};
 });

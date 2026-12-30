@@ -39,15 +39,21 @@ function direct(st) {
   return a.answer();
 }
 /* The coach asked about the table the quick view's choices describe.  The table is worked out here, not by the
-   page's code: your stack; a player's own where it was said; every other player's where that was; otherwise
-   yours.  A raise of two fifths of the raiser's chips or more is his all-in. */
+   page's code.  One stack for the table: every player has it, and whoever was said to have more chips has
+   twice as many (the nearest stack the page can have).  Each stack said: your stack; a player's own where it
+   was said; every other player's where that was; otherwise yours.  A raise of two fifths of the raiser's
+   chips or more is his all-in. */
+const twice = (v) => SP.LADDER.reduce((a, t) => (Math.abs(t - 2 * v) < Math.abs(a - 2 * v) - 1e-9 ? t : a), SP.LADDER[0]);
+const saidQuick = (q) => q.rest != null || Object.keys(q.their || {}).length > 0;
+const tableQuick = (q) => Array.from({length: q.n}, (_, k) => (saidQuick(q) ? (k === q.seat ? q.stack : q.their[k] != null ? q.their[k] : q.rest != null ? q.rest : q.stack)
+                                                                          : q.cover === (k === q.seat ? "me" : "they") ? twice(q.stack) : q.stack));
 function directQuick(q) {
   const kind = q.n === 2 || q.kind === "std" ? null : G.PROFILES.unknown;
-  const stacks = Array.from({length: q.n}, (_, k) => (k === q.seat ? q.stack : q.their[k] != null ? q.their[k] : q.rest != null ? q.rest : q.stack));
+  const stacks = tableQuick(q);
   const who = q.who.slice(), sorted = who.slice().sort((x, y) => x - y);
   let behind = 0;
   for (let k = q.seat + 1; k < q.n; k++) behind = Math.max(behind, stacks[k]);
-  const deep = Math.min(q.stack, behind) >= 25, own = q.n > 2 && q.seat === q.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
+  const deep = Math.min(stacks[q.seat], behind) >= 25, own = q.n > 2 && q.seat === q.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
   const ask = q.line === "open" ? {line: "open"}
     : q.line === "allin" ? {line: "allin", from: sorted}
     : q.line === "raise" ? (q.size >= 0.4 * stacks[who[0]] ? {line: "allin", from: sorted} : {line: "raise", from: who, size: q.size})
@@ -101,6 +107,13 @@ function soundQuick(q) {
   if (!(q.rest === null || SP.LADDER.includes(q.rest))) bad.push("the others' stack " + q.rest);
   if (![2, 2.5, 3, 4].includes(q.size)) bad.push("a raise to " + q.size);
   if (!(q.pad === null || q.pad === "rest" || (Number.isInteger(q.pad) && q.pad >= 0 && q.pad < q.n && q.pad !== q.seat))) bad.push("the stack pad of " + q.pad);
+  /* one stack for the table, with a word for who has more chips; or each stack said (more), and then no word.
+     A stack that was said for another player shows: the row of the others is on */
+  if (typeof q.more !== "boolean") bad.push("more " + q.more);
+  if (![null, "they", "me"].includes(q.cover)) bad.push("who has more: " + q.cover);
+  if (q.more && q.cover !== null) bad.push("each stack is said, and who has more as well: " + q.cover);
+  if (!q.more && saidQuick(q)) bad.push("a stack was said for another player, and the row of the others is off");
+  if (!q.more && q.pad !== null) bad.push("one stack for the table, and a stack pad open for " + q.pad);
   return bad;
 }
 /* the spot as the store may keep it: what the window holds, but for what is not kept (which stack pad is open) */
@@ -123,6 +136,8 @@ const kept = (q) => { const o = Object.assign({}, q); delete o.pad; return JSON.
     on: Array.from(document.querySelectorAll("#tabs .tab.on"), (e) => e.dataset.tab), over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     kept: [localStorage.getItem("menlo.hyper.v1"), localStorage.getItem("menlo.hyper.quick.v1")], question: !!document.querySelector("#answer .slab.asking"), qquestion: !!document.querySelector("#quick .slab.asking"),
     tabs: Array.from(document.querySelectorAll("#tabs .tab"), (e) => e.dataset.tab),
+    row: !!document.querySelector("#quick .qwhose"), covers: Array.from(document.querySelectorAll("#quick .qcovers .chip"), (e) => (e.classList.contains("on") ? "!" : "") + e.textContent).join(),
+    head: (Array.from(document.querySelectorAll("#quick .qin .field .eyebrow"), (e) => e.textContent).find((t) => /stack in play|your stack/i.test(t)) || ""),
     said: Array.from(document.querySelectorAll("#quick .qwhose .chip.said"), (e) => e.dataset.qpad), inpot: Array.from(document.querySelectorAll("#quick .qwhose .chip.inpot"), (e) => +e.dataset.qpad),
     mine: Array.from(document.querySelectorAll("#quick [data-qstack*='\"me\"'].on"), (e) => e.textContent)}));
   let lastWhat = "the start";
@@ -138,7 +153,8 @@ const kept = (q) => { const o = Object.assign({}, q); delete o.pad; return JSON.
       if (fields.length) { const el = pick(fields), v = pick(["0", "3", "7.5", "12", "40", "150", "999", "100000", "-4", "", "abc", "2.25", "1e9", "1470", "60"]); await el.fill(/[a-z]/.test(v) ? "" : v).catch(() => {}); await el.press("Enter").catch(() => {}); what = "typed " + JSON.stringify(v); }
     } else if (r < 0.45 && await page.$("#quick .qin")) {
       /* the quick view's own choices get a share of their own: who is in the pot, whose stack, which stack */
-      const els = await page.$$(pick(["#quick [data-qwho]", "#quick [data-qwho]", "#quick .qwhose [data-qpad]", "#quick [data-qstack]", "#quick [data-qstack]", "#quick [data-qstep]", "#quick .qlines [data-q]", "#quick .qsizes [data-q]"]) + ":visible");
+      const els = await page.$$(pick(["#quick [data-qwho]", "#quick [data-qwho]", "#quick .qwhose [data-qpad]", "#quick .qcovers [data-q]", "#quick .qcovers [data-q]", "#quick .qmore", "#quick [data-qstack]", "#quick [data-qstack]", "#quick [data-qstep]",
+                                       "#quick .qlines [data-q]", "#quick .qsizes [data-q]"]) + ":visible");
       if (els.length) {
         const el = pick(els);
         what = await el.evaluate((e) => (e.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30) + " " + JSON.stringify(Object.assign({}, e.dataset)).slice(0, 80));
@@ -174,7 +190,12 @@ const kept = (q) => { const o = Object.assign({}, q); delete o.pad; return JSON.
       const q = now.quick, asks = q.line !== "open" && q.who.length === 0;
       ok(now.qquestion === asks, `${where}: the quick view asks who it was exactly where nobody was named (${q.line}, ${JSON.stringify(q.who)})`);
       /* the row of the others: the stacks that were said, and the players in the pot */
-      const said = Object.keys(q.their).sort().concat(q.rest !== null ? ["rest"] : []).sort().join(), pot = q.who.slice().sort((x, y) => x - y).join();
+      const said = Object.keys(q.their).sort().concat(q.rest !== null ? ["rest"] : []).sort().join(), pot = q.more ? q.who.slice().sort((x, y) => x - y).join() : "";
+      /* one stack for the table: "Stack in play", the three words for who has more with the said one lit, and
+         no row of the others; each stack said: "Your stack", the row, and no such words */
+      const lit = q.cover === "they" ? "About the same,!They do,I do" : q.cover === "me" ? "About the same,They do,!I do" : "!About the same,They do,I do";
+      ok(q.more ? now.row && now.covers === "" && /your stack/i.test(now.head) : !now.row && now.covers === lit && /stack in play/i.test(now.head),
+         `${where}: the stack is asked as it is said (${q.more ? "each stack" : "one stack, who has more: " + q.cover}; on the page "${now.head}", ${now.row ? "the" : "no"} row of the others, "${now.covers}")`);
       ok(now.said.slice().sort().join() === said && now.inpot.slice().sort((x, y) => x - y).join() === pot, `${where}: the row of the others marks the stacks that were said (${now.said} for ${said}) and the players in the pot (${now.inpot} for ${pot})`);
       ok(now.mine.length === 1 && Number(now.mine[0]) === q.stack, `${where}: your stack is the one button that is lit (${now.mine} for ${q.stack})`);
     }
@@ -197,7 +218,7 @@ const kept = (q) => { const o = Object.assign({}, q); delete o.pad; return JSON.
           let off = 0; for (let h = 0; h < 169; h++) if (got.cells[h] !== KIND[ref.code[h]]) off++;
           ok(off === 0, `${where}: the quick view's chart is the coach's answer for the table that was said (${off} of 169 off; ${got.solved ? "solved in the page" : "read off the tables"}) at ${JSON.stringify(now.quick)}`);
           /* which spots are read off the tables: level stacks of the tables' own, and one of their three lines */
-          const level = Object.keys(now.quick.their).every((k) => now.quick.their[k] === now.quick.stack) && (now.quick.rest === null || now.quick.rest === now.quick.stack);
+          const level = tableQuick(now.quick).every((x) => x === now.quick.stack);
           const q = now.quick, shove = q.line === "raise" && q.size >= 0.4 * q.stack;
           const tabled = level && QK.stacks.includes(q.stack) && (q.line === "open" || (q.who.length === 1 && (q.line === "allin" || shove || (q.line === "raise" && q.size === 2 && q.stack >= QK.raiseFrom))));
           ok(got.solved || tabled, `${where}: only a spot the tables have is read off them (${JSON.stringify(q)})`);

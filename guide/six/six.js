@@ -14,7 +14,7 @@
 (function () {
   "use strict";
 
-  const PAGE = 17;
+  const PAGE = 18;
   /* The table view (every stack and every player's kind typed, the table solved; with it the drill and the
      record of a game) is no longer offered: the quick tab solves the spots its tables do not have.  The view
      is still in this file, behind a word that only the page's own checks say, because the quick tab asks the
@@ -44,7 +44,7 @@
   const ATTACK = ["RAISE", "RAISE_CALL", "ALLIN"];
   const PRESETS = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
   const SIZES = [2, 2.2, 2.5, 3];
-  const PROFILE_ORDER = ["unknown", "std", "chips", "tight", "station", "wild", "passive"];
+  const PROFILE_ORDER = ["unknown", "std", "chips", "tight", "station", "wild", "passive", "loose"];
   const NOBODY = "unknown";                      // the kind every player starts as
   const SLICE = 14;                              // milliseconds of solving between two looks at the page
 
@@ -141,9 +141,11 @@
   /* A table is solved once for all the questions about it.  The game without a raise does not depend on the
      kinds of player (they are worked in afterwards), so tables that differ only in those share it. */
   const tables = new Map(), mains = new Map();
+  /* a kind of player as the coach takes it: the widths, and what the kind has of a share for chips or a floor */
+  const kindFor = (p) => { const P = PROFILES[p], o = {bet: P.bet, call: P.call}; for (const k of ["chips", "floor", "safe", "often"]) if (P[k] != null) o[k] = P[k]; return o; };
   function tableOf(st) {
     const prizes = GAMES[st.game].prizes;
-    const profiles = st.prof.map((p, k) => (k === st.seat || p === "std" ? null : PROFILES[p].chips ? {bet: PROFILES[p].bet, call: PROFILES[p].call, chips: PROFILES[p].chips} : {bet: PROFILES[p].bet, call: PROFILES[p].call}));
+    const profiles = st.prof.map((p, k) => (k === st.seat || p === "std" ? null : kindFor(p)));
     const base = JSON.stringify([st.stacks, prizes]), key = base + JSON.stringify(profiles);
     let t = tables.get(key);
     if (!t) {
@@ -616,9 +618,9 @@
         <p><b>Who it was</b>: an all-in, a raise or a call is answered once you have tapped the seat it came from. The page does not guess it: an all-in from the first seat is a far stronger hand than one from the small blind, and the answer goes by that. In the big blind the page asks at once who moved all-in; if everybody folded there is nothing to decide.</p>
         <p><b>The blinds</b> (the line under the wheel): the page reads them off the stacks, because the chips in play never change, and <b>Blinds up</b> counts every stack in the big blinds of the next level, as the game does when a level ends. The levels are GGPoker's: ${G.BLINDS.slice(0, 12).map((x) => `${x / 2}/${x}`).join(", ")} and on to ${blindsName(G.BLINDS.length - 1)}, one list for every wheel, and no ante. The wheel sets the chips a player starts with and how long a level lasts: ${Object.keys(GAMES).map((k) => `${GAMES[k].label} ${GAMES[k].chips} chips and ${GAMES[k].level}`).join(", ")}. How many hands a level of a minute or two lasts is not published: the page takes what the hand histories of 27 games had, ${[6, 5, 4, 3].map((n) => `${G.handsAMinute(n)} hands a minute with ${["", "", "two", "three", "four", "five", "six"][n]} players`).join(", ").replace(/ hands a minute with (five|four|three) players/g, " with $1")} and ${G.handsAMinute(2)} heads-up. There are 12 seconds to act, and then a short time bank.</p>
         <p><b>The answer is worked out here</b>, for the table as it stands: a solver finds, for these stacks and prizes, ranges for every player that are best replies to one another (every player moving all-in or folding), and reads your hand off them. It takes a moment with six players. The numbers are in big blinds' worth of prize money: what the play adds to your share of the prizes, counted as chips. Heads-up they are small: most of the prize money is already won.</p>
-        <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as: taken to play the solved ranges seven times in ten and to play for chips the other three. Of the guesses tried in simulated games, that one gave up least whichever kind the table turned out to be. Solid: plays the solved ranges, and so folds for the prizes. For chips: takes no account of the prizes; the ranges are those of this table solved for chips alone, which call an all-in with about one and a half times the solved hands at the start of a game and with up to five times as many when three players are left. Tight: moves in and calls with 0.7 times the solved hands. Calls wide: calls an all-in with 1.6 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Where the kinds change a play, the answer says what it would be against solid players, and the chart marks those hands with a dot.</p>
+        <p><b>The kind of player</b> (the word beside each stack: tap it to change it) says what that player's ranges are taken to be, and the answer is the best play against them. Unknown, the kind every player starts as: taken to play as the other players of your own games were counted. They move all-in first with the solved hands, seven times in ten; they call an all-in as the solved game does, but a player who is out if he loses never folds his best eighth. Solid: plays the solved ranges, and so folds for the prizes. Calls a lot: plays for chips three times in ten (what Unknown was until page 17). For chips: takes no account of the prizes; the ranges are those of this table solved for chips alone, which call an all-in with about one and a half times the solved hands at the start of a game and with up to five times as many when three players are left. Tight: moves in and calls with 0.7 times the solved hands. Calls wide: calls an all-in with 1.6 times. Wild: moves in with 1.6 times and calls with 1.5 times. Passive: moves in with 0.6 times, calls with 1.3 times. Where the kinds change a play, the answer says what it would be against solid players, and the chart marks those hands with a dot.</p>
         <p><b>Which kind a player is</b>, once you have seen it twice. For chips: near the money, called an all-in with a hand that is a call for the chips in the pot and not for the prizes (under a call the page gives both: what it needs, and what it would need by chips alone). Solid: near the money, folded hands like that, round after round. Tight: folds round after round from the first hand and shows only strong hands. Calls wide: showed a weak hand after calling an all-in early in the game too. Wild: raises or moves in with most hands. Passive: only calls before the flop and seldom raises. Until then, Unknown.</p>
-        <p><b>The blinds to come</b>: the solved game knows this hand only, and in it a fold keeps your chips. At the table the seats before the blinds post them in the hands that follow, and for a short stack that is a good part of what it has. So first in, with a stack that is all-in or fold, the answer counts something for moving in now. From the first seat to act, whose big blind is next hand (with three players left that seat is the button): about a fifth of a big blind with three players and a quarter with more, for a stack of 5 big blinds or less; less with a deeper stack, nothing from 13. From the seat after it, with four players or more: about a seventh, up to 6 big blinds, nothing from 10. Nothing in the small blind, which has the button after a fold. Against players who do not fold for the prizes waiting costs less, because they knock each other out more often: against unknown players a fifth of it is counted, against players who play for chips nothing (in whole games, counting more than that lost at tables where half the players call for chips). It was measured two ways, by playing such spots out with real cards and the hands that follow, and by counting the next two hands exactly; what is counted is near the lower of the two. In whole games from four players left it won about 1% of a buy-in a game against solid players. The line under the answer says how much it is and what the play would be by this hand alone, and a hand that moves in only on the strength of it is marked close.</p>
+        <p><b>The blinds to come</b>: the solved game knows this hand only, and in it a fold keeps your chips. At the table the seats before the blinds post them in the hands that follow, and for a short stack that is a good part of what it has. So first in, with a stack that is all-in or fold, the answer counts something for moving in now. From the first seat to act, whose big blind is next hand (with three players left that seat is the button): about a fifth of a big blind with three players and a quarter with more, for a stack of 5 big blinds or less; less with a deeper stack, nothing from 13. From the seat after it, with four players or more: about a seventh, up to 6 big blinds, nothing from 10. Nothing in the small blind, which has the button after a fold. Against players who do not fold for the prizes waiting costs less, because they knock each other out more often: against players who call a lot a fifth of it is counted, against players who play for chips nothing (in whole games, counting more than that lost at tables where half the players call for chips). Against unknown players all of it is counted, as against solid ones. It was measured two ways, by playing such spots out with real cards and the hands that follow, and by counting the next two hands exactly; what is counted is near the lower of the two. In whole games from four players left it won about 1% of a buy-in a game against solid players. The line under the answer says how much it is and what the play would be by this hand alone, and a hand that moves in only on the strength of it is marked close.</p>
         <p><b>With 13 big blinds or more</b>, first in, the hands of the seat's opening range that do not earn as an all-in raise small instead, and the page says what to do if a player then moves all-in. The opening ranges are written by hand for a game without an ante; they are not solved. A raise or a call in front of you is answered by what an all-in over it is worth; in the big blind also by the price of a call.</p>
         <p><b>The drill</b> (the button at the top) deals a spot at random and asks for your play before it shows its own, and keeps the score. Against: the players of its spots are unknown (as at a table you sit down at), solid, play for chips, or are each one of the two (the question says who). Spots: all of them, or one kind: an all-in in front of you (call or fold), a small raise in front of you (all-in, call or fold: outside the big blind the page never just calls), the last hands before the money (one more player out means a prize), or the small blind and heads-up. Each choice keeps its own score. Leaving the drill (the same button) leaves its last spot on the page, the kinds of its players with it, so that you can look at the whole chart; Reset puts every choice back.</p>
         <p><b>The quick tab</b> (Quick, at the top): the same answers with the fewest taps, as a chart to learn from. It asks for your cards, your seat, the stack in play, how many players are left and whether anybody came in before you, takes every player to have that stack, and reads the play off tables worked out beforehand: this page's own answer at such a table, for all 169 hands. Nothing is solved there, so it is there at once, and it shows the whole range in the chart and in words, and how wide every seat plays at every stack. The stack in play is yours, or the biggest stack that can still call you if that is smaller. It is furthest off where stacks are far apart: this view, with every stack typed, is the better answer then. On the decisions of 44 real games it has a table for, it gave this view's play 19 times in 20.</p>
@@ -1646,16 +1648,24 @@
   const SP = window.QuickSpot;
   const QUICK_KEPT = "menlo.six.quick.v1";
   const QUICK_LINES = [["open", "Nobody in"], ["allin", "All-in"], ["raise", "Raise"], ["limp", "Called"], ["mine", "I raised"]];
-  const QUICK_KINDS = [[NOBODY, "Unknown"], ["std", "Folds for the prizes"]];
+  const QUICK_KINDS = [[NOBODY, "Unknown"], ["std", "Folds for the prizes"], ["loose", "Calls a lot"]];
+  const QUICK_KIND_HINT = {unknown: "as the players of your own games were counted", std: "it has shown that it folds near the money, good hands too", loose: "it has shown calls of an all-in with weak hands"};
+  const QUICK_KIND_TAG = {unknown: "unknown table", std: "folding table", loose: "calling table"};
   const QUICK_SIZES = [2, 2.5, 3, 4];
   /* a raise of two fifths of the raiser's chips or more is his all-in: he does not fold after it */
   const commits = (size, stack) => size >= 0.4 * stack;
   const QOPT = {least: 2, most: 6, sizes: QUICK_SIZES, commits, stacks: QK ? QK.stacks : [], raise: QK ? QK.raiseTo : 2, raiseFrom: QK ? QK.raiseFrom : 4};
   /* on: the quick tab is the view; rules: the rules tab is.  Two words and not one name, so that a page before
      the rules tab, which reads "on" alone, opens on a view it has. */
-  const QUICK_START = {on: !TABLE_VIEW, rules: false, game: "x4", n: 6, seat: 3, stack: 10, line: "open", who: [], their: {}, rest: null, size: 2, pad: null, kind: NOBODY,
+  const QUICK_START = {on: !TABLE_VIEW, rules: false, game: "x4", n: 6, seat: 3, stack: 10, cover: null, more: false, line: "open", who: [], their: {}, rest: null, size: 2, pad: null, kind: NOBODY,
                        r1: null, r2: null, suited: false};
-  const quickFresh = () => JSON.parse(JSON.stringify(QUICK_START));
+  /* The stack is one number for the table, the stack in play: yours, or the lower stack that can call.  cover
+     says who has more chips than that, if anybody does by much.  more: each stack is said instead (the others'
+     row), and the number is your own.
+     A game starts with the wheel's stack (15bb in x4 and x6, 25bb in x8 to x20, 40bb from x100), and so does the
+     tab.  fresh: nothing was said of a stack yet; while that is so, at a table of six, choosing a wheel sets
+     your stack to that wheel's start. */
+  const quickFresh = () => Object.assign(JSON.parse(JSON.stringify(QUICK_START)), {stack: startStack(QUICK_START.game), fresh: true});
   let quick = quickFresh();
   let qwhy = "";                       // the spot whose numbers were asked for: a spot the tables have is solved only then
   const view = () => (!QK ? "full" : quick.on ? "quick" : quick.rules ? "rules" : TABLE_VIEW ? "full" : "quick");
@@ -1669,29 +1679,43 @@
     if (!Array.isArray(q.who)) q.who = Number.isInteger(q.from) ? [q.from] : [];       // a page before this one kept one seat, as "from"
     SP.fix(q, QOPT);
     q.from = q.who.length ? q.who[0] : null;                                             // ... and reads one
-    q.kind = q.kind === "std" ? "std" : NOBODY;
+    q.more = !!q.more || SP.said(q);                                                     // a stack that was said shows
+    if (q.more) q.cover = null;
+    q.kind = q.kind === "std" || q.kind === "loose" ? q.kind : NOBODY;
     const rank = (r) => (Number.isInteger(r) && r >= 0 && r < 13 ? r : null);
     q.r1 = rank(q.r1); q.r2 = q.r1 == null ? null : rank(q.r2); q.suited = !!q.suited && q.r1 !== q.r2;
     q.on = !!q.on; q.rules = !q.on && !!q.rules;
     if (!TABLE_VIEW && !q.rules) q.on = true;
-    if (!(q.pad === "rest" || (Number.isInteger(q.pad) && q.pad >= 0 && q.pad < q.n && q.pad !== q.seat))) q.pad = null;
+    /* a spot kept by the page before this one has no word for a fresh stack: with that page's first 10 big
+       blinds and nothing else said, it follows the wheel once */
+    const plain = q.n === 6 && q.rest == null && !Object.keys(q.their || {}).length;
+    if (q.fresh == null && plain && q.stack === 10) { q.stack = startStack(q.game); q.fresh = true; }
+    q.fresh = !!q.fresh && plain && q.stack === startStack(q.game);
+    if (!q.more || !(q.pad === "rest" || (Number.isInteger(q.pad) && q.pad >= 0 && q.pad < q.n && q.pad !== q.seat))) q.pad = null;
     return q;
   }
-  /* What the page before this one can change of a kept spot: it keeps one seat ("from") and one stack, and
-     knows nothing of who else is in or of the others' stacks.  Where these words are not the ones this page
-     wrote the mark with, the page before wrote last: its word stands, and what was said of the others for
-     the spot before goes. */
+  /* What a page before this one can change of a kept spot.  The one before the last keeps one seat ("from")
+     and one stack, and knows nothing of who else is in or of the others' stacks: where those words are not
+     the ones the mark was written with, that page wrote last, its word stands, and what was said of the
+     others for the spot before goes.  The last one knows all of that but not who has more chips: where the
+     spot is not the one this page wrote (own), that word goes. */
   const quickMark = (q) => [q.n, q.seat, q.line, q.from == null ? "" : q.from, q.stack].join("|");
-  const quickTheirs = (kept) => { if (kept.mark !== quickMark(kept)) { kept.who = null; kept.their = null; kept.rest = null; kept.size = null; kept.pad = null; } return kept; };
+  const quickOwn = (q) => [q.n, q.seat, q.line, Array.isArray(q.who) ? q.who.join(".") : "", q.stack, q.rest == null ? "" : q.rest,
+                           Object.keys(q.their || {}).sort().map((k) => k + ":" + q.their[k]).join(",")].join("|");
+  const quickTheirs = (kept) => {
+    if (kept.own !== quickOwn(kept)) { kept.cover = null; kept.more = null; }
+    if (kept.mark !== quickMark(kept)) { kept.who = null; kept.their = null; kept.rest = null; kept.size = null; kept.pad = null; }
+    return kept;
+  };
   function quickLoad() {
     try {
       const kept = JSON.parse(localStorage.getItem(QUICK_KEPT) || "null");
-      if (kept && typeof kept === "object" && !Array.isArray(kept)) quick = Object.assign(quickFresh(), {who: null}, quickTheirs(kept));
+      if (kept && typeof kept === "object" && !Array.isArray(kept)) quick = Object.assign(quickFresh(), {who: null, fresh: null}, quickTheirs(kept));
     } catch (e) { quick = quickFresh(); }
     if (QK) quickFix(quick); else { quick.on = false; quick.rules = false; }
   }
   function quickSave() {
-    quick.from = quick.who && quick.who.length ? quick.who[0] : null; quick.mark = quickMark(quick);
+    quick.from = quick.who && quick.who.length ? quick.who[0] : null; quick.mark = quickMark(quick); quick.own = quickOwn(quick);
     try { localStorage.setItem(QUICK_KEPT, JSON.stringify(quick)); } catch (e) { /* a private window: nothing is kept */ }
   }
 
@@ -1744,6 +1768,7 @@
     }
     return parts;
   }
+  const QUICK_COVERS = [[null, "About the same"], ["they", "They do"], ["me", "I do"]];
   const QGROUPS = [["ALLIN", "All-in", "j"], ["RAISE_CALL", "Raise, call an all-in", "rc"], ["RAISE", "Raise", "r"], ["CALL", "Call", "c"], ["LIMP", "Call", "c"], ["CHECK", "Check", "k"]];
 
   /* --- a spot the tables do not have: solved in the page --- */
@@ -1753,7 +1778,7 @@
     const st = SP.stacks(q);
     let behind = 0;
     for (let k = q.seat + 1; k < q.n; k++) behind = Math.max(behind, st[k]);
-    const deep = Math.min(q.stack, behind) >= 25;
+    const deep = Math.min(st[q.seat], behind) >= 25;
     return q.n > 2 && q.seat === q.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
   }
   /* The spot as a table the coach can be asked about: the stacks the taps describe, every other player of
@@ -1801,9 +1826,19 @@
 
   /* --- drawing --- */
 
-  /* What to say next of the stacks.  By the measurement on real decisions the stack that moves the answer most
-     is that of the player who is in; first in, the stacks behind you. */
+  /* Under the stack.  One stack for the table: which stack that is, in the words of the spot, or what was
+     taken for "more chips".  Each stack said: what to say next (by the measurement on real decisions the stack
+     that moves the answer most is that of the player who is in; first in, the stacks behind you). */
   function stacksHint(q) {
+    if (!q.more) {
+      const up = SP.more(q.stack);
+      if (q.cover === "they") return `Taken: you have ${q.stack}bb and the others about ${up}bb. The play is worked out for that.`;
+      if (q.cover === "me") return `Taken: the others have ${q.stack}bb and you about ${up}bb. The play is worked out for that.`;
+      const start = q.fresh ? `${esc(GAMES[q.game].label)} starts with ${startStack(q.game)}bb each. ` : "";
+      return start + (q.line === "open" ? "Your stack, or the biggest stack still to act behind you if that is lower."
+                    : q.line === "limp" ? "Your stack, or the biggest stack still in the hand if that is lower."
+                    : "The stack of the player who is in, or yours if yours is lower.");
+    }
     const nm = G.seatNames(q.n), unsaid = q.line === "open" ? [] : q.who.filter((k) => q.their[k] == null);
     if (unsaid.length) {
       const names = unsaid.map((k) => nm[k]).join(" and "), taken = q.rest != null ? `${q.rest}bb, as the others` : "your stack";
@@ -1815,9 +1850,10 @@
   }
   function quickSpot(q) {
     const nm = G.seatNames(q.n);
-    return `${nm[q.seat]} of ${q.n} &middot; ${q.stack}bb &middot; ${esc(SP.before(q, nm))}`;
+    const cover = q.more ? "" : q.cover === "they" ? ", they have more" : q.cover === "me" ? ", you have more" : "";
+    return `${nm[q.seat]} of ${q.n} &middot; ${q.stack}bb${cover} &middot; ${esc(SP.before(q, nm))}`;
   }
-  const quickTable = (q) => `${GAMES[q.game].label}${q.n === 2 ? " &middot; heads-up" : q.kind === "std" ? " &middot; folding table" : " &middot; unknown table"}`;
+  const quickTable = (q) => `${GAMES[q.game].label}${q.n === 2 ? " &middot; heads-up" : " &middot; " + QUICK_KIND_TAG[q.kind]}`;
   /* a hand's play at every stack of the tables, in a few words: "all-in with 8bb or less, fold with 10bb or more" */
   function quickByStack(q, h) {
     const runs = [];
@@ -1919,12 +1955,15 @@
         <div class="chips qlines">${chips(lines, q.line, "line")}</div>${who}${sized}${small}
       </div>
       <div class="field">
-        <div class="head"><span class="eyebrow">Your stack</span><span class="hint">big blinds</span></div>
+        <div class="head"><span class="eyebrow">${q.more ? "Your stack" : "Stack in play"}</span><span class="hint">${q.more ? "big blinds" : "yours, or the lower that can call"}</span></div>
         ${stackPad("me", q.stack)}
-        <div class="head qothers"><span class="eyebrow">The others</span><span class="hint">tap one to say its stack</span></div>
+        ${q.more ? `<div class="head qothers"><span class="eyebrow">The others</span><span class="hint">tap one to say its stack</span></div>
         <div class="qwhose" role="group" aria-label="The other players' stacks: tap one to say it">${whose}</div>
-        ${padOf}
+        ${padOf}`
+                 : `<div class="head qothers"><span class="eyebrow">Who has more chips?</span><span class="hint">only if far apart</span></div>
+        <div class="chips qcovers" role="group" aria-label="Who has more chips than that stack">${chips(QUICK_COVERS, q.cover, "cover", "small")}</div>`}
         <p class="hint subhint">${stacksHint(q)}</p>
+        <button class="chip small qmore" data-qact="${q.more ? "one" : "each"}">${q.more ? "Back to one stack" : "Say each stack instead"}</button>
       </div>
       <div class="field">
         <div class="head"><span class="eyebrow">Your seat</span><span class="hint">Next hand moves it on</span></div>
@@ -1935,7 +1974,7 @@
         <div class="presets qn">${chips([2, 3, 4, 5, 6].map((x) => [x, x]), q.n, "n", "small")}</div>
       </div>
       ${q.n === 2 ? "" : `<div class="field">
-        <div class="head"><span class="eyebrow">The table</span><span class="hint">${q.kind === "std" ? "it has shown that it folds near the money" : "three players in ten may call for chips"}</span></div>
+        <div class="head"><span class="eyebrow">The table</span><span class="hint">${QUICK_KIND_HINT[q.kind]}</span></div>
         <div class="chips qkinds">${chips(QUICK_KINDS, q.kind, "kind", "small")}</div>
       </div>`}
       <div class="field game">
@@ -1965,8 +2004,9 @@
     const legend = groups.map((g) => `<span><i class="${g.kind}"></i>${g.label} ${pct(g.share)}</span>`).join("") + (fold ? `<span><i class="f"></i>Fold ${pct(fold)}</span>` : "");
     const words = groups.length ? groups.map((g) => `<p class="qwords"><b>${g.label}</b> ${g.share > 0.999 ? "any two cards" : esc(g.words.join(", "))}</p>`).join("") : '<p class="qwords">Every hand folds here.</p>';
     const st = SP.stacks(q), stacksText = st.map((x, k) => `${nm[k]} ${x}`).join(", ");
-    const foot = out ? `Solved in the page for this table: ${esc(stacksText)} big blinds. A cut corner marks a close hand.`
-                     : `Read off tables in which every player has ${q.stack}bb. If the stacks at your table are far apart, say them under The others: the spot is then solved for them.`;
+    const taken = !q.more && q.cover ? " (more chips taken as twice the stack)" : "";
+    const foot = out ? `Solved in the page for this table${taken}: ${esc(stacksText)} big blinds. A cut corner marks a close hand.`
+                     : `Read off tables in which every player has ${q.stack}bb. If the stacks at your table are far apart, say who has more chips: the spot is then solved for that.`;
     return `<div class="card chart qgrid">
       <div class="head"><span class="title">${quickSpot(q)}</span></div>
       <div class="legend">${legend}</div>${words}
@@ -1986,7 +2026,7 @@
       const over = line === "open" ? {seat: k, from: null} : {from: k}, on = here && (line === "open" ? k === q.seat : k === q.who[0]);
       const tds = QK.stacks.map((x) => {
         const codes = readAt(flat(q, Object.assign({stack: x}, over))), sh = codes ? quickShare(codes, (c) => c !== "FOLD") : 0, heat = sh <= 0 ? 0 : sh < 0.1 ? 1 : sh < 0.2 ? 2 : sh < 0.35 ? 3 : sh < 0.5 ? 4 : sh < 0.75 ? 5 : 6;
-        const go = Object.assign({stack: x, their: {}, rest: null, size: QK.raiseTo}, line === "open" ? {seat: k} : {who: [k]});
+        const go = Object.assign({stack: x, their: {}, rest: null, cover: null, more: false, size: QK.raiseTo}, line === "open" ? {seat: k} : {who: [k]});
         return `<td><button class="h${heat}${on && x === q.stack ? " me" : ""}"${qset(go)} aria-label="${nm[k]}, ${x}bb: ${pct(sh)} of hands">${Math.round(100 * sh)}</button></td>`;
       }).join("");
       rows.push(`<tr><th scope="row">${nm[k]}</th>${tds}</tr>`);
@@ -1998,18 +2038,18 @@
         ownTables(q) ? "" : " A wheel that pays four places is read here as x20."} Tap a number to see its hands.</p></div>`;
   }
   /* what saying the stacks is worth: the measurement on the player's own games (the playbook, "The quick tab") */
-  const QUICK_NOTE = "A spot with every stack the same and at most one player in is read off tables made beforehand; any other is worked out in the page for the stacks you gave. " +
-    "On the 723 decisions of 44 real games, set beside the answer for every real stack: with your own stack alone the chart gave up 4.6% of a buy-in a game, " +
-    "with the stacks of the players in the pot said 2.0%, with one stack for the other players as well 0.4%, with every stack 0.1%. A study aid, like the rest of the page.";
+  const QUICK_NOTE = "A spot with one stack for the table and at most one player in is read off tables made beforehand; any other is worked out in the page. " +
+    "What the stacks are worth was measured on 928 decisions of 53 real games, set beside the answer for every real stack: with the stack in play alone the chart gave up 4.0% of a buy-in a game, " +
+    "with one word for who has more chips 2.3%, with each player's stack said 1.2% or less. A study aid, like the rest of the page.";
   function quickRules() {
     return `<div class="card qrules"><span class="eyebrow">Rules of thumb</span>
       <ol>
         <li><b>Nobody in, 12 big blinds or less: all-in or fold.</b> No call, and no small raise (queens or better and ace-king may raise small with 12). From 13 the best hands raise small and the rest of the range still moves in.</li>
         <li><b>The fewer players behind you, the more hands.</b> The table of numbers has every seat and stack. Learn the button's row and the small blind's first.</li>
-        <li><b>A call needs a far better hand than an all-in of your own.</b> Against an all-in from the first seats with 10 big blinds: in the big blind sevens or better and ace-jack or better, in any other seat nines or better and ace-queen or better. With 15: nines and ace-queen in the big blind, tens and ace-king in any other seat. A small ace, a king or a small pair folds. Against two all-ins: jacks or better and ace-king suited; ace-jack folds.</li>
-        <li><b>A raise before you: all-in only with a hand that wins when it is called</b>, about sevens or better, ace-ten suited or better and ace-queen with 12 big blinds. In 46 real games a raiser called such an all-in about every second time. Queen-nine and queen-jack offsuit are folds.</li>
-        <li><b>Stacks far apart change the play: say them.</b> When you cover the players who can still call, far more hands go in first, and a short all-in into your big blind is a call with most hands. A much shorter player who is not in the pot makes every call worse: when that player goes out, you are paid for having folded. Tap the player under The others and give the stack.</li>
-        <li><b>One player from the money</b> the calls get tighter still. The first all-in gets through more often, but only at a table that folds for the prizes: leave the table on Unknown until it has shown that.</li>
+        <li><b>A call needs a far better hand than an all-in of your own.</b> Against an all-in from the first seats with 10 big blinds: in the big blind sevens or better and ace-jack or better; on the button nines or better and ace-queen or better, in the seats before it a touch less; in the small blind eights and ace-jack suited as well. With 15: nines and ace-queen in the big blind, tens and ace-king before the blinds, and ace-queen suited as well in the small blind. A small ace, a king or a small pair folds. Against two all-ins: jacks or better, and in the blinds tens and ace-king suited as well; ace-jack folds.</li>
+        <li><b>A raise before you: all-in only with a hand that wins when it is called</b>, about sevens or better, ace-ten suited or better and ace-queen with 12 big blinds. In 52 real games a raiser called such an all-in about every second time. Queen-nine and king-ten offsuit are folds; queen-jack offsuit goes in only from the small blind against the button's raise.</li>
+        <li><b>Stacks far apart change the play: say who has more.</b> When you cover the players who can still call, far more hands go in first, and a short all-in into your big blind is a call with most hands. When you are the short stack and they cover you, move in far wider than with equal stacks: they call no more for it, and the blinds eat your stack while you wait. A much shorter player who is not in the pot makes every call worse: when that player goes out, you are paid for having folded. Under the stack, tap who has more chips.</li>
+        <li><b>One player from the money</b> the calls get tighter still. In the small blind move in on the big blind with most hands. On the button wait when the stacks are about equal: a blind who is out if he loses does not fold his best hands, and when you fold the blinds may knock each other out. When the others cover you it is the other way (rule 5).</li>
         <li><b>Heads-up</b> both players have a prize and it is chips again: wide all-ins from the button, wide calls in the big blind.</li>
       </ol>
       <p class="hint">${QUICK_NOTE}</p></div>`;
@@ -2050,14 +2090,17 @@
     } else if (d.qgo) {
       /* a line of hands on the rules tab: the quick tab at that very spot, with no cards, from its top */
       const to = JSON.parse(d.qgo);
-      quick = Object.assign({}, quick, to, {on: true, rules: false, who: to.from == null ? [] : [to.from], their: {}, rest: null, size: QK.raiseTo, pad: null, r1: null, r2: null, suited: false});
+      quick = Object.assign({}, quick, to, {on: true, rules: false, who: to.from == null ? [] : [to.from], their: {}, rest: null, cover: null, more: false, size: QK.raiseTo, pad: null, r1: null, r2: null, suited: false, fresh: false});
       window.scrollTo(0, 0);
     } else if (d.q) {
       const patch = JSON.parse(d.q), was = quick.n;
       /* another line or another seat of your own: who was in the pot is no longer said */
       if (("line" in patch && patch.line !== quick.line) || ("seat" in patch && patch.seat !== quick.seat && !("who" in patch))) { quick.who = []; quick.pad = null; }
       if ("seat" in patch && patch.seat !== quick.seat) delete quick.their[patch.seat];
+      /* another wheel while no stack was said: the game starts with that wheel's stack */
+      const follows = quick.fresh && was === 6 && "game" in patch && has(GAMES, patch.game) && !("stack" in patch);
       Object.assign(quick, patch);
+      if (follows) quick.stack = startStack(quick.game); else if ("stack" in patch) quick.fresh = false;
       /* a player fewer: the seats keep their names (the first ones go), and with other players at the table
          the stacks that were said belong to nobody */
       if ("n" in patch && patch.n !== was) {
@@ -2067,7 +2110,8 @@
     } else if (d.qwho != null) {
       const k = +d.qwho, had = quick.who.includes(k);
       SP.toggle(quick, k);
-      quick.pad = quick.who.includes(k) ? k : had && quick.pad === k ? null : quick.pad;          // a player who is in: his stack is the next thing to say
+      /* where each stack is said, that of a player who is in is the next thing to say */
+      quick.pad = !quick.more ? null : quick.who.includes(k) ? k : had && quick.pad === k ? null : quick.pad;
     } else if (d.qpad != null) { const t = d.qpad === "rest" ? "rest" : +d.qpad; quick.pad = quick.pad === t ? null : t; }
     else if (d.qstack != null || d.qstep != null) {
       const o = JSON.parse(d.qstack != null ? d.qstack : d.qstep), t = o.t;
@@ -2076,12 +2120,15 @@
       if (t === "me") { if (v != null) quick.stack = v; }
       else if (t === "rest") quick.rest = v;
       else if (v == null) delete quick.their[t]; else quick.their[t] = v;
+      quick.fresh = false;                                                                // a stack was said
     } else if (d.qrank != null) quickCard(+d.qrank);
     else if (d.qhand != null) { const h = +d.qhand, row = Math.floor(h / 13), col = h % 13; Object.assign(quick, {r1: Math.min(row, col), r2: Math.max(row, col), suited: row < col}); }
     else if (d.qact === "next") quickNext();
     else if (d.qact === "clear") Object.assign(quick, {r1: null, r2: null, suited: false});
     else if (d.qact === "reset") quick = Object.assign(quickFresh(), {on: true});
     else if (d.qact === "why") { quickFix(quick); qwhy = quickKey(quick); }
+    else if (d.qact === "each") Object.assign(quick, {more: true, cover: null});
+    else if (d.qact === "one") Object.assign(quick, {more: false, their: {}, rest: null, pad: null});
     else return;
     quickFix(quick);
     quickSave();
@@ -2135,30 +2182,31 @@
        parts: [["Nobody in before you: no call and no small raise. From 12, queens or better and ace-king raise small; from 13 more hands do, and Quick shows which."]]},
       {t: "The later your seat, the more hands go all-in",
        parts: [["Nobody in before you, six players:", [row("UTG", S(6, 0)), row("HJ", S(6, 1)), row("CO", S(6, 2)), row("BTN", S(6, 3)), row("SB", S(6, 4))]],
-               ["With 5 big blinds or less a few more hands go in, with 12 a few less."]]},
+               ["With 5 big blinds or less far more hands go in, with 12 fewer. The first seats are tight because every player behind can wake up with a hand he does not fold."]]},
       {t: "To call an all-in you need a much better hand",
        parts: [["You are in the big blind. The all-in came from:", [row("UTG", S(6, 5, "allin", 0)), row("BTN", S(6, 5, "allin", 3)), row("SB", S(6, 5, "allin", 4))]],
-               ["You are on the button, or in a seat before it. The all-in came from:", [row("UTG", S(6, 3, "allin", 0))]],
-               ["Against the first seats a weak ace, a king or a small pair folds. With 5 big blinds or less the big blind calls far more: the price is good."]]},
-      {t: "Two all-ins before you: jacks or better, or ace-king suited",
-       parts: [["Ace-jack always folds. So does ace-queen, unless both all-ins came from the button and the small blind. With three players left: kings or better."]]},
+               ["You are on the button. The all-in came from:", [row("UTG", S(6, 3, "allin", 0))]],
+               ["In a seat before the button, fold ace-queen offsuit as well. Against the first seats a weak ace, a king or a small pair folds. With 5 big blinds or less the big blind calls far more: the price is good."]]},
+      {t: "Two all-ins before you: jacks or better, a little more in the blinds",
+       parts: [["On the button or before it: jacks or better and nothing else. In the small blind tens and ace-king suited call as well. In the big blind also ace-king offsuit with 10 big blinds or less, and nines and ace-queen suited when both all-ins came from the cutoff or later. Ace-jack always folds. With four players left about queens or better; with three, kings or better."]]},
       {t: "A raise before you: all-in or fold",
        parts: [["Outside the big blind, never just call. You are on the button. The raise came from:", [row("UTG", S(6, 3, "raise", 0)), row("CO", S(6, 3, "raise", 2))]],
                ["You are in the small blind. The raise came from:", [row("BTN", S(6, 4, "raise", 3))]],
-               [`${RV && RV.raiser ? `In your ${RV.games | 0} games the raiser called ${RV.raiser.called | 0} of the ${RV.raiser.of | 0} all-ins that went in over a raise` : "A raiser often calls an all-in over the raise"}, so the hand has to win when it is called. Q9o, QJo and KTo fold. In the big blind a small raise can also be called at a good price: Quick shows the hands.`]]},
-      {t: "One more out means a prize: tighten up",
+               [`${RV && RV.raiser ? `In your ${RV.games | 0} games the raiser called ${RV.raiser.called | 0} of the ${RV.raiser.of | 0} all-ins that went in over a raise` : "A raiser often calls an all-in over the raise"}, so the hand has to win when it is called. Q9o and KTo fold; QJo goes in only from the small blind against the button's raise. In the big blind a small raise can also be called at a good price: Quick shows the hands.`]]},
+      {t: "One more out means a prize: call less, wait on the button",
        parts: [["Three players left in x4, x6 and x8. Nobody in before you:", [row("BTN", S(3, 0)), row("SB", S(3, 1))]],
                ["You are in the big blind. The all-in came from:", [row("BTN", S(3, 2, "allin", 0)), row("SB", S(3, 2, "allin", 1))]],
-               [`The button's first all-in with 10 big blinds, in hands out of 100: ${[6, 5, 4, 3].map((n) => `${RULE_COUNT[n]} players ${wide(n)}`).join(", ")}. A table that has shown it folds near the money lets far more through: set Quick to Folds for the prizes. In x10 and x20, which pay three places, this step comes with four left.`]]},
+               [`The button's first all-in with 10 big blinds, in hands out of 100: ${[6, 5, 4, 3].map((n) => `${RULE_COUNT[n]} players ${wide(n)}`).join(", ")}. A blind who is out if he loses does not fold his best hands, and when you fold the blinds may knock each other out. The small blind is the other way: the big blind folds most hands, so move in on it. A table that has shown it folds near the money lets far more through from the button: set Quick to Folds for the prizes. In x10 and x20, which pay three places, this step comes with four left.`]]},
       {t: "Heads-up it is chips again: play wide",
        parts: [["Both of you have a prize. You are the button and small blind, first to act:", [row("SB", S(2, 0))]],
                ["You are in the big blind and the button is all-in:", [row("BB", S(2, 1, "allin", 0))]]]},
       {t: "Stacks far apart change the answer",
        parts: [["The lines above are for players who all have the same chips. With stacks far apart the play moves, and by a lot."],
-               ["<b>You cover the players who can still call.</b> Far more hands go in first: losing the pot does not put you out, and they risk their place. The small blind of four with 17 big blinds against stacks of 9, 7 and 5 moves in with 7 hands in 10; with 10 big blinds each, with 4 in 10."],
-               ["<b>A much shorter stack moves all-in and you cover.</b> The price decides, not the lines of rule 3. In the big blind call an all-in of 2 big blinds with any two cards, and one of 3 with three hands in four or more."],
+               ["<b>You cover the players who can still call.</b> Far more hands go in first: losing the pot does not put you out, and they risk their place. The small blind of four with 17 big blinds against stacks of 9, 7 and 5 moves in with 8 hands in 10; with 10 big blinds each, with 6 in 10."],
+               ["<b>You are the short stack and the players behind cover you.</b> They call you no more often for it: a player who is not out when he loses calls like a careful one, and the blinds eat your stack while you wait. On the button with three or four left and 3 to 5 big blinds, about half your hands go in, or more. With more chips it turns on the blinds' own stacks: the button of three with 6 big blinds moves in with 27 hands in 100 against 12 and 12, and with 48 against 12 and 18."],
+               ["<b>A much shorter stack moves all-in and you cover.</b> The price decides, not the lines of rule 3. In the big blind call an all-in of 2 big blinds with any two cards, and one of 3 with seven hands in ten or more."],
                ["<b>A much shorter player who is not in the hand.</b> Fold more, and let that player go out first."],
-               ["For all three, say the stacks in Quick, under The others: the play is then worked out for them."]]},
+               ["In Quick, tap who has more chips, under the stack: the play is then worked out with that player on twice the stack. Where one stack is far more than twice another, or a much shorter player is not in the hand, say each stack."]]},
     ];
   }
   function rulesHtml() {
@@ -2166,7 +2214,7 @@
     const rules = list.map((r, i) => `<div class="rule" id="rule-${i + 1}"><span class="no" aria-hidden="true">${i + 1}</span><div><h3>${r.t}</h3>${
       r.parts.map(([text, rows]) => `<p${rows ? ' class="lead"' : ""}>${text}</p>${rows ? rows.join("") : ""}`).join("")}</div></div>`).join("");
     const card = `<div class="card rules" id="rules-card"><h2>The rules</h2>
-      <p class="hint">For x4 and x6 games (x6 a touch wider) at a table you know nothing about, every player with about 10 big blinds. A line of hands opens in Quick with a tap: every stack is there, and the other players' stacks can be said.</p>
+      <p class="hint">For x4 and x6 games (x6 about the same) at a table you know nothing about, every player with about 10 big blinds. A line of hands opens in Quick with a tap: every stack is there, and the other players' stacks can be said.</p>
       ${rules}
       <p class="hint rkey"><b>77+</b> sevens or better &middot; <b>A9s+</b> ace-nine suited or better &middot; <b>A5o+</b> ace-five offsuit or better &middot; the number on the right: hands out of 100. Read off this page's own tables: a study aid, like the rest.</p></div>`;
     /* the whole tab in a dozen lines, each a way to its place: in a narrow window, where the rest is a long way down */

@@ -66,6 +66,44 @@ test("the stacks: yours, a player's own where it was said, every other player's 
   assert.strictEqual(SP.before(spot({line: "raise"}), NAMES), "a raise");
 });
 
+test("one stack for the table: the stack in play, and who has more chips than that", () => {
+  /* nobody has more: every player has the stack, and the tables have the spot */
+  assert.strictEqual(spot({}).cover, null);
+  assert.strictEqual(spot({cover: "everybody"}).cover, null, "a word that is none of the two says nothing");
+  /* they have more: the stack is yours, and each of the others has twice as many */
+  const they = spot({stack: 6, cover: "they"});
+  assert.deepStrictEqual(SP.stacks(they), [12, 12, 12, 6, 12, 12]);
+  assert.ok(!SP.level(they) && SP.tabled(they, OPT) === null, "a table that is not level is solved");
+  /* I have more: the stack is theirs, and you have twice as many */
+  const me = spot({stack: 6, cover: "me", line: "allin", who: [1]});
+  assert.deepStrictEqual(SP.stacks(me), [6, 6, 6, 12, 6, 6]);
+  assert.strictEqual(SP.stackOf(me, 3), 12);
+  assert.strictEqual(SP.before(me, NAMES), "HJ all-in", "a stack nobody said is not named");
+  assert.strictEqual(SP.before(spot({stack: 6, cover: "they", line: "allin", who: [1]}), NAMES), "HJ all-in");
+  /* twice the stack is a stack of the ladder; at its top there is no more */
+  assert.strictEqual(SP.more(6), 12);
+  assert.strictEqual(SP.more(9), 18);
+  assert.strictEqual(SP.more(12), 25, "24 is no stack of the ladder: the nearest one");
+  assert.strictEqual(SP.more(17), 35);
+  assert.strictEqual(SP.more(60), 60);
+  assert.ok(SP.level(spot({stack: 60, cover: "they"})));
+  for (const x of SP.LADDER) assert.ok(SP.LADDER.includes(SP.more(x)) && SP.more(x) >= x, "more than " + x);
+  /* a raise commits the raiser by his own chips: with twice the stack it takes twice the raise */
+  assert.ok(SP.shoved(spot({stack: 5, line: "raise", who: [1], size: 2}), OPT));
+  assert.ok(!SP.shoved(spot({stack: 5, cover: "they", line: "raise", who: [1], size: 2}), OPT));
+  assert.ok(SP.shoved(spot({stack: 5, cover: "me", line: "raise", who: [1], size: 2}), OPT));
+  /* once a stack was said for another player the stack is your own, and the word says nothing */
+  const said = spot({stack: 6, cover: "they", their: {1: 9}});
+  assert.strictEqual(said.cover, null);
+  assert.ok(SP.said(said) && !SP.said(they));
+  assert.deepStrictEqual(SP.stacks(said), [6, 9, 6, 6, 6, 6]);
+  assert.strictEqual(spot({stack: 6, cover: "me", rest: 6}).cover, null);
+  /* the word is part of the spot: another word, another key; and it stays for the next hand */
+  assert.notStrictEqual(SP.key(they), SP.key(spot({stack: 6})));
+  assert.notStrictEqual(SP.key(they), SP.key(spot({stack: 6, cover: "me"})));
+  assert.strictEqual(SP.next(spot({stack: 6, cover: "they"})).cover, "they");
+});
+
 test("the question for the coach", () => {
   assert.deepStrictEqual(SP.query(spot({}), OPT), {hero: 3, line: "open"});
   assert.strictEqual(SP.query(spot({line: "allin"}), OPT), null, "nothing is asked while who it was is not said");

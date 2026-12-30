@@ -30,7 +30,7 @@ const page0 = "file://" + path.resolve(args[0] || path.join(__dirname, "..", "gu
 let checks = 0;
 const fails = [];
 const ok = (cond, what) => { checks++; if (!cond) { fails.push(what); console.log("  FAILED " + what); } };
-const PROF = {unknown: {bet: 1, call: 1, chips: 0.3}, std: null, tight: {bet: 0.7, call: 0.7}, station: {bet: 1, call: 1.6}, wild: {bet: 1.6, call: 1.5}, passive: {bet: 0.6, call: 1.3}, chips: {bet: 1, call: 1, chips: 1}};
+const PROF = {unknown: {bet: 1, call: 1, floor: 0.12, safe: 0, often: 0.7}, std: null, loose: {bet: 1, call: 1, chips: 0.3}, tight: {bet: 0.7, call: 0.7}, station: {bet: 1, call: 1.6}, wild: {bet: 1.6, call: 1.5}, passive: {bet: 0.6, call: 1.3}, chips: {bet: 1, call: 1, chips: 1}};
 
 /* the coach's answer for a page state, worked out here */
 function direct(st) {
@@ -237,14 +237,20 @@ function directCalls(st, size) {
   const unknown = await count();
   s = await slab();
   ok(!/Counted:/.test(s), "nothing is counted of players of whom nothing is known: " + s.slice(-100));
-  ok((await page.$$eval("#chart .cell.moved", (els) => els.length)) > 20, "the chart marks what would go in against solid players");
+  ok((await page.$$eval("#chart .cell.moved", (els) => els.length)) > 5, "the chart marks what is played another way against solid players");
   await same("the bubble against unknown players");
+  await page.click('button[data-all="loose"]');
+  await settle();
+  const manyCalls = await count();
+  s = await slab();
+  ok(/Counted: every other player calls a lot\./.test(s), "players who call a lot are counted: " + s.slice(-100));
+  await same("the bubble against players who call a lot");
   await page.click('button[data-all="std"]');
   await settle();
   const solid = await count();
   s = await slab();
   ok(/Counted: every other player is solid\./.test(s) && !/Against solid players/.test(s), "solid players are counted, and there is nothing to set them against: " + s.slice(-100));
-  ok(unknown < solid - 20, `on the bubble far fewer all-ins against unknown players than against solid ones: ${solid} -> ${unknown} hands`);
+  ok(manyCalls < solid - 20 && unknown !== solid && unknown > manyCalls + 20, `on the bubble far fewer all-ins against players who call a lot than against solid ones, and against unknown players another answer than either: solid ${solid}, calls a lot ${manyCalls}, unknown ${unknown} hands`);
   ok((await page.$$eval("#chart .cell.moved", (els) => els.length)) === 0, "no dots against solid players");
   await same("the bubble against solid players");
   await page.click('button[data-prof="2"]');
@@ -2047,17 +2053,19 @@ function directCalls(st, size) {
       }
       /* whoever the others are, the same is counted; fewer hands move in */
       await put(Object.assign({prof: ["unknown", "unknown", "unknown"]}, hand(E.HANDS[plain])));
+      ok(Math.abs((await onPage()).lee - lee) < 1e-9, "against unknown players all of it is counted, as against solid ones");
+      await put({prof: ["loose", "loose", "loose"]});
       st = await table(p);
       const vs = direct(st), nowVs = await onPage();
       ok(Math.abs(nowVs.lee - 0.2 * lee) < 1e-9 && JSON.stringify(nowVs.code) === JSON.stringify(Array.from(vs.code)) && vs.code.filter((c) => c === "ALLIN").length < want.code.filter((c) => c === "ALLIN").length,
-         "against unknown players a fifth of it is counted, and fewer hands move in: " + nowVs.lee.toFixed(3));
+         "against players who call a lot a fifth of it is counted, and fewer hands move in: " + nowVs.lee.toFixed(3));
       ok(new RegExp(`${(0.2 * lee).toFixed(2).replace(".", "\\.")}bb is counted for that`).test(await says(p, "#answer .why")), "... and the page says that figure: " + await says(p, "#answer .why"));
       await put({prof: ["std", "chips", "chips"]});
       ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")) && !/blinds to come/.test(await says(p, "#answer .facts")), "against players who play for chips nothing is counted: " + await says(p, "#answer .why"));
       await put({prof: ["std", "chips", "std"]});
       ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")), "one such player of two: nothing either");
-      await put({prof: ["std", "unknown", "std"]});
-      ok(Math.abs((await onPage()).lee - 0.6 * lee) < 1e-9, "one unknown player of two: six tenths of it");
+      await put({prof: ["std", "loose", "std"]});
+      ok(Math.abs((await onPage()).lee - 0.6 * lee) < 1e-9, "one player of two who calls a lot: six tenths of it");
       /* not in the other seats, not with a deeper stack, not against an all-in */
       await put({seat: 1, prof: ["std", "std", "std"]});
       ok((await onPage()).lee === 0 && !/big blind is next hand/.test(await says(p, "#answer .why")) && !/blinds to come/.test(await says(p, "#answer .facts")), "the small blind has nothing counted: " + await says(p, "#answer .why"));
@@ -2092,7 +2100,7 @@ function directCalls(st, size) {
       }
       await put({n: 2, seat: 0, stacks: [4, 6], prof: ["std", "std"]});
       ok((await onPage()).lee === 0, "heads-up nothing is counted");
-      ok(/The blinds to come: the solved game knows this hand only.*From the seat after it.*against unknown players a fifth of it is counted/.test(await p.evaluate(() => document.querySelector("#notes-box").textContent.replace(/\s+/g, " "))), "the notes say what is counted");
+      ok(/The blinds to come: the solved game knows this hand only.*From the seat after it.*against players who call a lot a fifth of it is counted.*Against unknown players all of it is counted/.test(await p.evaluate(() => document.querySelector("#notes-box").textContent.replace(/\s+/g, " "))), "the notes say what is counted");
       await ctx.close();
     }
     /* the drill's spots */
@@ -2243,16 +2251,25 @@ function directCalls(st, size) {
     };
     const CLS = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CALL: "rc", ALLIN: "j"}, VERBS = {FOLD: "fold", CHECK: "check", CALL: "call", RAISE: "raise", RAISE_CALL: "raise", ALLIN: "all-in"};
     /* The coach asked directly about the table the tab's choices describe.  The table is worked out here from
-       the choices (your stack; a player's own stack where it was said; every other player's where that was;
-       otherwise yours), not by the page's code: who is in the pot, a raise that commits the raiser (two fifths
-       of his chips or more), what your own first raise was to.  A spot written here names one seat, as "from". */
+       the choices, not by the page's code.  One stack for the table: every player has it, and whoever was
+       said to have more chips has twice as many (the nearest stack the page can have).  Each stack said: your
+       stack; a player's own stack where it was said; every other player's where that was; otherwise yours.
+       Then who is in the pot, a raise that commits the raiser (two fifths of his chips or more), what your own
+       first raise was to.  A spot written here names one seat, as "from". */
+    const LADDER = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 25, 30, 35, 40, 50, 60];
+    const twice = (v) => LADDER.reduce((a, t) => (Math.abs(t - 2 * v) < Math.abs(a - 2 * v) - 1e-9 ? t : a), LADDER[0]);
+    const tableOf = (x) => {
+      const said = x.rest != null || Object.keys(x.their || {}).length > 0;
+      return Array.from({length: x.n}, (_, k) => (said ? (k === x.seat ? x.stack : x.their[k] != null ? x.their[k] : x.rest != null ? x.rest : x.stack)
+                                                       : x.cover === (k === x.seat ? "me" : "they") ? twice(x.stack) : x.stack));
+    };
     const coach = (x) => {
-      const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES.unknown;
-      const stacks = Array.from({length: x.n}, (_, k) => (k === x.seat ? x.stack : x.their && x.their[k] != null ? x.their[k] : x.rest != null ? x.rest : x.stack));
+      const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES[x.kind === "loose" ? "loose" : "unknown"];
+      const stacks = tableOf(x);
       const who = Array.isArray(x.who) ? x.who.slice() : x.from == null ? [] : [x.from], sorted = who.slice().sort((a, b) => a - b), size = x.size || Quick.raiseTo;
       let behind = 0;
       for (let k = x.seat + 1; k < x.n; k++) behind = Math.max(behind, stacks[k]);
-      const deep = Math.min(x.stack, behind) >= 25, own = x.n > 2 && x.seat === x.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
+      const deep = Math.min(stacks[x.seat], behind) >= 25, own = x.n > 2 && x.seat === x.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
       const ask = x.line === "open" ? {line: "open"}
         : x.line === "allin" ? {line: "allin", from: sorted}
         : x.line === "raise" ? (size >= 0.4 * stacks[who[0]] ? {line: "allin", from: sorted} : {line: "raise", from: who, size})
@@ -2284,8 +2301,50 @@ function directCalls(st, size) {
          "a tap on Quick shows the quick tab and puts the table view out of sight");
       ok(/page \d+/.test(await says(p, "#guide > p.foot")) && await p.isVisible("#btn-next") && await p.isVisible("#btn-reset"), "the foot and the bar's two buttons stay: " + await says(p, "#guide > p.foot"));
       let x = await quick(p);
-      ok(x.on && x.n === 6 && x.seat === 3 && x.stack === 10 && x.line === "open" && x.kind === "unknown" && x.r1 === null, "it starts on the button of six with 10bb, nobody in, an unknown table: " + JSON.stringify(x));
-      ok(/BTN of 6 . 10bb . nobody in/.test(await says(p, "#quick .qans .spot")) && /\d+% of hands play/i.test(await says(p, "#quick .qans .row")), "with no cards it says how many hands play: " + await says(p, "#quick .qans"));
+      ok(x.on && x.n === 6 && x.seat === 3 && x.stack === 15 && x.fresh === true && x.game === "x4" && x.line === "open" && x.kind === "unknown" && x.r1 === null, "it starts on the button of six with the 15bb an x4 game starts with, nobody in, an unknown table: " + JSON.stringify(x));
+      ok(/BTN of 6 . 15bb . nobody in/.test(await says(p, "#quick .qans .spot")) && /\d+% of hands play/i.test(await says(p, "#quick .qans .row")), "with no cards it says how many hands play: " + await says(p, "#quick .qans"));
+      /* the wheel's own stack: while no stack was said, at a table of six, the stack follows the wheel */
+      {
+        const mine = async () => { const q = await quick(p); return [q.game, q.stack, q.fresh]; };
+        const starts = [];
+        for (const g of ["x6", "x8", "x10", "x20", "x100", "x4"]) { await tap(p, {game: g}); starts.push((await mine()).join(" ")); }
+        ok(JSON.stringify(starts) === JSON.stringify(["x6 15 true", "x8 25 true", "x10 25 true", "x20 25 true", "x100 40 true", "x4 15 true"]), "choosing a wheel sets the stack that wheel starts with: " + starts.join(", "));
+        ok(/x4 starts with 15bb each/.test(await p.evaluate(() => Array.from(document.querySelectorAll("#quick .field .subhint")).map((e) => e.textContent.replace(/\s+/g, " ")).join(" | "))), "... and the line under the stack says so");
+        await tap(p, {game: "x8"});
+        ok(/BTN of 6 . 25bb . nobody in/.test(await says(p, "#quick .qans .spot")), "an x8 game on the button with its 25bb: " + await says(p, "#quick .qans .spot"));
+        await tap(p, {stack: 12});
+        await tap(p, {game: "x10"});
+        ok(JSON.stringify(await mine()) === JSON.stringify(["x10", 12, false]) && !/starts with/.test(await p.evaluate(() => Array.from(document.querySelectorAll("#quick .field .subhint")).map((e) => e.textContent).join(" | "))),
+           "a stack that was said stays when the wheel changes, and the line under it no longer names a start: " + JSON.stringify(await mine()));
+        await p.click("#btn-reset");
+        ok(JSON.stringify(await mine()) === JSON.stringify(["x4", 15, true]), "Reset: the x4 start again: " + JSON.stringify(await mine()));
+        /* the others' stack said: the table is no start of a game */
+        await p.click('#quick [data-qact="each"]');
+        await p.click('#quick .qwhose [data-qpad="rest"]');
+        await p.click(`#quick [data-qstack='{"t":"rest","v":8}']`);
+        await tap(p, {game: "x8"});
+        ok(JSON.stringify(await mine()) === JSON.stringify(["x8", 15, false]), "with the others' stack said the wheel changes no stack: " + JSON.stringify(await mine()));
+        await p.click("#btn-reset");
+        /* a player fewer: the game has gone on */
+        await tap(p, {n: 5});
+        await tap(p, {game: "x8"});
+        ok(JSON.stringify(await mine()) === JSON.stringify(["x8", 15, false]), "with five players the wheel changes no stack either: " + JSON.stringify(await mine()));
+        await p.click("#btn-reset");
+        /* a spot kept by the page before, which had no word for it: its first 10bb with nothing else said follows
+           the wheel once; a stack that was said, or a table of which more was said, stays */
+        const kept = async (o) => { await p.evaluate((v) => localStorage.setItem("menlo.six.quick.v1", JSON.stringify(v)), o); await p.reload(); await p.waitForSelector("#quick .qans"); return mine(); };
+        const before = {on: true, rules: false, game: "x6", n: 6, seat: 3, stack: 10, line: "open", from: null, who: [], their: {}, rest: null, size: 2, pad: null, kind: "unknown", r1: null, r2: null, suited: false, mark: "6|3|open||10"};
+        const once = await kept(before), said = await kept(Object.assign({}, before, {stack: 8, mark: "6|3|open||8"})), more = await kept(Object.assign({}, before, {their: {1: 6}})),
+              big = await kept(Object.assign({}, before, {game: "x20"})), fewer = await kept(Object.assign({}, before, {n: 4, seat: 1, mark: "4|1|open||10"}));
+        ok(JSON.stringify([once, said, more, big, fewer]) === JSON.stringify([["x6", 15, true], ["x6", 8, false], ["x6", 10, false], ["x20", 25, true], ["x6", 10, false]]),
+           "a spot kept by the page before: its first 10bb follows the wheel once, a stack that was said stays: " + JSON.stringify([once, said, more, big, fewer]));
+        const again = await kept(JSON.parse(await p.evaluate(() => { const q = window.MenloSix.quick(); return JSON.stringify(Object.assign({}, q, {stack: 10, fresh: false, mark: [q.n, q.seat, q.line, "", 10].join("|")})); })));
+        ok(JSON.stringify(again.slice(1)) === JSON.stringify([10, false]), "... and 10bb said on this page stays 10bb: " + JSON.stringify(again));
+        await p.evaluate(() => localStorage.removeItem("menlo.six.quick.v1")); await p.reload(); await p.waitForSelector("#tabs .tab");
+        await p.click('[data-tab="quick"]'); await p.waitForSelector("#quick .qans");
+        x = await quick(p);
+        ok(x.stack === 15 && x.fresh === true, "with nothing kept the tab starts fresh again");
+      }
       /* the cards: two ranks, suited or not, by the buttons and by the keys */
       await p.click('#quick [data-qrank="1"]'); await p.click('#quick [data-qrank="6"]');
       x = await quick(p);
@@ -2340,7 +2399,7 @@ function directCalls(st, size) {
       const after = await kept(), rec = await p.evaluate(() => { const r = window.MenloSix.record(); return {on: !!r.cur, hands: r.cur ? r.cur.hands.length : -1}; });
       ok(JSON.stringify(after) === JSON.stringify(game) && rec.on && rec.hands === 0, "taps in the quick tab while a game is recorded put no hand away and change nothing of the record: " + JSON.stringify(rec));
       x = await quick(p);
-      ok(x.on && x.n === 6 && x.seat === 3 && x.stack === 10 && x.r1 === null, "Reset in the quick tab puts its own choices back, and stays there: " + JSON.stringify(x));
+      ok(x.on && x.n === 6 && x.seat === 3 && x.stack === 15 && x.fresh === true && x.r1 === null, "Reset in the quick tab puts its own choices back, and stays there: " + JSON.stringify(x));
       /* The page open in a second window, where the game ends while this window is in the quick tab.  The line
          under the bar is out of sight here and is not drawn, so it still holds its words; back at the table
          view it is drawn again, and says nothing of a game that is over.  (Random taps in two windows met the
@@ -2385,6 +2444,9 @@ function directCalls(st, size) {
         {game: "x100", kind: "std", n: 4, seat: 0, line: "open", from: null, stack: 6},
         {game: "x6", kind: "unknown", n: 2, seat: 1, line: "raise", from: 0, stack: 15},
         {game: "x8", kind: "unknown", n: 4, seat: 1, line: "allin", from: 0, stack: 4},
+        {game: "x4", kind: "loose", n: 3, seat: 0, line: "open", from: null, stack: 10},
+        {game: "x6", kind: "loose", n: 5, seat: 4, line: "allin", from: 2, stack: 8},
+        {game: "x4", kind: "loose", n: 6, seat: 4, line: "raise", from: 3, stack: 12},
       ];
       for (const spot of SPOTS) {
         await set(p, spot);
@@ -2463,17 +2525,23 @@ function directCalls(st, size) {
            `x100 is solved for its own four prizes (${differ} of 169 off), and the table of widths says that it reads it as x20`);
       }
       /* the third rule of thumb says whose hands they are: the big blind's and any other seat's, with 10bb and with 15 */
-      const callers = [[5, 10, "77+, AJs+, AJo+"], [3, 10, "99+, AQs+, AQo+"], [5, 15, "99+, AQs+, AQo+"], [3, 15, "TT+, AKs, AKo"]].map(([seat, stack, hands]) => {
+      const callers = [[5, 10, "77+, ATs+, AJo+"], [3, 10, "99+, AQs+, AQo+"], [4, 10, "88+, AJs+, AQo+"], [5, 15, "99+, AQs+, AQo+"], [1, 15, "TT+, AKs, AKo"], [2, 15, "TT+, AKs, AKo"], [3, 15, "TT+, AKs, AKo"], [4, 15, "TT+, AQs+, AKo"]].map(([seat, stack, hands]) => {
         const o = coach({game: "x4", kind: "unknown", n: 6, seat, line: "allin", from: 0, stack}), range = C.parseRange(hands);
         let d = 0;
         for (let h = 0; h < 169; h++) if ((range[h] > 0) !== (o.code[h] !== "FOLD")) d++;
         return d;
       });
+      /* ... and before the button a touch less than on it */
+      const less = [1, 2].map((seat) => { const o = coach({game: "x4", kind: "unknown", n: 6, seat, line: "allin", from: 0, stack: 10}), b = coach({game: "x4", kind: "unknown", n: 6, seat: 3, line: "allin", from: 0, stack: 10});
+        let inside = true, fewer = 0;
+        for (let h = 0; h < 169; h++) { if (o.code[h] !== "FOLD" && b.code[h] === "FOLD") inside = false; if (o.code[h] === "FOLD" && b.code[h] !== "FOLD") fewer++; }
+        return inside && fewer >= 1 && fewer <= 3; });
       const thumb = await says(p, "#quick .qrules");
-      ok(/with your own stack alone the chart gave up 4\.6% of a buy-in a game/.test(thumb) && /Tap the player under The others and give the stack/.test(thumb) && (await p.$$("#quick .qrules li")).length === 7
-         && thumb.includes("with 10 big blinds: in the big blind sevens or better and ace-jack or better, in any other seat nines or better and ace-queen or better. With 15: nines and ace-queen in the big blind, tens and ace-king in any other seat")
+      ok(/with the stack in play alone the chart gave up 4\.0% of a buy-in a game, with one word for who has more chips 2\.3%/.test(thumb) && /Under the stack, tap who has more chips/.test(thumb) && (await p.$$("#quick .qrules li")).length === 7
+         && thumb.includes("with 10 big blinds: in the big blind sevens or better and ace-jack or better; on the button nines or better and ace-queen or better, in the seats before it a touch less; in the small blind eights and ace-jack suited as well. With 15: nines and ace-queen in the big blind, tens and ace-king before the blinds, and ace-queen suited as well in the small blind")
+         && thumb.includes("Against two all-ins: jacks or better, and in the blinds tens and ace-king suited as well; ace-jack folds") && thumb.includes("queen-jack offsuit goes in only from the small blind against the button's raise") && less.every(Boolean)
          && callers.every((d) => d === 0),
-         "the rules of thumb are there, with what the tab was measured against; the third says whose calls they are, and they are the coach's (hands that differ: " + callers.join(", ") + ")");
+         "the rules of thumb are there, with what the tab was measured against; the third says whose calls they are, seat by seat, and they are the coach's (hands that differ: " + callers.join(", ") + "; before the button a touch less: " + less.join(", ") + ")");
       if (shots) await p.screenshot({path: path.join(shots, "six-quick-desk.png"), fullPage: true});
       await ctx.close();
     }
@@ -2524,7 +2592,9 @@ function directCalls(st, size) {
       await p.click('[data-tab="quick"]');
       const ready = () => p.waitForFunction(() => window.MenloSix.quickSettled(), null, {timeout: 120000});
       const how = () => p.evaluate(() => { const a = window.MenloSix.quickAnswer(); return a.out ? "solved" : a.codes ? "table" : a.asking ? "asking" : a.none ? "none" : "working"; });
-      const pad = async (k) => { if (k !== "me" && (await quick(p)).pad !== k) await p.click(`#quick .qwhose [data-qpad="${k}"]`); };
+      /* another player's stack is said in the row of the others, which is asked for ("Say each stack instead") */
+      const each = async () => { if (!(await quick(p)).more) await p.click('#quick [data-qact="each"]'); };
+      const pad = async (k) => { if (k === "me") return; await each(); if ((await quick(p)).pad !== k) await p.click(`#quick .qwhose [data-qpad="${k}"]`); };
       const stack = async (k, v) => { await pad(k); await p.click(`#quick [data-qstack='{"t":${JSON.stringify(k)},"v":${v === null ? "null" : v}}']`); };
       const step = async (k, by) => { await pad(k); await p.click(`#quick [data-qstep='{"t":${JSON.stringify(k)},"by":${by}}']`); };
       const who = (k) => p.click(`#quick .qin .qwho [data-qwho="${k}"]`);
@@ -2537,7 +2607,82 @@ function directCalls(st, size) {
         return want;
       };
       let x = await quick(p);
-      ok(x.on && eq(x.who, []) && eq(x.their, {}) && x.rest === null && x.size === 2 && x.stack === 10, "the tab starts with nobody in and no other stack said: " + JSON.stringify([x.who, x.their, x.rest]));
+      ok(x.on && eq(x.who, []) && eq(x.their, {}) && x.rest === null && x.size === 2 && x.stack === 15 && x.fresh === true && x.more === false && x.cover === null,
+         "the tab starts with nobody in, the wheel's stack and no other stack said: " + JSON.stringify([x.who, x.their, x.rest, x.stack, x.more, x.cover]));
+      /* One stack for the table: the stack in play (yours, or the lower stack that can call), and with it one
+         word for who has more chips.  The chart is then the coach's answer at a table where that player has
+         twice as many. */
+      {
+        const field = () => p.evaluate(() => { const e = Array.from(document.querySelectorAll("#quick .qin .field")).find((v) => /stack in play|your stack/i.test(v.querySelector(".eyebrow").textContent)); return e ? e.innerText.replace(/\s+/g, " ").trim() : ""; });
+        const covers = () => p.$$eval("#quick .qcovers .chip", (els) => els.map((e) => e.textContent + (e.classList.contains("on") ? "!" : "")));
+        const inside = (o) => o.code.filter((c) => c !== "FOLD").length;
+        ok(/^stack in play yours, or the lower that can call/i.test(await field()) && !(await p.$("#quick .qwhose")) && !(await p.$("#quick .qpad")),
+           "the tab asks one stack, the stack in play, and has no row of the other players' stacks: " + (await field()).slice(0, 52));
+        ok(eq(await covers(), ["About the same!", "They do", "I do"]) && /who has more chips\? only if far apart/i.test(await field()), "under it, who has more chips: about the same, until it is said");
+        ok(/x4 starts with 15bb each\. Your stack, or the biggest stack still to act behind you if that is lower\./.test(await field()), "first in, the stack in play is yours, or the biggest stack behind you if that is lower");
+        await tap(p, {n: 3}); await tap(p, {seat: 0}); await tap(p, {stack: 6});
+        const even = await agrees("the button of three first in with 6bb each", "table");
+        await tap(p, {cover: "they"});
+        x = await quick(p);
+        ok(x.cover === "they" && eq(await covers(), ["About the same", "They do!", "I do"]) && /BTN of 3 . 6bb, they have more . nobody in/.test(await says(p, "#quick .qans .spot")) && /Taken: you have 6bb and the others about 12bb/.test(await field()),
+           "They do: the stack is yours and the others have more: " + await says(p, "#quick .qans .spot"));
+        const under = await agrees("... with both blinds on twice that", "solved");
+        ok(/Solved in the page for this table \(more chips taken as twice the stack\): BTN 6, SB 12, BB 12 big blinds/.test(await says(p, "#quick .qgrid .foot")), "the chart says which table was taken: " + (await says(p, "#quick .qgrid .foot")).slice(0, 150));
+        ok(inside(under) > 1.5 * inside(even), `a short stack that the blinds cover moves in with far more hands than with equal stacks (${inside(under)} of 169 for ${inside(even)})`);
+        await tap(p, {cover: "me"});
+        x = await quick(p);
+        ok(x.cover === "me" && /BTN of 3 . 6bb, you have more . nobody in/.test(await says(p, "#quick .qans .spot")) && /Taken: the others have 6bb and you about 12bb/.test(await field()), "I do: the stack is theirs and you have more: " + await says(p, "#quick .qans .spot"));
+        await agrees("... with you on twice the blinds' stack", "solved");
+        ok(/BTN 12, SB 6, BB 6 big blinds/.test(await says(p, "#quick .qgrid .foot")), "... and that table is named");
+        /* against an all-in the stack in play is that player's, or yours if yours is lower */
+        await tap(p, {seat: 2}); await p.click('#quick .qans [data-qwho="1"]');
+        x = await quick(p);
+        ok(eq(x.who, [1]) && x.pad === null && !(await p.$("#quick .qpad")) && x.cover === "me", "a seat tapped into the pot asks for no stack, and who has more stays said");
+        const price = await agrees("the big blind with twice the chips of the small blind's all-in of 6bb", "solved");
+        await tap(p, {cover: null});
+        ok((await quick(p)).cover === null && /The stack of the player who is in, or yours if yours is lower\./.test(await field()), "against an all-in the stack in play is that player's, or yours if yours is lower");
+        const flat = await agrees("... and with about the same chips", "table");
+        ok(inside(price) >= inside(flat), `the big blind that covers the all-in calls with no fewer hands (${inside(price)} for ${inside(flat)})`);
+        /* the word stays for the next hand and over a reload; a number in the table of widths takes it away */
+        await tap(p, {cover: "they"}); await p.click("#btn-next");
+        x = await quick(p);
+        ok(x.cover === "they" && x.seat === 1 && x.line === "open" && x.stack === 6, "Next hand: the stack and who has more are still said");
+        await ready(); await p.reload();
+        await p.waitForFunction(() => window.MenloSix && document.querySelector("#quick .qin"), null, {timeout: 120000});
+        ok(eq(await quick(p), x), "a reload comes back to the spot with who has more");
+        await agrees("... and it is solved again", "solved");
+        await p.click("#quick .qm tbody td button");
+        x = await quick(p);
+        ok(x.cover === null && x.more === false, "a number of the table of widths is a table of equal stacks: who has more is no longer said");
+        /* each stack instead, and back */
+        await p.click('#quick [data-qact="each"]');
+        x = await quick(p);
+        ok(x.more === true && x.cover === null && /^your stack big blinds/i.test(await field()) && !!(await p.$("#quick .qwhose")) && !(await p.$("#quick .qcovers")) && /Back to one stack/.test(await field()),
+           "Say each stack instead: the number is your own stack, the other players have their row, and who has more is not asked");
+        await stack(x.seat === 0 ? 1 : 0, 15);
+        ok(Object.keys((await quick(p)).their).length === 1, "... where a player's stack is said");
+        await p.reload();
+        await p.waitForFunction(() => window.MenloSix && document.querySelector("#quick .qin"), null, {timeout: 120000});
+        ok((await quick(p)).more === true && !!(await p.$("#quick .qwhose")), "a reload keeps the row of the others");
+        await p.click('#quick [data-qact="one"]');
+        x = await quick(p);
+        ok(x.more === false && eq(x.their, {}) && x.rest === null && x.pad === null && /^stack in play/i.test(await field()) && !(await p.$("#quick .qwhose")), "Back to one stack: what was said of the others is gone");
+        /* a spot the page before this one changed: its words stand, and the word it does not know goes */
+        await tap(p, {cover: "me"}); await ready();
+        {
+          const mine = JSON.parse(await p.evaluate(() => localStorage.getItem("menlo.six.quick.v1")));
+          ok(mine.cover === "me" && typeof mine.own === "string" && mine.own.split("|")[4] === String(mine.stack), "the kept spot is marked with what the word was said of: " + mine.own);
+          await p.evaluate((kept) => localStorage.setItem("menlo.six.quick.v1", JSON.stringify(Object.assign({}, kept, {stack: 12, mark: [kept.n, kept.seat, kept.line, kept.from == null ? "" : kept.from, 12].join("|")}))), mine);
+          await p.reload();
+          await p.waitForFunction(() => window.MenloSix && document.querySelector("#quick .qin"), null, {timeout: 120000});
+          x = await quick(p);
+          ok(x.stack === 12 && x.cover === null && x.more === false, "a stack changed by the page before this one: who has more was said of another stack, and goes");
+        }
+        await p.click("#btn-reset");
+      }
+      await stack("me", 10);                                          // the spots that follow are said with 10bb
+      ok((await quick(p)).fresh === false, "a stack that is said is no longer the wheel's");
+      await each();                                                   // ... and with each player's own stack
       ok(eq(await p.$$eval("#quick .qlines .chip", (els) => els.map((e) => e.textContent)), ["Nobody in", "All-in", "Raise", "Called", "I raised"]), "five lines: nobody in, an all-in, a raise, players who called, and your own raise");
       await tap(p, {line: "allin"});
       ok(/who moved all-in/i.test(await says(p, "#quick .qans .verb")) && (await p.$$("#quick .qin .qwho .chip")).length === 3, "an all-in before the button: three seats it can have come from, in the answer and under Before you");
@@ -2683,6 +2828,13 @@ function directCalls(st, size) {
     for (const width of [390, 320]) {
       const {ctx, p} = await room({width, height: width === 390 ? 844 : 640});
       await p.click('[data-tab="quick"]');
+      {
+        const one = await p.evaluate(() => ({over: document.documentElement.scrollWidth - window.innerWidth,
+          cut: Array.from(document.querySelectorAll("#quick .qin .chip"), (e) => (e.scrollWidth > e.clientWidth + 1 ? e.textContent : null)).filter(Boolean),
+          rows: new Set(Array.from(document.querySelectorAll("#quick .qcovers .chip"), (e) => Math.round(e.getBoundingClientRect().top))).size}));
+        ok(one.over <= 0 && one.cut.length === 0 && one.rows === 1, `in a window ${width} wide the three words for who has more stand in one row, none cut (${one.over}px; ${one.rows} rows; cut: ${one.cut.join(", ") || "nothing"})`);
+      }
+      await p.click('#quick [data-qact="each"]');
       await tap(p, {seat: 5}); await tap(p, {line: "raise"}); await p.click('#quick .qans [data-qwho="2"]'); await p.click('#quick .qin .qwho [data-qwho="3"]');
       await p.click(`#quick [data-qstack='{"t":3,"v":15}']`); await p.click(`#quick [data-qstep='{"t":"me","by":1}']`);
       await p.waitForFunction(() => window.MenloSix.quickSettled(), null, {timeout: 120000});
@@ -2713,10 +2865,10 @@ function directCalls(st, size) {
          "a browser that was on the table view opens on the quick tab, with the quick tab's own choices: " + await says(p, "#quick .qans .spot"));
       await p.click('[data-tab="rules"]');
       const rules = await says(p, "#rules");
-      ok(await p.evaluate(() => window.MenloSix.view()) === "rules" && !/Table view|Train it/.test(rules) && /say the stacks in Quick, under The others/.test(rules), "the rules are there; none of them sends to the table view or to its drill");
+      ok(await p.evaluate(() => window.MenloSix.view()) === "rules" && !/Table view|Train it/.test(rules) && /In Quick, tap who has more chips, under the stack/.test(rules), "the rules are there; none of them sends to the table view or to its drill");
       await p.click('[data-tab="quick"]');
       /* a spot solved in the page, in the page as it is served */
-      await p.click("#btn-reset"); await p.click(`#quick [data-q='{"line":"allin"}']`); await p.click('#quick .qans [data-qwho="2"]'); await p.click(`#quick [data-qstack='{"t":2,"v":4}']`);
+      await p.click("#btn-reset"); await p.click(`#quick [data-q='{"line":"allin"}']`); await p.click('#quick .qans [data-qwho="2"]'); await p.click(`#quick [data-q='{"cover":"me"}']`);
       await p.waitForFunction(() => window.MenloSix.quickSettled(), null, {timeout: 120000});
       const want = coach(await quick(p)), got = await cells(p);
       let differ = 0;
@@ -2749,7 +2901,7 @@ function directCalls(st, size) {
     const share = (inside) => { let t = 0; for (let h = 0; h < 169; h++) if (inside(h)) t += WEIGHT(h); return t / 1326; };
     /* the coach asked directly, every player with the same stack; from: the seats that came in before */
     const coach = (x) => {
-      const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES.unknown;
+      const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES[x.kind === "loose" ? "loose" : "unknown"];
       const a = C.table({stacks: Array(x.n).fill(x.stack), prizes: Coach.GAMES[x.game].prizes, profiles: Array.from({length: x.n}, (_, j) => (j === x.seat ? null : kind))})
         .ask(Object.assign({hero: x.seat, line: x.line}, x.line === "open" ? {} : {from: [].concat(x.from)}, x.line === "raise" ? {size: Quick.raiseTo} : {}));
       while (!a.step(1000)) { /* until it is solved */ }
@@ -2866,12 +3018,12 @@ function directCalls(st, size) {
          "rule 1: with 10bb every hand is an all-in or a fold, and with 12 queens or better and ace-king, and no other hand, raise small");
       /* rule 2: more hands with 5 than with 10, more with 10 than with 12, from every seat */
       const wider = [0, 1, 2, 3, 4].map((s) => [5, 10, 12].map((x) => share((h) => IN(table("a", "unknown", 6, "open", s, null, x)[h]))));
-      ok(/5 big blinds or less a few more hands go in, with 12 a few less/.test(await text(2)) && wider.every((w) => w[0] > w[1] && w[1] > w[2]),
+      ok(/5 big blinds or less far more hands go in, with 12 fewer/.test(await text(2)) && wider.every((w) => w[0] > w[1] && w[1] > w[2]),
          "rule 2: from every seat more hands with 5bb than with 10, and more with 10 than with 12: " + wider.map((w) => w.map((v) => Math.round(100 * v)).join(">")).join(", "));
       /* rule 3: against the first seat a weak ace, a king or a small pair folds; with 5bb the big blind calls far more */
       const bbUtg = pick(3, "UTG", "allin");
       const far = [0, 3, 4].map((f) => [5, 10].map((x) => share((h) => IN(table("a", "unknown", 6, "allin", 5, f, x)[h]))));
-      ok(/weak ace, a king or a small pair folds/.test(await text(3)) && ["A2o", "A9o", "ATo", "A5s", "ATs", "KQs", "KQo", "KJs", "22", "55", "66"].every((n) => bbUtg.code[HI(n)] === "FOLD") && far.every((w) => w[0] >= w[1] + 0.1),
+      ok(/weak ace, a king or a small pair folds/.test(await text(3)) && ["A2o", "A9o", "ATo", "A5s", "A9s", "KQs", "KQo", "KJs", "22", "55", "66"].every((n) => bbUtg.code[HI(n)] === "FOLD") && far.every((w) => w[0] >= w[1] + 0.08),
          "rule 3: against a first-seat all-in the big blind folds a weak ace, a king and a small pair, and with 5bb it calls far more: " + far.map((w) => w.map((v) => Math.round(100 * v)).join(" for ")).join(", "));
       /* ... the button's line is that of the seats before it, and the big blind's is wider: the first mistake's two lines */
       {
@@ -2881,39 +3033,55 @@ function directCalls(st, size) {
         const is = (o, hands) => { const range = C.parseRange(hands); return Array.from(o.code).every((c, h) => IN(c) === (range[h] > 0)); };
         /* a mistake that names the big blind's hands names the seat, and the other seats' hands with it */
         const told = Review.mistakes.flatMap((m) => [m.short, m.fix]).filter((t) => /77\+ (and|or) AJ\+/.test(t));
-        ok(/on the button, or in a seat before it/.test(await text(3)) && before.every((o) => same(o, btnUtg)) && within(btnUtg, sbUtg) && within(sbUtg, bbUtg) && !same(btnUtg, bbUtg)
-           && is(bbUtg, "77+, AJs+, AJo+") && is(btnUtg, "99+, AQs+, AQo+")
-           && told.every((t) => /77\+ (and|or) AJ\+ in the big blind, 99\+ (and|or) AQ\+ (elsewhere|in any other seat)/.test(t)),
-           `... HJ and CO call a first-seat all-in with the button's hands (99+ and AQ+), the small blind with those and a few more, the big blind with 77+ and AJ+; the ${told.length} lines of the mistakes that name those hands say whose they are`);
+        ok(/You are on the button\. The all-in came from/.test(await text(3)) && /In a seat before the button, fold ace-queen offsuit as well/.test(await text(3))
+           && before.every((o) => within(o, btnUtg) && !same(o, btnUtg) && o.code[HI("AQo")] === "FOLD" && o.code[HI("AQs")] !== "FOLD") && within(btnUtg, sbUtg) && within(sbUtg, bbUtg) && !same(btnUtg, bbUtg)
+           && is(bbUtg, "77+, ATs+, AJo+") && is(btnUtg, "99+, AQs+, AQo+") && is(sbUtg, "88+, AJs+, AQo+")
+           && told.every((t) => /77\+ (and|or) AJ\+ in the big blind, 99\+ (and|or) AQ\+ on the button/.test(t)),
+           `... HJ and CO call a first-seat all-in with a little less than the button (99+ and AQ+; ace-queen offsuit folds before it), the small blind with those and 88 and AJs, the big blind with 77+ and AJ+; the ${told.length} lines of the mistakes that name those hands say whose they are`);
       }
       /* rule 4: two all-ins, which no table holds */
       const two = (n, seat, from) => coach({game: "x4", kind: "unknown", n, seat, line: "allin", from, stack: 10});
       const early = two(6, 5, [0, 1]), mid = two(6, 5, [2, 3]), late = two(6, 5, [3, 4]), sb = two(6, 4, [2, 3]), three = two(3, 2, [0, 1]);
       const called = (o) => E.HANDS.filter((_, h) => o.code[h] !== "FOLD").sort().join(" ");
-      ok(/jacks or better, or ace-king suited/.test(await text(4)) && called(early) === ["AA", "KK", "QQ", "JJ", "AKs"].sort().join(" "),
-         "rule 4: in the big blind against two all-ins from the first seats the calls are jacks or better and ace-king suited: " + called(early));
-      ok(/Ace-jack always folds/.test(await text(4)) && [early, mid, late, sb, three].every((o) => o.code[HI("AJo")] === "FOLD" && o.code[HI("AJs")] === "FOLD"), "... ace-jack folds against two all-ins from any seats");
-      ok(/unless both all-ins came from the button and the small blind/.test(await text(4)) && [early, mid, sb].every((o) => o.code[HI("AQo")] === "FOLD" && o.code[HI("AQs")] === "FOLD") && late.code[HI("AQs")] === "CALL",
-         "... and ace-queen too, but against the button and the small blind ace-queen suited calls");
-      ok(/three players left: kings or better/.test(await text(4)) && called(three) === "AA KK", "... with three players left the calls are kings or better: " + called(three));
+      const early12 = coach({game: "x4", kind: "unknown", n: 6, seat: 5, line: "allin", from: [0, 1], stack: 12});
+      const set = (...names) => names.sort().join(" ");
+      /* whose calls they are: the button and the seats before it, the small blind, the big blind */
+      const before2 = [two(6, 3, [0, 1]), two(6, 3, [1, 2]), two(6, 2, [0, 1])], sbEarly = two(6, 4, [0, 1]), four = two(4, 3, [0, 1]);
+      ok(/jacks or better, a little more in the blinds/.test(await text(4)) && /On the button or before it: jacks or better and nothing else/.test(await text(4)) && before2.every((o) => called(o) === set("AA", "KK", "QQ", "JJ")),
+         "rule 4: on the button or before it the calls of two all-ins are jacks or better and nothing else: " + before2.map(called).join(" | "));
+      ok(/In the small blind tens and ace-king suited call as well/.test(await text(4)) && called(sbEarly) === set("AA", "KK", "QQ", "JJ", "TT", "AKs")
+         && [set("AA", "KK", "QQ", "JJ", "TT", "AKs"), set("AA", "KK", "QQ", "JJ", "TT", "AKs", "AKo")].includes(called(sb)), "... in the small blind tens and ace-king suited as well: " + called(sbEarly) + " | " + called(sb));
+      ok(/In the big blind also ace-king offsuit with 10 big blinds or less/.test(await text(4)) && called(early) === set("AA", "KK", "QQ", "JJ", "TT", "AKs", "AKo") && called(early12) === set("AA", "KK", "QQ", "JJ", "TT", "AKs"),
+         "... in the big blind ace-king offsuit too with 10bb, and with 12 no more: " + called(early) + " | " + called(early12));
+      ok(/nines and ace-queen suited when both all-ins came from the cutoff or later/.test(await text(4)) && [mid, late].every((o) => o.code[HI("AQs")] === "CALL" && o.code[HI("99")] === "CALL" && o.code[HI("AQo")] === "FOLD")
+         && early.code[HI("AQs")] === "FOLD" && early.code[HI("99")] === "FOLD", "... and nines and ace-queen suited against two all-ins from the cutoff or later: " + called(mid) + " | " + called(late));
+      ok(/Ace-jack always folds/.test(await text(4)) && [early, mid, late, sb, sbEarly, three, four, ...before2].every((o) => o.code[HI("AJo")] === "FOLD" && o.code[HI("AJs")] === "FOLD"), "... ace-jack folds against two all-ins from any seats");
+      ok(/four players left about queens or better; with three, kings or better/.test(await text(4)) && called(four) === set("AA", "KK", "QQ") && called(three) === "AA KK", "... with four players left queens or better, with three kings or better: " + called(four) + " | " + called(three));
       /* rule 5: nobody but the big blind just calls a raise; Q9o, QJo and KTo fold; the big blind may call */
       const overs = [pick(5, "UTG", "raise"), pick(5, "CO", "raise"), pick(5, "BTN", "raise")];
-      let calls = 0, weak = 0;
-      for (const wheel of ["a", "b", "c"]) for (const kind of ["unknown", "std"]) for (let n = 3; n <= 6; n++) for (let s = 1; s < n; s++) for (let f = 0; f < s; f++) for (const x of Quick.stacks.filter((v) => v >= Quick.raiseFrom)) {
+      let calls = 0, weak = 0, jackSb = 0, jackElse = 0;
+      for (const wheel of ["a", "b", "c"]) for (const kind of ["unknown", "std", "loose"]) for (let n = 3; n <= 6; n++) for (let s = 1; s < n; s++) for (let f = 0; f < s; f++) for (const x of Quick.stacks.filter((v) => v >= Quick.raiseFrom)) {
         const codes = table(wheel, kind, n, "raise", s, f, x);
         if (s < n - 1 && codes.some((c) => c === "CALL")) calls++;
-        if (wheel !== "c" && kind === "unknown" && x >= 8 && ["Q9o", "QJo", "KTo"].some((name) => codes[HI(name)] === "ALLIN")) weak++;
+        if (wheel !== "c" && kind === "unknown" && x >= 8 && ["Q9o", "KTo"].some((name) => codes[HI(name)] === "ALLIN")) weak++;
+        if (wheel !== "c" && kind === "unknown" && x >= 8 && codes[HI("QJo")] === "ALLIN") { if (s === n - 2 && f === n - 3) jackSb++; else jackElse++; }
       }
       ok(/never just call/.test(await text(5)) && calls === 0 && overs.every((o) => Array.from(o.code).every((c) => c === "ALLIN" || c === "FOLD")), `rule 5: outside the big blind no table just calls a raise (${calls} do)`);
-      ok(/Q9o, QJo and KTo fold/.test(await text(5)) && weak === 0 && overs.every((o) => ["Q9o", "QJo", "KTo"].every((n) => o.code[HI(n)] === "FOLD")), `... Q9o, QJo and KTo are no all-in over a raise with 8bb or more at a table of unknown players (${weak} tables have one)`);
+      ok(/Q9o and KTo fold; QJo goes in only from the small blind against the button's raise/.test(await text(5)) && weak === 0 && jackElse === 0 && jackSb > 0 && overs.every((o) => ["Q9o", "KTo"].every((n) => o.code[HI(n)] === "FOLD"))
+         && overs[0].code[HI("QJo")] === "FOLD" && overs[1].code[HI("QJo")] === "FOLD" && overs[2].code[HI("QJo")] === "ALLIN",
+         `... Q9o and KTo are no all-in over a raise with 8bb or more at a table of unknown players (${weak} tables have one), and QJo only from the small blind against the button (${jackSb} tables there, ${jackElse} elsewhere)`);
       const bbRaise = coach({game: "x4", kind: "unknown", n: 6, seat: 5, line: "raise", from: 3, stack: 10});
       ok(/big blind a small raise can also be called/.test(await text(5)) && share((h) => bbRaise.code[h] === "CALL") > 0.3, "... and the big blind calls a small raise with many hands: " + Math.round(100 * share((h) => bbRaise.code[h] === "CALL")) + "%");
       /* rule 6: the button by players left; a table that folds; which wheels pay two */
       const by = [6, 5, 4, 3].map((n) => Math.round(100 * share((h) => IN(coach({game: "x4", kind: "unknown", n, seat: n - 3, line: "open", stack: 10}).code[h]))));
       const said = `six players ${by[0]}, five players ${by[1]}, four players ${by[2]}, three players ${by[3]}`;
       ok((await text(6)).includes(said) && by[0] > by[1] && by[1] > by[2] && by[2] > by[3], "rule 6: the button's hands by players left are the coach's, fewer with every player out: " + said);
-      const fold = [[3, 0], [3, 1]].map(([n, s]) => ["unknown", "std"].map((k) => share((h) => IN(table("a", k, n, "open", s, null, 10)[h]))));
-      ok(/lets far more through/.test(await text(6)) && fold.every((w) => w[1] >= w[0] + 0.15), "... and a table that folds near the money lets far more through: " + fold.map((w) => w.map((v) => Math.round(100 * v)).join(" to ")).join(", "));
+      const fold = [[3, 0], [3, 1]].map(([n, s]) => ["unknown", "std", "loose"].map((k) => share((h) => IN(table("a", k, n, "open", s, null, 10)[h]))));
+      ok(/lets far more through from the button/.test(await text(6)) && fold[0][1] >= fold[0][0] + 0.15, "... and a table that folds near the money lets far more through from the button: " + fold[0].slice(0, 2).map((v) => Math.round(100 * v)).join(" to "));
+      const sbBy = [6, 3].map((n) => share((h) => IN(table("a", "unknown", n, "open", n - 2, null, 10)[h]))), bbSb = share((h) => IN(table("a", "unknown", 3, "allin", 2, 1, 10)[h]));
+      ok(/call less, wait on the button/.test(await text(6)) && /The small blind is the other way: the big blind folds most hands, so move in on it/.test(await text(6))
+         && Math.abs(fold[1][1] - fold[1][0]) < 0.005 && fold[1][0] >= 0.7 && sbBy[1] > sbBy[0] + 0.15 && bbSb < 0.25 && fold[1][2] < fold[1][0] - 0.3,
+         `... the small blind of three moves in with ${Math.round(100 * fold[1][0])} hands in 100 at an unknown table as at one that folds (${Math.round(100 * sbBy[0])} with six players), the big blind calls it with ${Math.round(100 * bbSb)}; at a table that calls a lot it would be ${Math.round(100 * fold[1][2])}`);
       ok(/Three players left in x4, x6 and x8/.test(await text(6)) && /x10 and x20, which pay three places/.test(await text(6)) && ["x4", "x6", "x8"].every((g) => Coach.GAMES[g].prizes.length === 2) && ["x10", "x20"].every((g) => Coach.GAMES[g].prizes.length === 3),
          "... x4, x6 and x8 pay two places, x10 and x20 three");
       /* rule 8: stacks far apart, in the coach's own numbers */
@@ -2927,18 +3095,28 @@ function directCalls(st, size) {
         };
         const pct = (x) => { const o = at(x); return Math.round(100 * share((h) => IN(o.code[h]))); };
         const cover = pct({n: 4, seat: 2, line: "open", stack: 17, their: {0: 9, 1: 7, 3: 5}}), level = pct({n: 4, seat: 2, line: "open", stack: 10});
-        ok(/small blind of four with 17 big blinds against stacks of 9, 7 and 5 moves in with 7 hands in 10; with 10 big blinds each, with 4 in 10/.test(await text(8)) && cover >= 65 && cover <= 75 && level >= 35 && level <= 45,
+        ok(/small blind of four with 17 big blinds against stacks of 9, 7 and 5 moves in with 8 hands in 10; with 10 big blinds each, with 6 in 10/.test(await text(8)) && cover >= 75 && cover <= 85 && level >= 55 && level <= 65,
            `rule 8: the small blind of four that covers the others moves in with ${cover} hands in 100, with 10 big blinds each with ${level}`);
         const two = [pct({n: 3, seat: 2, line: "allin", from: 0, stack: 10, their: {0: 2}}), pct({n: 6, seat: 5, line: "allin", from: 3, stack: 10, their: {3: 2}})];
         const three = [pct({n: 3, seat: 2, line: "allin", from: 0, stack: 10, their: {0: 3}}), pct({n: 6, seat: 5, line: "allin", from: 3, stack: 10, their: {3: 3}}), pct({n: 6, seat: 5, line: "allin", from: 0, stack: 10, their: {0: 3}})];
         const equal = pct({n: 3, seat: 2, line: "allin", from: 0, stack: 3});
-        ok(/call an all-in of 2 big blinds with any two cards, and one of 3 with three hands in four or more/.test(await text(8)) && two.every((v) => v === 100) && three.every((v) => v >= 75) && equal < 40,
-           `... the big blind that covers calls an all-in of 2bb with every hand (${two.join(", ")}) and one of 3bb with three in four or more (${three.join(", ")}); with 3bb each it would be ${equal}`);
-        ok(/let that player go out first/.test(await text(8)) && /say the stacks in Quick, under The others/.test(await text(8)), "... and it sends to Quick, where the stacks are said");
+        ok(/call an all-in of 2 big blinds with any two cards, and one of 3 with seven hands in ten or more/.test(await text(8)) && two.every((v) => v === 100) && three.every((v) => v >= 69) && equal < 45,
+           `... the big blind that covers calls an all-in of 2bb with every hand (${two.join(", ")}) and one of 3bb with seven in ten or more (${three.join(", ")}); with 3bb each it would be ${equal}`);
+        /* the short stack that the others cover: about half its hands with 3 to 5 big blinds; with more, by the blinds' own stacks;
+           and far wider than against a table that calls a lot */
+        const short = pct({n: 3, seat: 0, line: "open", stack: 6, their: {1: 12, 2: 18}}), even = pct({n: 3, seat: 0, line: "open", stack: 6, their: {1: 12, 2: 12}});
+        const few = [3, 4, 5].map((x) => pct({n: 3, seat: 0, line: "open", stack: x, their: {1: 2 * x, 2: 2 * x}}))
+          .concat([3, 4, 5].map((x) => pct({n: 4, seat: 1, line: "open", stack: x, their: {0: 2 * x, 2: 2 * x, 3: 2 * x}})));
+        const shortLoose = (() => { const stacks = [6, 12, 18], a = C.table({stacks, prizes: Coach.GAMES.x4.prizes, profiles: [null, Coach.PROFILES.loose, Coach.PROFILES.loose]}).ask({hero: 0, line: "open"}); while (!a.step(1000)) { /* solved */ } const o = a.answer(); return Math.round(100 * share((h) => IN(o.code[h]))); })();
+        ok(/You are the short stack and the players behind cover you/.test(await text(8)) && /with three or four left and 3 to 5 big blinds, about half your hands go in, or more/.test(await text(8))
+           && /button of three with 6 big blinds moves in with 27 hands in 100 against 12 and 12, and with 48 against 12 and 18/.test(await text(8))
+           && few.every((v) => v >= 40) && even === 27 && short === 48 && shortLoose <= short - 25,
+           `... the short button that the others cover moves in with about half its hands or more with 3 to 5 big blinds (${few.join(", ")}); with 6 against 12 and 12 with ${even}, against 12 and 18 with ${short}; at a table that calls a lot it would be ${shortLoose}`);
+        ok(/let that player go out first/.test(await text(8)) && /In Quick, tap who has more chips, under the stack/.test(await text(8)) && /say each stack/.test(await text(8)), "... and it sends to Quick, where who has more chips is said");
       }
-      /* the head: an x6 game is a touch wider on every line */
+      /* the head: an x6 game has about the same hands on every line */
       const touch = lines.filter((l) => l.spot.n > 2).map((l) => { const of = l.spot.line === "raise" ? (c) => c === "ALLIN" : IN, q = l.spot; return ["a", "b"].map((w) => share((h) => of(table(w, "unknown", q.n, q.line, q.seat, q.from, 10)[h]))); });
-      ok(/x6 a touch wider/.test(await says(p, "#rules-card > .hint")) && touch.every((w) => w[1] >= w[0] - 0.005 && w[1] <= w[0] + 0.04), "on every line an x6 game has as many hands or a few more: " + touch.map((w) => w.map((v) => Math.round(100 * v)).join("/")).join(", "));
+      ok(/x6 about the same/.test(await says(p, "#rules-card > .hint")) && touch.every((w) => Math.abs(w[1] - w[0]) <= 0.08), "on every line an x6 game has about as many hands (within 8 in 100): " + touch.map((w) => w.map((v) => Math.round(100 * v)).join("/")).join(", "));
       ok(/sevens or better/.test(await says(p, "#rules .rkey")) && (await text(5)).includes(`In your ${Review.games} games the raiser called ${Review.raiser.called} of the ${Review.raiser.of} all-ins that went in over a raise, so the hand has to win`), "the signs are said in words, and the figure of real games is the review's, with what it counts");
 
       /* side by side in a wide window, and no list in short there */

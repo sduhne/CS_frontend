@@ -4,8 +4,9 @@
    The quick tab of the six-player page asks for the least a play can be read from: the wheel, how many players
    are left, your seat, your stack, your cards and what happened before you.  It takes every player to have your
    stack and looks the play up here: the coach's answer (guide/six/coach.js) to all 169 hands at such a table,
-   worked out beforehand for every stack of STACKS, against unknown players and against solid ones.  Rules of
-   thumb in this sense: nothing is solved for the table as it stands, and the other stacks are not asked.
+   worked out beforehand for every stack of STACKS, against unknown players (the players as they were counted),
+   against solid ones and against players who call a lot (three calls for chips in ten: Unknown until page 17).
+   Rules of thumb in this sense: nothing is solved for the table as it stands, and the other stacks are not asked.
 
      node tools/build_spin6_quick.js --work DIR [--shard k/m]   work the tables out into DIR, a file a shard (a run
                                                                  that was stopped carries on: what is there is kept)
@@ -15,7 +16,7 @@
 
    A table here is one decision: a class of wheels, a kind of player, the number of players, a line (nobody in;
    one player all-in before you; one small raise before you), your seat, the seat it came from, and a stack.  About
-   4,600 of them; twenty minutes on four processors. */
+   6,800 of them; half an hour on four processors. */
 "use strict";
 const fs = require("fs"), path = require("path");
 const root = path.join(__dirname, ".."), six = path.join(root, "guide", "six");
@@ -28,7 +29,7 @@ const RAISE_TO = 2;                                      // ... and is a raise t
 /* the wheels by what they pay, which is all a wheel changes in one hand: x4 and x8 pay 5 to 3, x6 pays 2 to 1,
    x10 and x20 pay 5, 3 and 2.  A wheel from x100 pays four places and is read as x20 (one game in 12,000). */
 const CLASSES = {a: {wheels: ["x4", "x8"], prizes: [2.5, 1.5]}, b: {wheels: ["x6"], prizes: [4, 2]}, c: {wheels: ["x10", "x20", "x100"], prizes: [5, 3, 2]}};
-const KINDS = {unknown: Coach.PROFILES.unknown, std: null};
+const KINDS = {unknown: Coach.PROFILES.unknown, std: null, loose: Coach.PROFILES.loose};
 const LETTER = {FOLD: "f", ALLIN: "a", RAISE: "r", RAISE_CALL: "p", CALL: "c", CHECK: "k"};
 const WORD = Object.fromEntries(Object.entries(LETTER).map(([k, v]) => [v, k]));
 
@@ -58,7 +59,7 @@ function answer(cls, kind, n, line, hero, from, stack) {
    other player is.  Not taken on trust: the same decision is asked with other prizes and an unknown player. */
 function headsUp(line, hero, from, stack) {
   const one = answer("h", "any", 2, line, hero, from, stack);
-  for (const [cls, kind] of [["b", "unknown"], ["c", "std"], ["c", "unknown"]]) {
+  for (const [cls, kind] of [["b", "unknown"], ["c", "std"], ["c", "unknown"], ["b", "loose"]]) {
     if (answer(cls, kind, 2, line, hero, from, stack) !== one) throw new Error(`heads-up is not one game: ${line} ${hero} ${stack}bb, ${cls} ${kind}`);
   }
   return one;

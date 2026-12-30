@@ -26,19 +26,26 @@
 //   seat      icm that counts what the next seat is worth (seatWorth below): values under trial, read from the
 //             file named in SPIN6_SEATS; seat:0.5 counts half of them
 //   tight, station, wild, passive   a kind of player of the page: the solved ranges made narrower or wider
+//   counted   the kind every player of the page starts as since page 18, played: the solved ranges, moved in
+//             with first seven times in ten, and the best eighth of his hands never folded to an all-in that
+//             is for all his chips (coach.js, PROFILES.unknown: the other players as they were counted in
+//             53 real games)
 //   reply     the page's best reply to the kinds of the other seats (what the page answers with them set)
 //   vs:chips  the best reply, for the prizes, to players who hold the ranges of the game solved for chips: the
 //             page's answer with every other player set to "For chips"
-//   unknown   the same against players who do so three times in ten (vs:chips:0.3): the page's answer against
-//             players of whom nothing is known, the kind every player starts as
+//   vs:chips:0.3   the same against players who do so three times in ten: the page's answer against a table
+//             that "calls a lot", and against unknown players until page 17
+//   unknown   the page's answer against players of whom nothing is known: the best reply to players who are
+//             all taken to be "counted", whatever they are.  vs:station, vs:tight ...: the same for another
+//             kind of the page
 //   icm+lee, unknown+lee, vs:chips:0.5+lee   the same answers with what the page counts since page 13 for the
 //             blinds to come (coach.js, lee): first in, a short stack one or two hands from its big blind moves
-//             in with more hands; less so the more the others are taken to play for chips (unknown+lee: a fifth
-//             of it; vs:chips+lee: none, so it is vs:chips).  Shares the solved tables of the answer it is
-//             made from.  The page's answer since page 13 is icm+lee against solid players and unknown+lee
-//             against players of whom nothing is known.
-//   unknown+lee:0.4   ... with a named share of the full figure in place of the coach's own (how the fifth
-//             was chosen: seven, four and two tenths played on the same cards)
+//             in with more hands; less so the more the others are taken to play for chips (vs:chips:0.3+lee: a
+//             fifth of it; vs:chips+lee: none, so it is vs:chips; unknown+lee: all of it, as against solid
+//             players).  Shares the solved tables of the answer it is made from.  The page's answers are
+//             icm+lee, unknown+lee and vs:chips:0.3+lee.
+//   unknown+lee:0.5   ... with a named share of the full figure in place of the coach's own (how the fifth
+//             against players who call a lot was chosen: seven, four and two tenths played on the same cards)
 //
 // A unit is one game (or one saved table of a bank, replayed --reps times with fresh cards).  It is played once
 // with every seat playing --field, and then once more for every seat and every --hero policy with that one seat
@@ -51,14 +58,17 @@
 // to act ... button, small blind, big blind; --seat: the player's turn in that order), the player holds --hand and
 // the hand is dealt --trials times twice: once the player moves all-in, once he folds, the other cards the same.
 // Then --hands more hands are played with every player on the page's solved game (--field solid; mixed: every
-// other player plays for chips three times in ten and the player answers as the page does to unknown players;
-// chips: all of them do), the blinds going up by the clock, and the stacks are counted by the prizes.  The
+// other player plays for chips three times in ten and the player answers as the page does to a table that calls
+// a lot; chips: all of them do; counted: the others are of the page's unknown kind and the player answers as the
+// page does to them), the blinds going up by the clock, and the stacks are counted by the prizes.  The
 // result is what the all-in is worth over the fold with the hands to come played, in % of a buy-in, beside the
 // page's figure for the one hand.  It is how the coach's figures for the blinds to come were measured.
 //
 // --bank: the games are played with the field's policy until --at players are left, and the tables saved.  A run
 // from a bank asks what a policy is worth when it is played from there on: it costs a fraction of whole games,
-// because tables of six take most of the time.
+// because tables of six take most of the time.  --as FIELD: the saved tables are played on by another field than
+// the one that made them.  --rep0 N with --reps M: the plays N to N+M-1 of each table (fresh cards for each), so
+// that a run can be added to without playing its first plays again.
 "use strict";
 const fs = require("fs"), path = require("path");
 const six = process.env.SPIN6_DIR || path.join(__dirname, "..", "guide", "six");      // SPIN6_DIR: another copy of the page's solver
@@ -201,15 +211,17 @@ function policy(name) {
   } else if (/^seat(:[0-9.]+)?$/.test(name)) {
     const strength = name.length > 4 ? +name.slice(5) : 1;
     p = {key: name, seat: true, spec: (st, pr, n, wheel) => (n === 2 || strength === 0 ? icm(st, pr) : {stacks: st, prizes: pr, worth: seatWorth(st, pr, wheel, seatsFor(wheel), strength)})};
-  } else if (KINDS[name] && !KINDS[name].chips && name !== "std") p = {key: "icm", kind: KINDS[name], spec: icm};
+  } else if (name === "counted") p = {key: "icm", kind: KINDS.unknown, spec: icm};
+  else if (KINDS[name] && !KINDS[name].chips && name !== "std" && name !== "unknown") p = {key: "icm", kind: KINDS[name], spec: icm};
   else if (name === "reply") p = {key: "icm", reply: true, spec: icm};
   else if (/\+lee(:[0-9.]+)?$/.test(name)) {
     const m = /\+lee(?::([0-9.]+))?$/.exec(name), b = policy(name.slice(0, m.index));
-    if (b.key !== "icm" || b.kind || b.reply) throw new Error("+lee goes with icm, unknown or vs:chips: " + name);
+    if (b.key !== "icm" || b.kind || b.reply) throw new Error("+lee goes with icm, unknown, vs:chips or vs:a kind: " + name);
     p = Object.assign({}, b, {lee: true, keep: m[1] === undefined ? null : +m[1]});
   }
-  else if (name === "unknown") p = {key: "icm", vs: "chips", share: KINDS.unknown.chips, spec: icm};
+  else if (name === "unknown" || name === "vs:counted") p = {key: "icm", assume: KINDS.unknown, akey: "unknown", spec: icm};
   else if (/^vs:chips(:[0-9.]+)?$/.test(name)) p = {key: "icm", vs: "chips", share: name.length > 8 ? +name.slice(9) : 1, spec: icm};
+  else if (/^vs:[a-z]+$/.test(name) && KINDS[name.slice(3)] && !KINDS[name.slice(3)].chips && name !== "vs:std") p = {key: "icm", assume: KINDS[name.slice(3)], akey: name.slice(3), spec: icm};
   else throw new Error("no such way of playing: " + name);
   /* heads-up both players have the second prize and take the blinds in turn: every policy but a kind of player
      plays the page's answer there, and shares its solved table */
@@ -285,6 +297,14 @@ function playHand(S, names, seed, memo, base, tally, force) {
     if (!s) { s = borrow(sol, solOf(policy(from)), i, share); store.set(key, s); }
     return s;
   };
+  /* the solved table with every player but player i taken to be of one kind, whatever they are (unknown: what
+     the page answers while nothing is known of anybody) */
+  const assumedOf = (sol, i, p) => {
+    const key = "as|" + p.akey + "|" + i + "|" + stateKey;
+    let s = store.get(key);
+    if (!s) { s = sol.against(Array.from({length: n}, (_, k) => (k === i ? null : p.assume))); store.set(key, s); }
+    return s;
+  };
   /* the cards: by seat, so that a seat holds the same cards in every play of a unit */
   const r = rng(seed);
   for (let k = 0; k < 52; k++) deck[k] = k;
@@ -314,7 +334,7 @@ function playHand(S, names, seed, memo, base, tally, force) {
     if (p.kind) goes = coin[seat] < shapedOf(sol).R[id][h];
     else if (p.reply) goes = shapedOf(sol).delta(i, mask, Dbuf)[h] > 0;
     else {
-      let d = p.vs ? borrowedOf(sol, i, p.vs, p.share).delta(i, mask, Dbuf)[h] : sol.D[id][h];
+      let d = p.vs ? borrowedOf(sol, i, p.vs, p.share).delta(i, mask, Dbuf)[h] : p.assume && n > 2 ? assumedOf(sol, i, p).delta(i, mask, Dbuf)[h] : sol.D[id][h];
       /* first in, the blinds to come as the page counts them (in the solver's own units) */
       if (p.lee && mask === start && n > 2) d += (p.keep === null ? coach().ahead(sol.T, st, pr, i, p.vs ? p.share : 0) : p.keep * coach().ahead(sol.T, st, pr, i, 0)) / sol.T.scale;
       goes = d > 0;
@@ -409,7 +429,7 @@ function runUnit(u, cfg) {
   let baseSum = 0, hands = 0, arms = 0, decA = 0, inA = 0;
   const decB = new Array(P).fill(0), inB = new Array(P).fill(0);
   for (let rep = 0; rep < cfg.reps; rep++) {
-    const seedBase = mix(u.id, rep + 17), memo = {map: new Map(), states: new Set()};
+    const seedBase = mix(u.id, rep + (cfg.rep0 || 0) + 17), memo = {map: new Map(), states: new Set()};
     const A = playOn(clone(u.state), cfg.field, seedBase, memo, true, tally);
     hands += A.hand - u.state.hand;
     for (const x of seats) {
@@ -465,7 +485,7 @@ function cmdBank(argv) {
 }
 
 function cmdRun(argv) {
-  const a = parse(argv, {wheel: "x4", field: "icm", hero: "icm", games: 0, seed: 1, shard: null, out: null, bank: null, reps: 1, seats: "all", passes: 0, players: 6, resume: 0});
+  const a = parse(argv, {wheel: "x4", field: "icm", hero: "icm", games: 0, seed: 1, shard: null, out: null, bank: null, reps: 1, seats: "all", passes: 0, players: 6, resume: 0, as: null, rep0: 0});
   if (!a.bank && !a.games) throw new Error("--games N, or --bank FILE");
   if (!a.out) throw new Error("--out FILE");
   PASSES = a.passes;
@@ -476,11 +496,11 @@ function cmdRun(argv) {
     const lines = fs.readdirSync(dir).filter((f) => f.startsWith(stem) && f.endsWith(".jsonl")).sort()
       .flatMap((f) => fs.readFileSync(path.join(dir, f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)));
     if (!lines.length) throw new Error("no tables in " + a.bank);
-    wheel = lines[0].wheel; field = fieldOf(lines[0].field); at = lines[0].at;
+    wheel = lines[0].wheel; field = fieldOf(a.as || lines[0].field); at = lines[0].at;
     units = (a.games ? lines.slice(0, a.games) : lines).filter((_, i) => i % m === k);
   } else for (let gme = k; gme < a.games; gme += m) { const id = mix(a.seed, gme); units.push({id, state: fresh(wheel, id, a.players)}); }
   const heroes = String(a.hero).split(","), seats = a.seats === "all" ? "all" : String(a.seats).split(",").map(Number);
-  const tag = [wheel, field.every((f) => f === field[0]) ? field[0] : field.join("+"), "from " + at, a.passes ? a.passes + " passes" : "page"].join(" | ");
+  const tag = [wheel, field.every((f) => f === field[0]) ? field[0] : field.join("+"), "from " + at, a.passes ? a.passes + " passes" : "page"].concat(+a.rep0 ? ["plays from " + a.rep0] : []).join(" | ");
   heroes.forEach(policy); field.forEach(policy);
   /* --resume: the games already in the file stay (a line cut short by the stop is dropped) and are not played again */
   const kept = [], have = new Set(), was = a.resume && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
@@ -495,7 +515,7 @@ function cmdRun(argv) {
   let done = 0;
   for (const u of units) {
     if (have.has(u.id)) continue;
-    const res = runUnit(u, {field, heroes, seats, reps: a.reps});
+    const res = runUnit(u, {field, heroes, seats, reps: a.reps, rep0: +a.rep0});
     res.tag = tag; res.heroes = heroes; res.wheel = wheel;
     fs.appendFileSync(file, JSON.stringify(res) + "\n");
     done++;
@@ -525,7 +545,7 @@ function spot(a) {
   if (!(hero >= 0 && hero < n - 1 && hero === Math.floor(hero))) throw new Error("--seat: the player's turn in the order of play, from 0; the big blind has nothing to decide first in");
   const hand = String(a.hand), ra = RANKS.indexOf(hand[0]), rb = RANKS.indexOf(hand[1]);
   if (!(hand in E.HAND_INDEX)) throw new Error("--hand: as the chart writes it, AKs, T9o, 77");
-  if (!["solid", "mixed", "chips"].includes(a.field)) throw new Error("--field solid, mixed or chips");
+  if (!["solid", "mixed", "chips", "counted"].includes(a.field)) throw new Error("--field solid, mixed, chips or counted");
   /* the blinds the stacks say: the nearest level of the list, the game half through it */
   const lv = Coach.blindsOf(a.wheel, stacks), level = Math.max(0, Math.min(BLINDS.length - 1, Math.round(lv.at))), bb = BLINDS[level];
   const S0 = {wheel: a.wheel, chips: Array.from({length: 6}, (_, s) => (s < n ? Math.round(stacks[s] * bb) : 0)), paid: new Array(6).fill(0), luck: new Array(6).fill(0),
@@ -537,7 +557,8 @@ function spot(a) {
     let sum = 0, sq = 0, raw = 0, gone = 0;
     for (let t = 0; t < a.trials; t++) {
       const S = clone(S0), rnd = rng(mix(seed0, t));
-      const names = Array.from({length: 6}, (_, k) => (k === hero ? (a.field === "solid" ? "icm" : a.field === "chips" ? "vs:chips" : "unknown") : a.field === "solid" ? "icm" : a.field === "chips" ? "chips" : rnd() < 0.3 ? "chips" : "icm"));
+      const names = Array.from({length: 6}, (_, k) => (k === hero ? (a.field === "solid" ? "icm" : a.field === "chips" ? "vs:chips" : a.field === "counted" ? "unknown" : "vs:chips:0.3")
+        : a.field === "solid" ? "icm" : a.field === "chips" ? "chips" : a.field === "counted" ? "counted" : rnd() < 0.3 ? "chips" : "icm"));
       /* first in: deals in which a seat before the hero moves in are dealt again, the same for both plays, so that
          the seats that folded hold what folding seats hold */
       let again = 0;
@@ -558,7 +579,7 @@ function spot(a) {
   for (let t = 0; t < a.trials; t++) { const d = kept.allin[t] - kept.fold[t]; pd += d; pq += d * d; }
   const pse = Math.sqrt(Math.max(0, pq / a.trials - (pd / a.trials) ** 2) / a.trials);
   /* the page's own figure for the hand, with what it counts for the blinds to come */
-  const kind = a.field === "solid" ? null : a.field === "chips" ? KINDS.chips : KINDS.unknown;
+  const kind = a.field === "solid" ? null : a.field === "chips" ? KINDS.chips : a.field === "counted" ? KINDS.unknown : KINDS.loose;
   const ask = Coach.create(E).table({stacks: S0.chips.slice(0, n).map((c) => c / bb), prizes: g.prizes, profiles: stacks.map((_, k) => (k === hero ? null : kind))}).ask({hero, line: "open"});
   while (!ask.step(1000)) { /* until it is solved */ }
   const o = ask.answer(), h = E.HAND_INDEX[hand];
@@ -693,12 +714,28 @@ function cmdCheck() {
   assert(unit.g.every(Number.isFinite) && unit.raw.every(Number.isFinite), "the unit's numbers");
   assert(Math.abs(unit.base - 4 / 6) < 1e-9, "three seats share the pool: " + unit.base);
   PASSES = 0;
-  /* 5. the reply to players who play for chips, and to players who may, is the page's answer with every other
-        player set to that kind */
+  /* 5. the reply to players who play for chips, and to players who do so three times in ten, is the page's
+        answer with every other player set to that kind */
   {
     const st = [9, 6, 5], pr = [2.5, 1.5], C = Coach.create(E);
     const sol = solveFor(policy("icm"), st, pr, 3, "x4"), twin = solveFor(policy("chips"), st, pr, 3, "x4");
-    for (const [name, kind] of [["vs:chips", KINDS.chips], ["unknown", KINDS.unknown]]) for (const hero of [0, 1]) {
+    /* ... and the reply to players of whom nothing is known is the page's answer with every other player Unknown:
+       the solved ranges with a floor on their calls, and no second game */
+    const assumed = (hero) => sol.against(st.map((_, k) => (k === hero ? null : KINDS.unknown))).delta(hero, 0, new Float64Array(NH));
+    assert(policy("unknown").assume === KINDS.unknown && policy("vs:counted").assume === KINDS.unknown && policy("counted").kind === KINDS.unknown && KINDS.unknown.floor > 0 && !KINDS.unknown.chips
+           && KINDS.loose.chips === 0.3, "the unknown kind: a floor on the calls, no share of play for chips");
+    for (const hero of [0, 1]) {
+      const ask = C.table({stacks: st, prizes: pr, profiles: st.map((_, k) => (k === hero ? null : KINDS.unknown))}).ask({hero, line: "open"});
+      while (!ask.step(1000)) { /* until it is solved */ }
+      const D = assumed(hero), o = ask.answer(), lee = o.lee ? o.lee.bb : 0;
+      let other = 0;
+      for (let h = 0; h < NH; h++) {
+        assert.strictEqual(D[h] > 0 ? "ALLIN" : "FOLD", o.delta[h] - lee > 0 ? "ALLIN" : "FOLD", `unknown, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
+        if ((D[h] > 0) !== (sol.D[sol.id(hero, 0)][h] > 0)) other++;
+      }
+      assert(hero === 1 || other > 0, "on the button of three the floor on the blinds' calls changes the reply: " + other);
+    }
+    for (const [name, kind] of [["vs:chips", KINDS.chips], ["vs:chips:0.3", KINDS.loose]]) for (const hero of [0, 1]) {
       const ask = C.table({stacks: st, prizes: pr, profiles: st.map((_, k) => (k === hero ? null : kind))}).ask({hero, line: "open"});
       while (!ask.step(1000)) { /* until both games are solved */ }
       /* the simulator plays the one hand; the page adds what it counts for the blinds to come, which is taken off here */
@@ -706,26 +743,26 @@ function cmdCheck() {
       for (let h = 0; h < NH; h++) assert.strictEqual(D[h] > 0 ? "ALLIN" : "FOLD", o.delta[h] - lee > 0 ? "ALLIN" : "FOLD", `${name}, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
     }
     /* ... and with what the page counts for the blinds to come (+lee) the answers are the page's own: on the button of
-       three, whose big blind is next hand, a fifth of it against unknown players and nothing against players who
-       play for chips; in the small blind nothing */
-    for (const [name, kind] of [["icm", null], ["unknown", KINDS.unknown], ["vs:chips", KINDS.chips]]) for (const hero of [0, 1]) {
+       three, whose big blind is next hand, all of it against solid and against unknown players, a fifth against
+       players who call a lot and nothing against players who play for chips; in the small blind nothing */
+    for (const [name, kind] of [["icm", null], ["unknown", KINDS.unknown], ["vs:chips:0.3", KINDS.loose], ["vs:chips", KINDS.chips]]) for (const hero of [0, 1]) {
       const pl = policy(name + "+lee"), share = pl.vs ? pl.share : 0, add = coach().ahead(sol.T, st, pr, hero, share);
       const ask = C.table({stacks: st, prizes: pr, profiles: st.map((_, k) => (k === hero || !kind ? null : kind))}).ask({hero, line: "open"});
       while (!ask.step(1000)) { /* until it is solved */ }
-      const o = ask.answer(), D = pl.vs ? borrow(sol, twin, hero, pl.share).delta(hero, 0, new Float64Array(NH)) : sol.D[sol.id(hero, 0)];
+      const o = ask.answer(), D = pl.vs ? borrow(sol, twin, hero, pl.share).delta(hero, 0, new Float64Array(NH)) : pl.assume ? assumed(hero) : sol.D[sol.id(hero, 0)];
       assert(pl.lee && Math.abs((o.lee ? o.lee.bb : 0) - add) < 1e-9, `${name}+lee, player ${hero}: counted ${add}, the page ${o.lee && o.lee.bb}`);
       assert(hero === 0 && Coach.leeKeep(share) > 0 ? add > 0.03 * Coach.leeKeep(share) : add === 0, `${name}+lee, player ${hero}: ${add}`);
       for (let h = 0; h < NH; h++) assert.strictEqual(D[h] + add / sol.T.scale > 0 ? "ALLIN" : "FOLD", o.delta[h] > 0 ? "ALLIN" : "FOLD", `${name}+lee, player ${hero}, ${E.HANDS[h]}: the simulator and the page`);
     }
     {
       const full = coach().ahead(sol.T, st, pr, 0, 0);
-      assert(Math.abs(coach().ahead(sol.T, st, pr, 0, KINDS.unknown.chips) - Coach.leeKeep(KINDS.unknown.chips) * full) < 1e-12 && Math.abs(Coach.leeKeep(KINDS.unknown.chips) - 0.2) < 1e-12 && full > 0.04 && full < 0.3,
+      assert(Math.abs(coach().ahead(sol.T, st, pr, 0, KINDS.loose.chips) - Coach.leeKeep(KINDS.loose.chips) * full) < 1e-12 && Math.abs(Coach.leeKeep(KINDS.loose.chips) - 0.2) < 1e-12 && full > 0.04 && full < 0.3,
              "the blinds to come, by the share of play for chips: " + full);
       assert.throws(() => policy("chips+lee"), /\+lee goes with/);
-      /* a share of the figures can be named (unknown+lee:0.4: four tenths of the full figure, whatever the coach's rule
-         for unknown players): with the coach's own share it is the coach's answer, with none it is the answer without */
+      /* a share of the figures can be named (unknown+lee:0.5: half of the full figure, whatever the coach's own
+         rule): with the coach's own share it is the coach's answer, with none it is the answer without */
       const named = (name) => policy(name);
-      assert(named("unknown+lee:0.2").keep === 0.2 && named("unknown+lee:0.2").share === KINDS.unknown.chips && named("icm+lee:1").keep === 1 && named("unknown+lee").keep === null && named("icm+lee:0").keep === 0, "a named share of the blinds to come");
+      assert(named("unknown+lee:0.2").keep === 0.2 && named("vs:chips:0.3+lee:0.2").share === KINDS.loose.chips && named("icm+lee:1").keep === 1 && named("unknown+lee").keep === null && named("icm+lee:0").keep === 0, "a named share of the blinds to come");
       assert.throws(() => policy("chips+lee:0.5"), /\+lee goes with/);
     }
   }

@@ -241,17 +241,19 @@ test("the coach: the blinds to come are counted for a short stack before the bli
   assert.ok(!C.ahead(E.solve({stacks: [20, 20, 20], prizes: X4}, {iters: 30}).T, [20, 20, 20], X4, 0), "twenty big blinds");
   /* against players who may play for chips less is counted, by how much of the time they are taken to
      (leeKeep): a straight line from all of it against players who fold for the prizes to nothing at a share
-     of three eighths.  So a fifth against unknown players and nothing against players who play for chips:
-     the share whole games were played with, and the only one tried that lost at no kind of table */
+     of three eighths.  So a fifth against players who call a lot (three calls for chips in ten) and nothing
+     against players who play for chips: the share whole games were played with, and the only one tried that
+     lost at no kind of table.  Unknown players have no share of play for chips: all of it is counted */
   const keep = Coach.leeKeep, same = (x, y) => Math.abs(x - y) < 1e-9;
   assert.ok(keep(0) === 1 && keep() === 1 && keep(-1) === 1 && same(keep(0.3), 0.2) && same(keep(0.15), 0.6) && keep(0.375) === 0 && keep(0.5) === 0 && keep(1) === 0 && keep(3) === 0, "how much is counted, by the share of play for chips");
   for (let x = 0; x < 1; x += 0.05) assert.ok(keep(x) >= keep(x + 0.05) && keep(x) <= 1 && keep(x) >= 0, "less with a larger share: " + x);
-  const U = Coach.PROFILES.unknown, CH = Coach.PROFILES.chips, first3 = (profiles) => answer(C.table({stacks, prizes: X4, profiles}), {hero: 0, line: "open"}).answer();
-  assert.ok(same(keep(U.chips), 0.2), "against unknown players a fifth: " + keep(U.chips));
+  const U = Coach.PROFILES.loose, CH = Coach.PROFILES.chips, first3 = (profiles) => answer(C.table({stacks, prizes: X4, profiles}), {hero: 0, line: "open"}).answer();
+  assert.ok(same(keep(U.chips), 0.2), "against players who call a lot a fifth: " + keep(U.chips));
   const vs = first3([null, U, U]);
-  assert.ok(vs.lee && same(vs.lee.bb, 0.2 * out.lee.bb), "unknown players: " + JSON.stringify(vs.lee));
+  assert.ok(vs.lee && same(vs.lee.bb, 0.2 * out.lee.bb), "players who call a lot: " + JSON.stringify(vs.lee));
   assert.ok(share(vs, ["ALLIN"]) < share(out, ["ALLIN"]), "and against players who may call for chips fewer hands move in all the same");
-  assert.ok(same(first3([null, U, null]).lee.bb, 0.6 * out.lee.bb), "one unknown player of two: the share is halved, six tenths are counted");
+  assert.ok(same(first3([null, U, null]).lee.bb, 0.6 * out.lee.bb), "one such player of two: the share is halved, six tenths are counted");
+  assert.ok(same(first3([null, Coach.PROFILES.unknown, Coach.PROFILES.unknown]).lee.bb, out.lee.bb), "unknown players: the whole of it");
   assert.ok(!first3([null, CH, null]).lee, "one of two plays for chips: nothing");
   assert.ok(!first3([null, CH, CH]).lee, "a table that plays for chips: nothing");
   assert.ok(same(first3([null, Coach.PROFILES.tight, Coach.PROFILES.station]).lee.bb, out.lee.bb), "the other kinds: the whole of it");
@@ -259,7 +261,7 @@ test("the coach: the blinds to come are counted for a short stack before the bli
   assert.ok(same(C.ahead(sol.T, stacks, X4, 0, -1), out.lee.bb) && same(C.ahead(sol.T, stacks, X4, 0), out.lee.bb));
   {
     const D3 = vs.sol.delta(0, 0, new Float64Array(169));
-    for (let h = 0; h < 169; h++) assert.ok(Math.abs(vs.delta[h] - (D3[h] * sol.T.scale + vs.lee.bb)) < 1e-6, "against unknown players, " + E.HANDS[h]);
+    for (let h = 0; h < 169; h++) assert.ok(Math.abs(vs.delta[h] - (D3[h] * sol.T.scale + vs.lee.bb)) < 1e-6, "against players who call a lot, " + E.HANDS[h]);
   }
 });
 
@@ -300,8 +302,83 @@ test("the coach: a player who plays for chips holds the ranges of the game solve
   assert.ok(plan.done() && plan.read(H["AKs"]).length > 0);
 });
 
-test("the coach: a player of whom nothing is known plays for chips three times in ten", () => {
-  const st = [9, 6, 5], un = Coach.PROFILES.unknown, ch = Coach.PROFILES.chips;
+test("the coach: a player of whom nothing is known plays as the other players were counted", () => {
+  const U = Coach.PROFILES.unknown, kind = {bet: U.bet, call: U.call, floor: U.floor, safe: U.safe, often: U.often};
+  assert.deepStrictEqual([U.bet, U.call, U.floor, U.safe, U.often, U.chips], [1, 1, 0.12, 0, 0.7, undefined]);
+  const widthOf = (R) => { let s = 0; for (let h = 0; h < 169; h++) s += E.COMBOS[h] * R[h]; return s / 1326; };
+  /* the solver's part, node by node, at tables with a short button, a deep one and equal stacks */
+  let floored = 0, asSolved = 0;
+  for (const st of [[8, 14, 14], [9, 6, 5], [5, 9, 7], [10, 10, 10]]) {
+    const icm = E.solve({stacks: st, prizes: X4}, {iters: 90}), T = icm.T, full = T.full, all = icm.against(st.map(() => kind));
+    for (const id of T.nodes) {
+      const j = (id / full) | 0, A = id % full, was = icm.R[id], now = all.R[id];
+      if (A === T.start) {
+        /* first in: the same hands, seven times in ten */
+        for (let h = 0; h < 169; h++) assert.ok(Math.abs(now[h] - U.often * was[h]) < 1e-12, `${st}: player ${j} first in, ${E.HANDS[h]}`);
+        continue;
+      }
+      let top = 0;
+      for (let k = 0; k < st.length; k++) if ((A >> k) & 1) top = Math.max(top, st[k]);
+      if (st[j] > top) {
+        /* he covers every player who is all-in: his calls are the solved ones, however few */
+        assert.deepStrictEqual(Array.from(now), Array.from(was), `${st}: player ${j} covers ${A}`);
+        if (widthOf(was) < U.floor - 0.01) asSolved++;
+        continue;
+      }
+      /* he is out if he loses: as many hands as the solved range has, or his best eighth where that is more */
+      assert.ok(widthOf(now) >= Math.max(widthOf(was), U.floor) - 1e-9 && widthOf(now) <= Math.max(widthOf(was), U.floor) + 1e-9, `${st}: player ${j} facing ${A}: ${widthOf(was)} to ${widthOf(now)}`);
+      if (widthOf(was) < U.floor - 1e-9) {
+        floored++;
+        /* ... the best ones first, by the solved game's own numbers: no hand that is out is better than one that is in */
+        let worstIn = Infinity, bestOut = -Infinity;
+        for (let h = 0; h < 169; h++) { if (now[h] > 1 - 1e-9) worstIn = Math.min(worstIn, icm.D[id][h]); if (now[h] < 1e-9) bestOut = Math.max(bestOut, icm.D[id][h]); }
+        assert.ok(worstIn >= bestOut - 1e-12, `${st}: player ${j} facing ${A}: ${worstIn} for ${bestOut}`);
+      } else assert.deepStrictEqual(Array.from(now), Array.from(was), `${st}: player ${j} facing ${A}: wide enough as solved`);
+    }
+    /* without safe the floor is for every call */
+    const every = icm.against(st.map(() => ({floor: U.floor})));
+    for (const id of T.nodes) if (id % full !== T.start) assert.ok(widthOf(every.R[id]) >= U.floor - 1e-9, `${st}: a floor on every call`);
+  }
+  assert.ok(floored >= 4 && asSolved >= 2, `calls with a floor ${floored}, calls of a covering player left as solved ${asSolved}`);
+  /* the coach's answer is the best reply to those ranges, with all of the blinds to come */
+  const ask = (st, hero, q, k) => answer(C.table({stacks: st, prizes: X4, profiles: st.map((_, j) => (j === hero ? null : k))}), Object.assign({hero}, q)).answer();
+  for (const [st, hero] of [[[8, 14, 14], 0], [[9, 6, 5], 0], [[9, 6, 5], 1]]) {
+    const icm = E.solve({stacks: st, prizes: X4}, {iters: 90}), D = icm.against(st.map((_, j) => (j === hero ? null : kind))).delta(hero, 0, new Float64Array(169));
+    const out = ask(st, hero, {line: "open"}, U), lee = out.lee ? out.lee.bb : 0;
+    assert.ok(Math.abs(lee - C.ahead(icm.T, st, X4, hero)) < 1e-9, `${st}, player ${hero}: the blinds to come ${lee}`);
+    let differ = 0;
+    for (let h = 0; h < 169; h++) if ((D[h] * icm.T.scale + lee > 0) !== (out.delta[h] > 0)) { differ++; assert.ok(Math.abs(D[h]) < 0.02, `${E.HANDS[h]}: ${D[h]}`); }
+    assert.ok(differ <= 3, `${st}, player ${hero}: ${differ} hands on the other side`);
+  }
+  /* what it does.  A short stack that the blinds cover is called as by solid players: far more all-ins than
+     against a table that calls a lot.  With equal stacks the blinds are out if they lose, and fewer hands go in
+     than against solid players. */
+  const all = (o) => share(o, ["ALLIN"]);
+  const short = [3, 8, 7], level = [10, 10, 10];
+  assert.ok(all(ask(short, 0, {line: "open"}, U)) > all(ask(short, 0, {line: "open"}, Coach.PROFILES.loose)) + 0.15, "a short button: " + all(ask(short, 0, {line: "open"}, U)));
+  assert.ok(all(ask(level, 0, {line: "open"}, U)) < all(ask(level, 0, {line: "open"}, null)) - 0.1, "equal stacks: " + all(ask(level, 0, {line: "open"}, U)));
+  /* the small blind against a big blind whose solved calls are more than an eighth: the answer for solid players */
+  assert.deepStrictEqual(ask(level, 1, {line: "open"}, U).code, ask(level, 1, {line: "open"}, null).code);
+  /* fewer first all-ins change nothing in the call of one ... */
+  const same = Object.assign({}, U, {often: 1});
+  for (const [st, hero, q] of [[level, 2, {line: "allin", from: [1]}], [[8, 14, 14], 2, {line: "allin", from: [0]}], [[9, 6, 5, 7], 3, {line: "allin", from: [1]}]]) {
+    const a = ask(st, hero, q, U), b = ask(st, hero, q, same);
+    assert.deepStrictEqual(a.code, b.code);
+    for (let h = 0; h < 169; h++) assert.ok(Math.abs(a.delta[h] - b.delta[h]) < 1e-9, `${st}: ${E.HANDS[h]}`);
+  }
+  /* ... and they are for the game without a raise, where they were counted: after a raise the kind keeps its floor alone */
+  for (const q of [{line: "raise", from: [0], size: 2}, {line: "limp", limpers: [0]}]) {
+    const st = [10, 10, 10, 10];
+    assert.deepStrictEqual(ask(st, 2, q, U).code, ask(st, 2, q, same).code, q.line);
+  }
+  /* first in they do count: the fold is worth less when the players behind collide less often */
+  assert.ok(all(ask([5, 5, 5], 0, {line: "open"}, U)) > all(ask([5, 5, 5], 0, {line: "open"}, same)) + 0.1, "the button of three, with and without their fewer all-ins");
+  /* heads-up the answer is the solved game's: both players are paid */
+  assert.deepStrictEqual(ask([8, 12], 0, {line: "open"}, U).code, ask([8, 12], 0, {line: "open"}, null).code);
+});
+
+test("the coach: a player who calls a lot plays for chips three times in ten", () => {
+  const st = [9, 6, 5], un = Coach.PROFILES.loose, ch = Coach.PROFILES.chips;
   assert.strictEqual(un.chips, 0.3, "the share the whole games were played with");
   assert.strictEqual(ch.chips, 1);
   const of = (p, hero) => answer(C.table({stacks: st, prizes: X4, profiles: st.map((_, k) => (k === hero ? null : p))}), {hero, line: "open"}).answer();
@@ -333,7 +410,7 @@ test("the coach: a player of whom nothing is known plays for chips three times i
   const both = icm.against([null, null, Object.assign({from: plain, share: 0.5}, wide)]);
   assert.ok(theirs.width(id) > plain.width(id) + 0.05 && own.width(id) > icm.width(id) + 0.02, `the calls made wider: ${plain.width(id)} to ${theirs.width(id)}, ${icm.width(id)} to ${own.width(id)}`);
   for (let h = 0; h < 169; h++) assert.ok(Math.abs(both.R[id][h] - 0.5 * (own.R[id][h] + theirs.R[id][h])) < 1e-12, E.HANDS[h]);
-  /* heads-up there is nothing to be unknown about */
+  /* heads-up the two games are one */
   assert.deepStrictEqual(answer(C.table({stacks: [8, 12], prizes: X4, profiles: [null, un]}), {hero: 0, line: "open"}).answer().code,
     answer(C.table({stacks: [8, 12], prizes: X4}), {hero: 0, line: "open"}).answer().code);
   /* ... but a width set beside it still counts there */
@@ -834,9 +911,9 @@ test("the reader of the page's files: the answer first in of a hand that went on
 });
 
 test("the reader of the page's files: a hand asked again is the coach's answer today", () => {
-  /* the button of three on the bubble, against unknown blinds: the answer is the best reply to the two solutions mixed */
+  /* the button of three on the bubble, against unknown blinds: the coach's answer with the kind as it is */
   const table = {game: "x4", n: 3, stacks: [9, 6, 5], kinds: [null, U, U]};
-  const ask = C.table({stacks: [9, 6, 5], prizes: X4, profiles: [null, Coach.PROFILES.unknown, Coach.PROFILES.unknown].map((p) => p && {bet: p.bet, call: p.call, chips: p.chips})}).ask({hero: 0, line: "open"});
+  const ask = C.table({stacks: [9, 6, 5], prizes: X4, profiles: [null, Coach.PROFILES.unknown, Coach.PROFILES.unknown]}).ask({hero: 0, line: "open"});
   while (!ask.step(1000)) { /* until it is solved */ }
   const out = ask.answer(), g = R.newGame({now: 1000, zone: 0, page: 11, game: "x4", prizes: X4, rnd: 0.3});
   for (const [no, hand] of [[1, "K7o"], [2, "A2s"], [3, "72o"]]) {
@@ -899,8 +976,9 @@ test("the rules tab: what the review's file says is whole, and what its rules sa
     assert.ok(m.hands.length >= 3 && m.hands.every((h) => h in H) && new Set(m.hands).size === m.hands.length, `${m.title}: ${m.hands}`);
     assert.ok(typeof m.train === "string");
   }
-  /* a line of hands for the call of an all-in says whose it is: the big blind's 77+ and AJ+ are not the other
-     seats' 99+ and AQ+ (the quick tab's tables of an x4 game, unknown players, 10bb, against the first seat) */
+  /* a line of hands for the call of an all-in says whose it is: the big blind's 77+ and AJ+ are not the button's
+     99+ and AQ+, the seats before the button have a touch less than it and the small blind a touch more (the
+     quick tab's tables of an x4 game, unknown players, 10bb, against the first seat) */
   const callsAt = (seat) => {
     const text = Quick.t[`a|unknown|6|allin|${seat}|0`][Quick.stacks.indexOf(10)], codes = [];
     let i = 0;
@@ -908,20 +986,23 @@ test("the rules tab: what the review's file says is whole, and what its rules sa
     return codes;
   };
   const holds = (seat, hands) => { const range = C.parseRange(hands), codes = callsAt(seat); return E.HANDS.every((_, h) => (range[h] > 0) === (codes[h] !== "FOLD")); };
-  assert.ok(holds(5, "77+, AJs+, AJo+") && [1, 2, 3].every((s) => holds(s, "99+, AQs+, AQo+")) && !holds(4, "77+, AJs+, AJo+"), "the big blind's calls of a first-seat all-in, and the other seats'");
+  for (const [seat, hands] of [[5, "77+, ATs+, AJo+"], [3, "99+, AQs+, AQo+"], [2, "99+, AQs+, AKo"], [1, "TT+, AQs+, AKo"], [4, "88+, AJs+, AQo+"]]) assert.ok(holds(seat, hands), `the calls of a first-seat all-in from seat ${seat}: ${hands}`);
   for (const m of Review.mistakes) for (const part of [m.short, m.fix]) {
-    if (/77\+ (and|or) AJ\+/.test(part)) assert.ok(/77\+ (and|or) AJ\+ in the big blind, 99\+ (and|or) AQ\+ (elsewhere|in any other seat)/.test(part), `${m.title}: ${part}`);
+    if (/77\+ (and|or) AJ\+/.test(part)) assert.ok(/77\+ (and|or) AJ\+ in the big blind, 99\+ (and|or) AQ\+ on the button/.test(part), `${m.title}: ${part}`);
   }
   /* the table the rules are read at is one of the quick tab's, for every line the tab shows */
   for (const [n, line, seat, from] of [[6, "open", 0, ""], [6, "open", 4, ""], [6, "allin", 5, 0], [6, "allin", 5, 3], [6, "allin", 3, 0], [6, "raise", 3, 0], [6, "raise", 3, 2], [6, "raise", 4, 3],
                                        [3, "open", 0, ""], [3, "open", 1, ""], [3, "allin", 2, 0], [3, "allin", 2, 1]]) assert.ok(Quick.t[`a|unknown|${n}|${line}|${seat}|${from}`], `${n} ${line} ${seat} ${from}`);
   assert.ok(Quick.t["h|any|2|open|0|"] && Quick.t["h|any|2|allin|1|0"] && Quick.stacks.includes(10));
-  /* rule 4, which no table holds: jacks or better and ace-king suited; ace-jack a fold; kings or better with three left */
+  /* rule 4, which no table holds: jacks or better on the button, tens and ace-king too in the big blind; ace-jack a
+     fold; kings or better with three left */
   const U = Coach.PROFILES.unknown;
   const two = (n, seat, from) => answer(C.table({stacks: Array(n).fill(10), prizes: X4, profiles: Array.from({length: n}, (_, j) => (j === seat ? null : U))}), {hero: seat, line: "allin", from}).answer();
   const calls = (o) => E.HANDS.filter((_, h) => o.code[h] !== "FOLD").sort().join(" ");
   const early = two(6, 5, [0, 1]), late = two(6, 5, [3, 4]), three = two(3, 2, [0, 1]);
-  assert.strictEqual(calls(early), "AA AKs JJ KK QQ");
+  assert.strictEqual(calls(early), "AA AKo AKs JJ KK QQ TT");
+  assert.strictEqual(calls(two(6, 3, [0, 1])), "AA JJ KK QQ");
+  assert.strictEqual(calls(two(6, 4, [0, 1])), "AA AKs JJ KK QQ TT");
   assert.strictEqual(calls(three), "AA KK");
   for (const o of [early, late, three]) for (const name of ["AJs", "AJo"]) assert.strictEqual(o.code[H[name]], "FOLD", name);
   assert.strictEqual(early.code[H.AQs], "FOLD");

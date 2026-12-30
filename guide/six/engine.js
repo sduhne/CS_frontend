@@ -738,12 +738,14 @@
     /* ---------- players who do not play the solved ranges ---------- */
 
     /* A range made wider or narrower: the hands that gain most by the solved numbers D first, up to factor
-       times the solved width (the last hand in part). */
-    function resize(R, D, factor, out, held) {
+       times the solved width (the last hand in part).  floor: and never fewer than that share of the hands
+       he can hold; where the solved range is that wide already and factor is 1, it stands as it is. */
+    function resize(R, D, factor, out, held, floor) {
       const w = held || ONES;
-      let width = 0;
-      for (let h = 0; h < NH; h++) width += COMBOS[h] * w[h] * R[h];
-      let want = width * factor;
+      let width = 0, every = 0;
+      for (let h = 0; h < NH; h++) { width += COMBOS[h] * w[h] * R[h]; every += COMBOS[h] * w[h]; }
+      if (floor && Math.abs(factor - 1) < 1e-9 && width >= floor * every) { out.set(R); return out; }
+      let want = Math.max(width * factor, (floor || 0) * every);
       const by = Array.from({length: NH}, (_, h) => h).sort((a, b) => D[b] - D[a]);
       out.fill(0);
       for (const h of by) {
@@ -757,8 +759,10 @@
       return out;
     }
 
-    /* The same table with some players' ranges resized: profiles[j] = {bet, call}, the width of player j's
-       all-ins when nobody is in before him and of his calls, as a multiple of the solved ones (1: as solved).
+    /* The same table with some players' ranges resized: profiles[j] = {bet, call, floor}, the width of player
+       j's all-ins when nobody is in before him and of his calls, as a multiple of the solved ones (1: as
+       solved).  floor: a share of his hands that he never folds to an all-in, the best ones first (0.1: his
+       calls are the solved ones, or his best tenth where those are fewer).
        With from, another solution of the same table (the same stacks, blinds and players to act: one solved
        for other prizes), player j holds that solution's ranges instead, resized in the same way: a player who
        plays for chips holds the ranges of the game solved for chips.  With share as well (0 to 1), he holds
@@ -777,13 +781,20 @@
         const j = (id / full) | 0, A = id % full, p = profiles && profiles[j];
         if (!p) continue;
         const other = p.from && p.from.R[id] ? p.from : null, share = !other ? 0 : p.share == null ? 1 : Math.min(1, Math.max(0, p.share));
-        const factor = A === T.start ? p.bet : p.call, asIs = factor == null || Math.abs(factor - 1) < 1e-9;
-        if (asIs && share === 0) continue;
+        /* a floor on his calls goes by what the call puts at risk: floor where it is for all his chips (a
+           player all-in before him has as many or more), safe where he covers them (floor, if none is said) */
+        let top = 0;
+        for (let k = 0; k < T.n; k++) if ((A >> k) & 1 && T.st[k] > top) top = T.st[k];
+        const floor = A === T.start ? 0 : T.st[j] <= top + 1e-9 || p.safe == null ? +p.floor || 0 : +p.safe || 0;
+        const factor = A === T.start ? p.bet : p.call, asIs = (factor == null || Math.abs(factor - 1) < 1e-9) && !floor;
+        /* often: how often he moves in first with a hand of his range (the same hands, less often) */
+        const often = A === T.start && p.often != null ? Math.min(1, Math.max(0, +p.often)) : 1;
+        if (asIs && share === 0 && often === 1) continue;
         /* each solution's range is made wider or narrower by its own numbers (the two are in different
            money), and then the two are mixed */
-        const w = T.hold[j].w, shaped = (sol) => (asIs ? sol.R[id] : resize(sol.R[id], sol.D[id], factor, new Float64Array(NH), w));
+        const w = T.hold[j].w, shaped = (sol) => (asIs ? sol.R[id] : resize(sol.R[id], sol.D[id], factor == null ? 1 : factor, new Float64Array(NH), w, floor));
         const mine = share < 1 ? shaped(this) : null, theirs = share > 0 ? shaped(other) : null, R = new Float64Array(NH);
-        for (let h = 0; h < NH; h++) R[h] = !theirs ? mine[h] : !mine ? theirs[h] : (1 - share) * mine[h] + share * theirs[h];
+        for (let h = 0; h < NH; h++) R[h] = often * (!theirs ? mine[h] : !mine ? theirs[h] : (1 - share) * mine[h] + share * theirs[h]);
         copy.R[id] = R;
         copy.cp[id] = new Float64Array(NH); copy.eqv[id] = new Float64Array(NH); copy.hist[id] = new Float64Array(NH * K);
         copy.PW[id] = new Float64Array(NH);
