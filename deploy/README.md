@@ -97,13 +97,17 @@ stay in the browser that recorded them until the user downloads the file.
 name and password of its own (since 20 November 2026, set up from the Menlo
 Gaming session on the owner's PC). The folder on the server is
 `/opt/menlo-guide`; it is a copy, not a checkout. The copy there is commit
-a24960d (page 16 of the Spin & Gold page and page 2 of the Daily Hyper
-page, `hyper.html`; since 29 December 2026, 22:26 UTC); the one before it
+b9e7fba (page 17 of the Spin & Gold page and page 3 of the Daily Hyper
+page, `hyper.html`: Quick asks who is in the pot and the stacks, and the
+Table view is not served; since 30 December 2026, 20:06 UTC); the one
+before it (commit a24960d: page 16 and page 2 of the Daily Hyper page;
+live from 29 December 2026, 22:26 UTC) is kept beside it as
+`/opt/menlo-guide.old_20261230_200600` for a swap back. Earlier copies
+were kept the same way: the one with page 1 of the Daily Hyper page
 (commit 7eb5e2a: page 16 of the Spin & Gold page, with a row at its top
 that leads to the Daily Hyper page for GGPoker's Daily Hyper tournaments,
-which was new with it as its page 1; live from 29 December 2026, 20:46
-UTC) is kept beside it as `/opt/menlo-guide.old_20261229_222605` for a
-swap back. Earlier copies were kept the same way: page 15 (commit 979b0c3:
+which was new with it; live from 29 December 2026, 20:46 UTC) as
+`/opt/menlo-guide.old_20261229_222605`, page 15 (commit 979b0c3:
 page 14 with its words put right, so that a line of hands for the call of
 an all-in names its seat; live from 29 December 2026, 02:11 UTC) as
 `/opt/menlo-guide.old_20261229_204623`, page 14 (commit 505b9c5: a third view, the
@@ -154,7 +158,8 @@ To set it up again, or somewhere else:
    `hyper.css`, `coach.js`, `prize.js`, `deck.js`, `quick.js`,
    `review.js`). That page also reads `six/six.css`, `six/engine.js`,
    `six/coach.js`, `six/eq.js` and `six/three.js`, so the two pages go
-   up together.
+   up together. With page 17 it is 34: `six/spot.js`, the spot both
+   pages' Quick asks about, which the Daily Hyper page reads too.
 2. Put the second block of `deploy/Caddyfile.snippet` inside the site's
    block, with the hash from `caddy hash-password`, then
    `caddy validate --config /etc/caddy/Caddyfile` and `systemctl reload caddy`.
@@ -658,3 +663,63 @@ a stack of five characters (299.5) is cut in its box, where 125, 37.5 and
 where the plus puts none back, which page 1 does too and which is meant (a
 player taken off the table is out of the tournament; one who is added was
 moved to the table).
+
+Page 17 and page 3 of the Daily Hyper page were asked for together on 30
+December 2026 at 19:53 UTC: commit b9e7fba, 34 files, of which seven
+changed against the live copy (`index.html`, `six/six.js`, `six/six.css`,
+`six/review.js`, `hyper.html`, `hyper/hyper.js`, `hyper/review.js`) and
+one is new (`six/spot.js`). Both pages' Quick now asks who is in the pot
+(one or more all-ins, a raise with its size and its callers, players who
+only called, an all-in after the player's own raise) and the stacks (the
+player's own, one for all the others, or a player's own); a spot the
+tables do not hold is solved in the page. The Table view of both pages is
+not served (its code is in the files, off unless a page's own check turns
+it on), and each page's review file is new. Sent with it: the sha256 of
+each file, what was checked here and fourteen cases for a preview.
+Checked here on that folder: both pages through their own buttons (788
+and 298 checks); random taps on the pages as served and with the table
+view turned on; the Node tests of the solver, the coach, the spot, the
+quick tables and the two readers; and a swap back, with the live copy's
+own files on what the new pages keep in the browser and the new pages on
+what those then leave (22 checks).
+
+It went up on 30 December 2026 at 20:06:00 UTC, by that session's report,
+under the owner's standing word. What that session did first: a fresh
+clone of b9e7fba with all 34 hashes equal to the list (against the live
+copy: 26 the same, 7 changed, 1 new, none gone); `six/spot.js` read in
+full and the whole change of the seven files (no address of another
+site, no new browser call, the same store names, no file sets
+`MENLO_TABLE`; what is drawn from the store is checked first); then the
+new and the live folders side by side on one local address, 375 and 320
+wide. The fourteen cases came out as sent, one of them again through the
+page's own buttons. Of its own: the raiser tapped again, Next hand with a
+said stack, "I raised" and "Called", heads-up, lines a seat cannot have,
+the x100+ wheel, "Why? The numbers", a step to 11bb, a line of the Rules
+tab opening Quick at its spot, a reload. A store entry filled with
+markup and wrong types, an array, and broken JSON: the page opens on a
+spot it can have and draws none of it. With the live files: page 16
+opens on what page 17 keeps and answers; after page 16 writes, page 17
+takes its word; a game being recorded in page 16 is still being recorded
+after page 17 was used, and the table view's store entries are unchanged
+to the byte; the same both ways for the Daily Hyper pages. With three
+players in a raise and stacks of 3.5, 22 and 60 nothing runs off the side
+at either width. A solved spot took 0.4 to 1.5 seconds on the Spin & Gold
+page and about 2.5 on the Daily Hyper page on its laptop. Read back on
+`/opt/menlo-guide` nine seconds after the swap: 34 files, 34 of 34 hashes
+as in the commit, `const PAGE = 17` and `3`, `MENLO_TABLE` set nowhere.
+The copy with page 16 and page 2 is kept as
+`/opt/menlo-guide.old_20261230_200600`. From outside, signed out: 308 for
+`/poker`, 401 for the pages and their files; this session saw the 308 and
+the 401 (for `index.html`, `hyper.html`, `six/spot.js`, `six/six.js` and
+`hyper/hyper.js` with their marks) at 20:08 UTC. Caddy was not changed.
+Not checked by anybody: either page signed in on the live address, on a
+phone, or in Safari.
+
+That session made four remarks, none held back. The rules on stacks far
+apart show five paragraphs each where the request said four. With fewer
+players each player's said stack goes and the stack under All stays,
+which is meant: All belongs to no seat. Page 17 has no way to the games
+recorded with the pages before it (no card, no download): they stay in
+the browser untouched, and that session told the owner. And the note
+under the rules of thumb counts 723 decisions of 44 games beside a review
+of 46: the measurement was made on the 44.

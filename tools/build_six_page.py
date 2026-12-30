@@ -22,11 +22,10 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wg
 TITLE = "Menlo Six: Spin & Gold 6-max"
 # what the page is, for the Artifact's search: plain sentences, under 600 characters
 SEARCH = ("A poker study guide for six-player Spin & Gold sit and go games. You set the prize wheel, your cards, "
-          "your seat, every player's stack in big blinds and kind of player, and what happened before you; the "
-          "page works out the play (all-in, raise, call or fold) for that table with the prizes counted, and "
-          "shows the reason and a chart of all 169 hands. A quick tab reads push or fold off ready tables, a "
-          "rules tab has eight short rules and the player's own mistakes, a drill deals random spots, and "
-          "a game can be recorded hand by hand. A dark page with yellow accents: a push or fold and ICM "
+          "your seat, what happened before you, who is in the pot and the stacks in big blinds; the page gives "
+          "the play (all-in, raise, call or fold) with the prizes counted, off ready tables or worked out for "
+          "the table you describe, and shows the reason and a chart of all 169 hands. A rules tab has eight "
+          "short rules and the player's own mistakes. A dark page with yellow accents: a push or fold and ICM "
           "trainer.")
 STYLES = ("guide.css", "six/six.css")
 SCRIPTS = ("six/eq.js", "six/three.js", "six/engine.js", "six/coach.js", "six/spot.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.js")

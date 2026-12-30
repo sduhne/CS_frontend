@@ -21,12 +21,12 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:ital,wg
          "&family=Inter:wght@400;500;600;700&display=swap")
 TITLE = "Menlo Hyper: GGPoker Daily Hyper"
 # what the page is, for the Artifact's search: plain sentences, under 600 characters
-SEARCH = ("A poker study guide for GGPoker Daily Hyper tournaments: six-handed hyper-turbos with antes. A quick "
-          "view takes the stage of the tournament, your seat, the stack in play and your cards and reads push "
-          "or fold off ready tables. A table view takes every stack, the players left and the places paid and "
-          "works out the play for that table with the prizes counted, with the reason, a chart of all 169 "
-          "hands and a blinds clock. A rules view has short rules with their hands and the player's own "
-          "mistakes. A dark page with yellow accents: a push or fold and ICM trainer.")
+SEARCH = ("A poker study guide for GGPoker Daily Hyper tournaments: six-handed hyper-turbos with antes. You set "
+          "the stage of the tournament, your seat, your cards, what happened before you, who is in the pot and "
+          "the stacks; the page gives the play (all-in, raise, call or fold) with the prizes counted, off "
+          "ready tables or worked out for the table you describe, with the reason, a chart of all 169 hands "
+          "and a blinds clock. A rules view has short rules with their hands and the player's own mistakes. A "
+          "dark page with yellow accents: a push or fold and ICM trainer.")
 STYLES = ("guide.css", "six/six.css", "hyper/hyper.css")
 SCRIPTS = ("six/eq.js", "six/three.js", "hyper/deck.js", "six/engine.js", "six/coach.js", "six/spot.js", "hyper/prize.js", "hyper/coach.js",
            "hyper/quick.js", "hyper/review.js", "hyper/hyper.js")

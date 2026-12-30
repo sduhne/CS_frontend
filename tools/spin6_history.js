@@ -605,10 +605,11 @@ const noWheel = (g) => new Error(`tournament ${g.tournament}: the wheel is not k
    With how wide a solid player plays there (the solved game, with the prizes) and how wide a player who plays
    for chips (the same table solved for chips alone), and, where his cards were shown, whether they are in the
    one range and in the other.  Heads-up the two games are one game, and nothing is counted.
-   -> [{no, n, pos, stack, line, told, did, cards, near, solid: {width, plays, at}, chips: {width, plays, at}}]
+   -> [{no, n, pos, stack, line, told, did, cards, near, solid: {width, plays, at}, chips: {width, plays, at}, seat, stacks, from}]
       did: "IN" (all-in, or the call of one), "OUT" (a fold), "OTHER" (first in, a call or a small raise)
       near: at most two players had to go before the prizes
-      at: where in the range the cards lie that were shown, 0 its best hand and 1 its last (more: outside it) */
+      at: where in the range the cards lie that were shown, 0 its best hand and 1 its last (more: outside it)
+      seat, stacks: the table as the hand began, in the order of play; from: the seats all-in before him */
 function field(g, say) {
   if (!g.game) throw noWheel(g);
   const {E, C} = Games.coach(), paid = K.GAMES[g.game].prizes.length, out = [];
@@ -637,7 +638,8 @@ function field(g, say) {
         return {width, plays: x < 0 ? null : plays(x), at: x < 0 || width < 1e-9 ? null : (above + E.COMBOS[x] / 2652) / width};
       };
       out.push({no: i + 1, n: s.n, pos: s.pos, stack: s.stacks[s.seat], line: d.line, told: before(s, d), cards: s.hand, near: s.n <= paid + 2,
-                did: d.did === "FOLD" ? "OUT" : d.line === "open" && d.did !== "ALLIN" ? "OTHER" : "IN", solid: read(solid), chips: read(chips)});
+                did: d.did === "FOLD" ? "OUT" : d.line === "open" && d.did !== "ALLIN" ? "OTHER" : "IN", solid: read(solid), chips: read(chips),
+                seat: s.seat, stacks: s.stacks.slice(), from: d.line === "allin" ? d.who.slice() : null});
     }
     if (say) say(`${i + 1} of ${g.hands.length} hands`);
   });
