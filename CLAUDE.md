@@ -412,8 +412,9 @@ word.
 
 ```bash
 node tools/hyper_test.js                          # the solver with antes, the prize model, the coach (40 seconds; tests/test_hyper.py runs it)
-NODE_PATH=$(npm root -g) node tools/hyper_page_check.js   # the page through its own buttons in headless Chromium (three minutes; --table, --quick, --rules: one part alone)
-NODE_PATH=$(npm root -g) node tools/hyper_page_fuzz.js 3 400   # ... and by random taps, the answers asked again of the coach along the way (a seed, the number of taps; two minutes)
+NODE_PATH=$(npm root -g) node tools/hyper_page_check.js   # the page through its own buttons in headless Chromium (six minutes; --table, --quick, --rules: one part alone; the table view's part turns that view on)
+NODE_PATH=$(npm root -g) node tools/hyper_page_fuzz.js 3 400   # ... and by random taps on the page as it is served, the answers asked again of the coach along the way (a seed, the number of taps; --table: with the table view on)
+node tools/quick_spot_test.js                     # the spot both pages' Quick asks about (who is in, the stacks, which spots the tables have): guide/six/spot.js (tests/test_six.py runs it)
 node tools/build_hyper_quick.js --work DIR --shard 1/4   # the quick view's tables: the coach asked at equal stacks (four shards, five minutes on four processors)
 node tools/build_hyper_quick.js --work DIR --write       # ... put together -> guide/hyper/quick.js (needed after any change to the coach's answers at 25bb or less)
 node tools/build_hyper_quick.js --check 30               # ... a sample asked again of the coach as it answers today (tests/test_hyper.py runs it)
@@ -436,12 +437,21 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   Not known: places paid, the prizes, when registration closes, and whether the 8-Max specials and the bounty
   hypers are built the same. The page takes 15% paid and a ladder of its own make. Say which of the two a
   fact is when the user asks how sure it is.
-- **Three views.** Quick (where the page opens): stage of the tournament, players at the table, seat, the
-  stack in play, cards, what happened; the play read off tables made beforehand, every player taken to have
-  the stack in play. Table: every stack of two to nine players, each player's kind, and the tournament (a
-  stage button, or players left, places paid, entries and average stack typed from the lobby); solved in the
-  page. Rules: nine rules whose lines of hands are read off the quick tables, and "Your mistakes" from
-  `guide/hyper/review.js` (empty until the first review).
+- **Two views since page 3: Quick and Rules** (asked on 30 December 2026: "lets focus only on those 2 modes of
+  the guide (only quick), lets make them more robust, more options regarding stacks (who send, how many
+  buyers, etc...)", and then "scratch the table tab of both guides; lets just only focus on the "quick" tab
+  for both, and make it super robust").
+  - Quick asks the stage, the players at the table (three to six; two at a final table), the seat, the cards,
+    what happened and who did it, the user's stack and the others'. "Quick with the stacks said", in the Spin
+    & Gold section, has the controls, how a spot is answered and what saying the stacks was measured to be
+    worth: it is one design for both pages (`guide/six/spot.js`).
+  - Rules: nine rules whose lines of hands are read off the quick tables, and "Your mistakes" from
+    `guide/hyper/review.js` ("The first review", below).
+  - The Table view is not served any more, and with it went the lobby's typed numbers (players left, places
+    paid, entries, average stack), the kinds of single players, "Blinds up" and tables of seven to nine. The
+    stage buttons stand for a field of 1,000 with 150 paid. Its code is still in `hyper.js`, off unless
+    `window.MENLO_TABLE` is set before the page loads, which only the page's own checks do (`TABLE_VIEW`).
+    The user was told what went with the tab. If they miss a part of it, offer that part in Quick's style.
 - **What the stage does**, which is the thing to teach. The same spot is another play as the money nears:
   the big blind with 10bb calls a button all-in with 26 hands in 100 early, 17 near the money, 9 on the
   bubble, 19 in the money and 8 at a final table of six. And folding is dear: a round of the table costs
@@ -472,21 +482,54 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   - Then write `guide/hyper/review.js` from it (the shape is in the file; words only: hands, stacks, how
     often, % of a buy-in; `tests/test_hyper.py` fails on a number, a day, an amount or a player's code), and
     give the page a new number (`PAGE` in `hyper.js`, the `?v=` marks in `hyper.html`).
-- **Ask the user once** for a picture of a lobby: the prize table (places paid, the prizes), when late
-  registration closes, the table size. And which event it was (buy-in, bounty or not, 6-Max or 8-Max): a
-  bounty hyper is another game, and the page counts no bounties.
-- **When an answer looks wrong**, ask for the line over the chart and the words in the slab's corner, and
-  ask the coach with the `node -e` line above (`line`: open, allin with `from`, raise with `from` and `size`,
-  limp with `limpers`, re_allin; no `tour`: chips). For the quick view every stack is the stack in play and
-  the tournament is `G.stageTour(stage, players)`. If Node says the same, the cause is in the solver or the
-  coach; if not, in `guide/hyper/hyper.js`, or `guide/hyper/quick.js` is stale (`--check`).
+- **The first review** (30 December 2026: the user's first two Daily Hypers, at small buy-ins; three entries,
+  101 hands; the summary of the first, none yet of the second; the playbook, "The first review").
+  - The reader stopped at no line: the user's client writes the lines of the two sample tournaments.
+  - The first: about 1,500 entries and a place in the money, a little past the hundredth (the summary).
+    Taken: 15 places in 100 paid, and about half of the entries alive at the close of registration. 71
+    decisions asked, 66 the page's play, 1 as good, 4 another. One priced: A5s on the button with 19bb, a
+    call of a hijack all-in of about 8bb, early (a fold by 0.50bb against unknown players, 0.36 against
+    solid ones, 0.84 against players for chips: 8% of a buy-in). Three small raises where the page moves
+    all-in for the shorter stacks behind (A9o, Q5s, ATo): not priced.
+  - The second, two entries, no summary (1,000 entries taken): 29 decisions asked, 26 the page's play, 3 as
+    good, none another. Both entries ended on the page's play.
+  - Together 100 decisions, 92 the page's play; first in with under 13bb 14 of 14, facing an all-in 22 of
+    23, in the money 22 of 22. What the user was told: two tournaments say little, and nothing is read
+    into one place in the money.
+  - One real prize beside the stand-in ladder: that place paid 0.95 of what the ladder gives it with 15 in
+    100 paid. So at least that many places were paid; the top prizes still want a lobby.
+  - `field`, the user's two tournaments (195 spots) and with the two samples (407): 35 calls of an all-in
+    where solid players would have made 33.1 and players for chips 46.8; 53 first all-ins where the solved
+    game has 84.4 (0.63 times as often). Far too few to move Unknown.
+  - A player the coach's line cannot hold (a third player in the pot): the reader asks the spot with that
+    player and without. Both the same play: priced by the smaller figure. Not the same: not priced, and the
+    play counts as fine.
+  - The files are in the scratchpad, never in the repository. The second tournament's summary is still
+    wanted (its entries, the place).
+- **A lobby picture** (the prize table with the places paid, when late registration closes) was asked for
+  once and has not come: do not ask again unless the user raises it. Known from their files: the hourly
+  Daily Hyper at small buy-ins, 6-max, no bounty. A bounty hyper is another game, and the page counts no
+  bounties.
+- **When an answer looks wrong**, ask for the line over the chart (seat, players, stacks, what happened) and
+  the words in the slab's corner, and ask the coach with the `node -e` line above (`line`: open, allin with
+  `from`, raise with `from` and `size`, limp with `limpers`, re_allin; no `tour`: chips). The stacks are the
+  ones that were said: the user's own, each tapped player's, the stack under All for the rest (the user's
+  own where none was said); the tournament is `G.stageTour(stage, players)`. `SP.query` in
+  `guide/six/spot.js` makes the coach's question from a spot. If Node says the same, the cause is in the
+  solver or the coach; if not, in `guide/hyper/hyper.js` or `guide/six/spot.js`, or `guide/hyper/quick.js`
+  is stale (`--check`).
 - **Checked**: the solver against the exact one with antes and prizes (17 tables, at most 0.002bb a
   decision), against the exact short-stack tables, the prize model against every order of finish and against
-  `poker_coach/icm.py`; the page through its own buttons (208 checks) and by random taps; the reader on 208
-  real hands and by 15 tests on two tournaments made by hand. Numbers in the playbook.
+  `poker_coach/icm.py`; the page through its own buttons (298 checks: the page as it is served, Quick's
+  spots against the coach at the table the taps describe, the rules' sentences on stacks and the review's
+  hands against the coach; the table view's part with that view turned on) and by random taps; a swap back
+  with the live page's own files on what page 3 keeps; the reader on 208 real hands, on the user's 101,
+  and by 15 tests on two tournaments made by hand. Numbers in the playbook.
 - **On the site.** The page is `hyper.html` in the folder menlo.bet/poker serves: menlo.bet/poker/hyper.html,
   behind the same login; the row at the top of the Spin & Gold page leads to it, and the foot of the page
   gives its number.
+  - Page 3 (Quick with the stacks said, the Table view not served, the first review) is made and checked
+    here. Until the Menlo Gaming session reports it live, the site has page 2.
   - Page 2 (commit a24960d: page 1 with the two faults below put right; three files change, `hyper.html`,
     `hyper/hyper.js` and `hyper/hyper.css`; no answer changes) is live there since 29 December 2026,
     22:26 UTC, by the Menlo Gaming session's report. It was asked for at 22:14 UTC, with the hashes of
@@ -530,8 +573,8 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
 - **Limits.** Places paid and the prizes are guesses until a lobby is seen. The prize model knows this hand
   only, and nothing is counted for the blinds to come. Unknown's share is another game's. First in with 9 to
   12bb is all-in or fold and the small raise starts at 13, so a seat plays more hands with 15bb than with 12.
-  Deeper than 25bb is by rule; nothing after the flop. The quick view knows one stack and tables of three to
-  six. A review's players left are reckoned, not read. Bounty hypers and 8-Max specials are not covered.
+  Deeper than 25bb is by rule; nothing after the flop. Quick knows the stacks that were said (with none said,
+  every player has the user's own), tables of three to six, and the stage buttons in place of a lobby's numbers. A review's players left are reckoned, not read. Bounty hypers and 8-Max specials are not covered.
   Nothing was measured against results: do not quote a win rate; an even player loses the 8% fee. Checked in
   headless Chromium on Linux only. Say so.
 - **Daily Hyper or Spin & Gold** (asked on 30 December 2026: which is better for them, for the pages, and
@@ -571,8 +614,8 @@ numbers and what they were checked against.
 
 ```bash
 node tools/spin6_test.js                         # the solver's and the coach's tests (tests/test_six.py runs it)
-NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright; nine minutes; --rules, --quick, --page13, --levels, --third: one part alone)
-NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js 7 400   # ... and by random taps while games are recorded, the quick tab and the rules tab among them (a seed, the number of taps; four minutes)
+NODE_PATH=$(npm root -g) node tools/spin6_page_check.js   # the page through its own buttons in headless Chromium (needs Playwright; thirteen minutes; --rules, --quick, --page13, --levels, --third: one part alone; all but the quick tab's and the rules' parts turn the table view on)
+NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js 7 400   # ... and by random taps on the page as it is served, Quick and Rules (a seed, the number of taps; the word table after them: the table view too, while games are recorded; two: in two windows)
 node tools/build_spin6_quick.js --work DIR --shard 1/4   # the quick tab's tables: the coach asked at equal stacks (four shards, twenty minutes on four processors)
 node tools/build_spin6_quick.js --work DIR --write       # ... put together -> guide/six/quick.js (needed after any change to the coach's answers)
 node tools/build_spin6_quick.js --check 40               # ... a sample of the tables asked again of the coach as it answers today (tests/test_six.py runs it)
@@ -822,9 +865,52 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     all-ins over a raise with middling hands); Near the money (one more player out means a prize: their
     short-stack all-ins); Small blind, heads-up (where they are too tight). Point the user to "An all-in"
     and "A raise" first: those two were the costliest.
-- **The quick tab** (asked on 28 December 2026: "a new tab for a very quick guide, very easy to input and
-  use and very very quick, with general rule of thumbs, ask for my cards, and only the other super relevant
-  info, to see if i push all-in"; the playbook has a section of that name).
+- **Quick with the stacks said** (page 17, and page 3 of the Daily Hyper page; the requests of 30 December
+  2026 are quoted in the Daily Hyper section). Since then the page is served with Quick and Rules alone. The
+  playbook has a section of this name.
+  - What it asks, one tap each: what happened (Nobody in, All-in, Raise, Called, I raised); who did it (every
+    seat that can; more than one can be lit: two all-ins, a raise with callers, several players who only
+    called; in a raise the first seat tapped is the raiser, and a caller can sit before the raiser); the
+    size of a raise (2, 2.5, 3, 4bb+); the user's stack (1 to 60bb, with a minus and a plus); and under "The
+    others" a stack for the other players: "All" for all of them, or a player's own chip (a player who is
+    in the pot is asked first). "Stack in play" is gone: the user had asked to have it explained.
+  - How it answers. A spot the tables have (every stack said the same and on the tables' grid; nobody in,
+    one all-in, one raise to 2bb, or a raise of any size that commits the raiser) is read off them at once,
+    with a button "Why? The numbers". Every other spot is solved in the page for the stacks that were said,
+    as the Table view did: a bar, then the play, its number and the chart, about a second.
+  - "Who send, how many buyers" was read as: who moved in or raised, and how many called. The user was told
+    that reading as an assumption.
+  - What saying the stacks is worth, on the user's own decisions against the coach at the exact table, in %
+    of a buy-in given up. Spin & Gold (723 decisions of 44 games, a game): the old Quick at the stack in
+    play 2.3; the user's own stack alone 4.6; with the stacks of the players in the pot 2.0; with one stack
+    for all the others as well 0.4; every stack 0.1. Daily Hyper (276 decisions of three tournaments, a
+    tournament): 13.7, 85.5, 8.2, 3.5 and 1.8. So tell the user: say the stack of whoever is in the pot,
+    and under All the others' when they are far from yours. With nothing said the answer is worse than the
+    old Quick's.
+  - What went with the Table view on this page: the drill, the recorder with its card of recorded games,
+    "Blinds up", the kinds of single players (Quick has Unknown and Folds for the prizes), the wheel's
+    starting stacks. Games recorded before stay in the browser's store, neither read nor touched. The
+    user was told, with the offer to bring the drill back in Quick's style. Everything in this section
+    about the table view, the drill and recording a game describes pages up to 16; the code is still in
+    `six.js`, off unless `window.MENLO_TABLE` is set before the page loads (`TABLE_VIEW`; the page's own
+    checks set it). `spin6_games.js` and `spin6_history.js` are untouched: a review needs neither view.
+  - The rules tab's buttons to the drill are not shown; rule 8 now says what covering does, in numbers the
+    page's check holds to the coach (the small blind of four with 17bb against 9, 7 and 5: 7 hands in 10,
+    with 10bb each 4 in 10; the big blind that covers calls an all-in of 2bb with any two cards).
+  - Kept in the browser under the same names (`menlo.six.quick.v1`, `menlo.hyper.quick.v1`), with who is
+    in, the stacks and the size beside what was there. The page before reads only its own words of it (the
+    seat that came first, the nearest stack it has), and the new page reads what the page before leaves:
+    a swap back loses nothing.
+  - When an answer of Quick looks wrong: the line over the chart names the seat, the players, every stack
+    that was said and what happened. Ask the coach with those stacks (`SP.query` in `guide/six/spot.js`
+    makes the question; the `node -e` line at the head of this section is the same thing by hand).
+  - Limits: a raise over 4bb is read as 4bb; a re-raise, or a raise after the user's own call, has no line;
+    stacks are a grid (halves to 5bb, ones to 20, then 22 to 60); a spot read off the tables marks no close
+    hand until "Why?" is tapped. It is a chart to learn from, typed by hand, as before: "It is a chart".
+- **The quick tab** as it was up to page 16 (asked on 28 December 2026: "a new tab for a very quick guide,
+  very easy to input and use and very very quick, with general rule of thumbs, ask for my cards, and only
+  the other super relevant info, to see if i push all-in"; the playbook has a section of that name). Its
+  tables, its rules of thumb and its chart are page 17's too; what it asked is the point above.
   - What it is: the page's second view ("Quick", beside "Table"). It asks for the cards, what happened
     before (nobody in, an all-in, a raise; from which seat where more than one can be meant), the seat,
     the stack in play (2 to 20bb+, ten buttons), players left, the table (Unknown, or Folds for the
@@ -881,16 +967,18 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
     and the small blind (AQs calls there), kings or better with three left: the coach asked directly,
     by the page's check at every run. Q9o, QJo and KTo are named as folds over a raise (the user's own
     hands): no x4 or x6 table of unknown players has them as an all-in with 8bb or more.
-  - The mistakes are `guide/six/review.js`, written by hand from the fourth review (all 44 games):
-    calling an all-in with a weak hand (13 calls that are folds in 147, 3.5% of a buy-in a game at any
-    table); all-in over a raise with a middling hand (18 in 85, the page 4; 1.3%); weak hands all-in
-    when short (35 hands the page folds at an unknown table, 7 at a table that folds; 4.7% and under
-    1%: marked "depends on the table"); all-in with a small ace or king and 13bb or more (0.6%); too
-    tight in the small blind and heads-up (0.6%). Each has what to do in one line (`short`) and at
-    length (`fix`). With them the counts (44 games, 723 decisions, 561
-    the page's play, 11.6% of a buy-in a game given up, 7.5% against tables that fold) and the raiser's
-    calls (22 of 44), which rule 5 quotes. The page shows what the file says and adds nothing; without
-    the file the tab has the rules alone.
+  - The mistakes are `guide/six/review.js`, written by hand from the fifth review (all 46 games):
+    calling an all-in with a weak hand (14 calls that are folds in 170, 3.5% of a buy-in a game at any
+    table); all-in over a raise with a middling hand (20 in 93, the page 6; 1.2%); weak hands all-in
+    when short (36 hands the page folds at an unknown table, 7 at a table that folds; 4.5% and under
+    1%: marked "depends on the table"); folding when you have the chips (new with page 17, marked "the
+    stacks decide": the small blind first in 52 hands of 94 where the page plays 57, and 70 at a table
+    that folds; six folds that are calls of a much shorter stack's all-in; 1.4%); all-in with a small
+    ace or king and 13bb or more (36 in 179; 0.6%). Each has what to do in one line (`short`) and at
+    length (`fix`). With them the counts (46 games, 803 decisions, 630 the page's play, 11.8% of a
+    buy-in a game given up, 8.3% against tables that fold) and the raiser's calls (23 of 49), which
+    rule 5 quotes. The page shows what the file says and adds nothing; without the file the tab has
+    the rules alone.
   - After every review of hand histories, write `guide/six/review.js` again from it, and give the page
     a new number so that browsers ask for the files. Words only: hands, stacks, how often, % of a
     buy-in. The repository is public: no game's or hand's number, no day, no amount, no player's code
@@ -1010,7 +1098,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
       two the hands shown fit.
     - `field` reads the ranges of the solved game itself: what the coach counts for the blinds to come
       is for the player it answers, and is left out of the count.
-    - Tell the user that every session's zip is worth sending: the count is of two days.
+    - With the two games of 30 December (46 games, 1,535 spots, 230 players): 124 calls of an all-in
+      where solid players would have made 117.5 and players for chips 189.2; 202 first all-ins where the
+      solved game has 321.2 (0.63 times as often). The weighing was not made again; nothing moves.
+    - Tell the user that every session's zip is worth sending: the count is of three days.
   - The repository is public on GitHub (checked on 28 December 2026), and GGPoker's own files carry
     tournament numbers, amounts, dates and the other players' codes. Put none of them into it as they
     came: keep them in the session's scratchpad and say so to the user. The reader's tests run on copies
@@ -1122,6 +1213,35 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
       kicker, also against two all-ins; moves in over a raise with Q9o, QJo and small pairs; moves in
       first with any ace at 13bb or more; too tight in the small blind; heads-up folds to all-ins that
       are calls. New: they play three or four tables at once.
+  - The fifth review (30 December 2026: two more games, 88 hands; with them 46 games, 864 hands; the
+    playbook, "The fifth review"). The user had written: "i just played and won a very large spin and
+    gold ... the quick tab seems to work very well ... there where a couple of hands that i went against
+    the advice and turned out to be a good decision".
+    - The two games: an x4 game, third without a prize (25 decisions, 22 the page's play, the three others
+      small); an x20 game won, 62 hands (55 decisions: 47 the page's play, 3 as good, 5 another).
+    - "Against the advice" was against the old Quick, which knew one stack. Priced at the table as it
+      was, the user went against it five times. Two were right, and for the stacks: AJo in the small
+      blind with 20bb, a call of a cutoff all-in of 9bb (the old Quick: fold; the table: a call by
+      0.35bb; it lost to AQo), and ATo all-in on the button of four with 13bb, covering 5, 3 and 8bb
+      (fold; all-in by 0.28bb; it won against JJ). Two were coin flips (66 all-in with 18bb where the
+      page raises; 77 all-in from the cutoff of five with 11bb). One was a small fold by the numbers
+      that the cards rewarded: AQo on the button with 15bb, a call of an all-in from a cutoff who
+      covered (a fold by 0.31bb against unknown players, close against solid ones; it won against A9o).
+    - The same stacks cost three folds the old Quick showed: J7o in the small blind of four with 17bb
+      against a big blind of 5bb (an all-in; 10.6% of a buy-in), Q4s in the big blind of three against a
+      button all-in of 2.7bb (a call; 7.6%), 55 from the cutoff of four with 16bb (an all-in; 2.1%).
+      With the stacks said the new Quick has all five plays.
+    - What the user was told: which of the five the numbers back and which were the cards; that a hand
+      that won does not show the play was right; that the two right ones are what Quick now answers
+      once the other player's stack is tapped.
+    - All 46 games: 803 decisions asked, 630 the page's play against unknown players; in where it folds
+      124 times, out where it plays 49 times; 11.8% of a buy-in a game given up (8.3% against solid
+      players, 25.0% against players for chips). First in with three players or more 169 times in 430;
+      the answer for solid players 192 times, for unknown players 120.
+    - The result: 45 finished games, 14 firsts and 3 seconds, 63.5 buy-ins back for 45: +0.41 a game,
+      give or take 0.36. The two x20 games won are 20 of the 63.5; the other 43 games gave back 43.5.
+    - The user's style holds; new in the count: folds in the big blind against all-ins of 2 or 3bb, and
+      in the small blind with a covering stack.
   - Tried in headless Chromium, and "Download the file" once by the user on the live page (their own
     browser; the device was not said): the file came whole. If it does nothing on the user's phone, "Copy it"
     and a paste here is the way; if the page says the browser is not keeping the record, the file has to
@@ -1147,12 +1267,12 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   three to six players, about a thousandth of a big blind a decision at most (the small blind first in
   moves in with 5 to 8 points more hands than the exact solver, hands worth a few hundredths of a big
   blind either way, which the chart marks close); the page through its own
-  buttons in a browser (`tools/spin6_page_check.js`, 707 checks, twenty-one of them all 169 answers against the
+  buttons in a browser (`tools/spin6_page_check.js`, 788 checks, twenty-one of them all 169 answers against the
   coach asked directly, fifteen more the quick tab's chart against the coach at equal stacks, and the
   rules tab's 18 lines of hands and what its rules say in words against the coach; two games
   are recorded through the buttons, and every answer in their file is asked again in Node; `--third`,
   `--levels`, `--page13`, `--quick` and `--rules` run the recorder's later checks, the blinds', page 13's
-  (108), the quick tab's (137) and the rules tab's (69) alone) and by
+  (108), the quick tab's (215: with page 17 who is in and the stacks, each solved spot's chart against the coach at the table the taps describe, and the page as it is served) and the rules tab's (72) alone; the table view, the drill and the recorder are checked with that view turned on) and by
   random taps while games are recorded, the quick tab and the rules tab among them
   (`tools/spin6_page_fuzz.js`; the playbook has the runs); the quick tab's tables by a sample asked again of the coach in the tests; the simulator
   by its own check (its hand evaluator against a slow one, dealt
@@ -1170,9 +1290,10 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   Small raises and calls are rules on top of the solved game, not solved, and nothing after the flop. The
   kinds of player are assumptions (fixed multiples of the solved ranges, the ranges of the game for chips,
   or a mix of the two), and so is the three in ten of Unknown: it was chosen from simulated games of two
-  wheels, and the count of the other players in 44 games holds it without pinning it down. The quick tab
-  knows one stack: it is the table view's answer at equal stacks, 19 times in 20 the table view's play on
-  the user's own decisions and furthest off where stacks are far apart. The rules tab knows one table
+  wheels, and the count of the other players in 44 games holds it without pinning it down. Quick knows
+  the stacks that were said: with none said every player has the user's own, which on the user's decisions
+  gave up twice what the old stack in play did (4.6% of a buy-in a game for 2.3%); with the pot's stacks and
+  one for the others 0.4%. The rules tab knows one table
   (x4, unknown players, 10bb in play), and its mistakes are 44 games priced by the page's own numbers. Whole games
   were simulated only in a model in which every player moves all-in or folds and holds exactly the ranges
   of a kind; nothing was measured against results: do not quote a win rate, and do not give the
@@ -1203,6 +1324,9 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   to learn the ranges from (the whole range, the widths by seat and stack, the rules), and described to
   the user as that. It changes nothing in this point.
 - **On the site.** The folder `guide/` is what menlo.bet/poker serves (`deploy/README.md`).
+  - Page 17 (Quick with the stacks said, the Table view not served, the fifth review; 34 files with
+    `six/spot.js`) is made and checked here. Until the Menlo Gaming session reports it live, the site has
+    page 16.
   - Page 16 (commit 7eb5e2a; 33 files: page 15's 25, four of them changed, `index.html`, `six/six.js`,
     `six/six.css` and `six/engine.js`, and eight new, `hyper.html` and the seven files of `hyper/`) is
     live there since 29 December 2026, 20:46 UTC, by the Menlo Gaming session's report. It was asked
@@ -1957,7 +2081,7 @@ python3 -m poker_coach quick --hand A5o --pos BB --spin --stacks "BTN=9,SB=4,BB=
 - Tests: `python3 -m unittest discover -s tests` (about 800 tests, eight
   minutes, and eight more where Playwright is installed: the six-player
   page's browser check; `tests/test_six.py` needs Node for the six-player
-  solver's tests, the quick tab's tables and the hand-history reader's, and
+  solver's tests, the Quick views' spot, the quick tab's tables and the hand-history reader's, and
   skips them without it; `tests/test_hyper.py` is the Daily Hyper page's:
   five minutes more with Node, and three with Playwright for its browser
   check; the live reader's tests need

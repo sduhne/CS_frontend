@@ -29,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GUIDE = os.path.join(ROOT, "guide")
 sys.path.insert(0, ROOT)
 
-SCRIPTS = ("six/eq.js", "six/three.js", "hyper/deck.js", "six/engine.js", "six/coach.js", "hyper/prize.js", "hyper/coach.js",
+SCRIPTS = ("six/eq.js", "six/three.js", "hyper/deck.js", "six/engine.js", "six/coach.js", "six/spot.js", "hyper/prize.js", "hyper/coach.js",
            "hyper/quick.js", "hyper/review.js", "hyper/hyper.js")
 OWN = ("hyper/deck.js", "hyper/prize.js", "hyper/coach.js", "hyper/quick.js", "hyper/review.js", "hyper/hyper.js", "hyper/hyper.css")
 
@@ -81,7 +81,7 @@ class Page(unittest.TestCase):
         for name in OWN:
             self.assertIn(f'"{name}?v={page}"', html, name)
         six = re.search(r"const PAGE = (\d+);", self.read("six/six.js")).group(1)
-        for name in ("six/six.css", "six/engine.js", "six/coach.js"):
+        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/spot.js"):
             self.assertIn(f'"{name}?v={six}"', html, name)
 
     def test_the_two_pages_link_to_each_other(self):
@@ -119,6 +119,24 @@ class Page(unittest.TestCase):
                      '"stages":["early","near","bubble","money","final"]', '"ante":0.125'):
             self.assertIn(part, quick, part)
         self.assertLess(len(quick), 400_000)                         # a page's worth, not a table for every stack of every player
+
+    def test_the_quick_view_knows_who_is_in_and_the_stacks(self):
+        """A spot of the quick view is who is in the pot and which stacks were said (six/spot.js, shared with
+        the Spin & Gold page).  The tables answer a spot they have; any other is solved in the page."""
+        page = self.read("hyper/hyper.js")
+        self.assertIn("window.QuickSpot", page)
+        for part in ("SP.tabled(q, QOPT)", "tableOf(st).ask(queryOf(st))", "data-qwho", "data-qpad", "data-qstack", "data-qstep"):
+            self.assertIn(part, page, part)
+
+    def test_the_page_is_served_without_the_table_view(self):
+        """The table view is no longer offered: the page has the quick view and the rules.  Its code is still
+        there for the page's own checks, behind a word no page sets."""
+        page, html = self.read("hyper/hyper.js"), self.read("hyper.html")
+        self.assertIn("const TABLE_VIEW = !!window.MENLO_TABLE;", page)
+        self.assertNotIn("MENLO_TABLE", html)
+        with open(os.path.join(ROOT, "tools", "build_hyper_page.py"), encoding="utf-8") as fh:
+            self.assertNotIn("MENLO_TABLE", fh.read())
+        self.assertIn('TABLE_VIEW && quick.view === "full" ? "full" : "quick"', page)
 
     def test_the_review_holds_words_and_nothing_of_a_tournament(self):
         """The repository is public.  What a review found is written in words: hands and stacks, how often, what

@@ -1,5 +1,10 @@
-// Random taps on the Spin & Gold 6-max page while games are recorded, in a headless browser:
-//     NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js [seed] [taps] [page.html] [two]
+// Random taps on the Spin & Gold 6-max page, in a headless browser:
+//     NODE_PATH=$(npm root -g) node tools/spin6_page_fuzz.js [seed] [taps] [page.html] [two] [table]
+// The page as it is served has the quick tab and the rules: the taps go to those two (who is in the pot, whose
+// stack, which stack, the cards, Next hand, the keys, a reload), the spot is held to its rules after every tap,
+// and every so often the chart on the page is asked again of the coach in Node, for the table the taps
+// describe.  With "table" the page is opened with the table view as well (it no longer offers it; its own
+// checks still bring it back), and games are recorded there while the taps fall, as described next.
 // tools/spin6_page_check.js walks the page along a written path; this one taps at random (cards, what happened,
 // stacks, kinds of player, players out, the wheel, Reset and Undo, Next hand before the answer is there, Take
 // back, Finish and a place, a reload in the middle, kept games opened and deleted) and after every tap holds
@@ -22,8 +27,57 @@ const { chromium } = require("playwright");
 const ROOT = path.join(__dirname, "..");
 const Record = require(path.join(ROOT, "guide/six/record.js")), Coach = require(path.join(ROOT, "guide/six/coach.js")), Games = require(path.join(ROOT, "tools/spin6_games.js"));
 const KNOWN = {kinds: Object.keys(Coach.PROFILES), wheels: Object.keys(Coach.GAMES)};
-const seed0 = +(process.argv[2] || 1), TAPS = +(process.argv[3] || 400), FILE = process.argv[4] && process.argv[4] !== "two" ? process.argv[4] : path.join(ROOT, "guide/index.html");
-const TWO = process.argv.slice(4).includes("two");
+const WORDS = ["two", "table"];
+const seed0 = +(process.argv[2] || 1), TAPS = +(process.argv[3] || 400), FILE = process.argv[4] && !WORDS.includes(process.argv[4]) ? process.argv[4] : path.join(ROOT, "guide/index.html");
+const TWO = process.argv.slice(4).includes("two"), TABLE = process.argv.slice(4).includes("table");
+const Spin6 = require(path.join(ROOT, "guide/six/engine.js")), SP = require(path.join(ROOT, "guide/six/spot.js")), QK = require(path.join(ROOT, "guide/six/quick.js"));
+const E = Spin6.create(require(path.join(ROOT, "guide/six/eq.js")), require(path.join(ROOT, "guide/six/three.js"))), C = Coach.create(E);
+const CLS = {FOLD: "f", CHECK: "k", CALL: "c", LIMP: "c", RAISE: "r", RAISE_CALL: "rc", ALLIN: "j"};
+/* The coach asked about the table the quick tab's choices describe.  The table is worked out here, not by the
+   page's code: your stack; a player's own where it was said; every other player's where that was; otherwise
+   yours.  A raise of two fifths of the raiser's chips or more is his all-in. */
+function directQuick(x) {
+  const kind = x.n === 2 || x.kind === "std" ? null : Coach.PROFILES.unknown;
+  const stacks = Array.from({length: x.n}, (_, k) => (k === x.seat ? x.stack : x.their[k] != null ? x.their[k] : x.rest != null ? x.rest : x.stack));
+  const who = x.who.slice(), sorted = who.slice().sort((a, b) => a - b);
+  let behind = 0;
+  for (let k = x.seat + 1; k < x.n; k++) behind = Math.max(behind, stacks[k]);
+  const deep = Math.min(x.stack, behind) >= 25, own = x.n > 2 && x.seat === x.n - 2 ? (deep ? 3 : 2.5) : deep ? 2.2 : 2;
+  const ask = x.line === "open" ? {line: "open"}
+    : x.line === "allin" ? {line: "allin", from: sorted}
+    : x.line === "raise" ? (x.size >= 0.4 * stacks[who[0]] ? {line: "allin", from: sorted} : {line: "raise", from: who, size: x.size})
+    : x.line === "limp" ? {line: "limp", limpers: sorted}
+    : {line: "re_allin", from: sorted, size: own};
+  const a = C.table({stacks, prizes: Coach.GAMES[x.game].prizes, profiles: Array.from({length: x.n}, (_, j) => (j === x.seat ? null : kind))}).ask(Object.assign({hero: x.seat}, ask));
+  while (!a.step(1000)) { /* until it is solved */ }
+  return a.answer();
+}
+/* what a spot of the quick tab has to be, whatever was tapped */
+function soundQuick(q) {
+  const bad = [];
+  if (!Coach.GAMES[q.game]) bad.push("wheel " + q.game);
+  if (!(q.n >= 2 && q.n <= 6)) bad.push("players " + q.n);
+  if (!(q.seat >= 0 && q.seat < q.n)) bad.push("seat " + q.seat);
+  if (!SP.LADDER.includes(q.stack)) bad.push("stack " + q.stack);
+  if (!["open", "allin", "raise", "limp", "mine"].includes(q.line)) bad.push("line " + q.line);
+  if (!Array.isArray(q.who) || new Set(q.who).size !== q.who.length) bad.push("who " + JSON.stringify(q.who));
+  else {
+    const before = ["allin", "raise", "limp"].includes(q.line);
+    if (q.line === "open" && (q.who.length || q.seat === q.n - 1)) bad.push(`nobody in, with ${JSON.stringify(q.who)} named in seat ${q.seat} of ${q.n}`);
+    if (before && q.seat === 0) bad.push("somebody in before the first seat");
+    if (q.line === "mine" && q.seat === q.n - 1) bad.push("the big blind's raise with nobody behind");
+    for (const k of q.who) if (!(before ? k >= 0 && k < q.seat : q.line === "mine" ? k > q.seat && k < q.n : false)) bad.push(`the line ${q.line} names seat ${k} from seat ${q.seat} of ${q.n}`);
+    if (q.line !== "raise" && q.who.some((k, i) => i && k < q.who[i - 1])) bad.push("seats out of the order of play: " + q.who);
+    if (q.line === "raise" && q.who.slice(1).some((k, i, a) => i && k < a[i - 1])) bad.push("callers out of the order of play: " + q.who);
+    if (q.from !== (q.who.length ? q.who[0] : null)) bad.push(`from ${q.from} beside who ${q.who}`);
+  }
+  for (const k of Object.keys(q.their || {})) if (!(+k >= 0 && +k < q.n && +k !== q.seat && SP.LADDER.includes(q.their[k]))) bad.push(`a stack of ${q.their[k]} for seat ${k}`);
+  if (!(q.rest === null || SP.LADDER.includes(q.rest))) bad.push("the others' stack " + q.rest);
+  if (![2, 2.5, 3, 4].includes(q.size)) bad.push("a raise to " + q.size);
+  if (!(q.pad === null || q.pad === "rest" || (Number.isInteger(q.pad) && q.pad >= 0 && q.pad < q.n && q.pad !== q.seat))) bad.push("the stack pad of " + q.pad);
+  if (q.on && q.rules) bad.push("the quick tab and the rules tab both on");
+  return bad;
+}
 let seed = seed0 >>> 0;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -33,13 +87,15 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({viewport: {width: 390, height: 844}});
+  if (TABLE) await ctx.addInitScript(() => { window.MENLO_TABLE = true; });
   const errors = [], log = [], windows = [];
   for (let k = 0; k < (TWO ? 2 : 1); k++) {
     const w = await ctx.newPage();
     w.on("pageerror", (e) => errors.push("pageerror: " + e.message));
     w.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
     await w.goto("file://" + path.resolve(FILE));
-    await w.waitForFunction(() => window.MenloSix && window.MenloSix.settled(), null, {timeout: 120000});
+    /* (the table view is worked out only while it is the view) */
+    await w.waitForFunction(() => window.MenloSix && (window.MenloSix.quick().on || window.MenloSix.quick().rules || window.MenloSix.settled()), null, {timeout: 120000});
     windows.push(w);
   }
   /* the window the taps go to; everything below speaks to it through this name */
@@ -63,6 +119,10 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
               odd: (document.querySelector("#guide").innerText.match(/undefined|NaN|\[object|null/) || [null])[0],
               wide: document.documentElement.scrollWidth - window.innerWidth,
               quick: JSON.parse(JSON.stringify(window.MenloSix.quick())), qstore: get("menlo.six.quick.v1"),
+              qa: (() => { const a = window.MenloSix.quickAnswer(); return a.asking ? "asking" : a.working ? "working" : a.none ? "none" : a.out ? "solved" : "table"; })(),
+              tabs: Array.from(document.querySelectorAll("#tabs .tab"), (e) => e.dataset.tab).join(),
+              qrow: {said: Array.from(document.querySelectorAll("#quick .qwhose .chip.said"), (e) => e.dataset.qpad), inpot: Array.from(document.querySelectorAll("#quick .qwhose .chip.inpot"), (e) => +e.dataset.qpad),
+                     mine: Array.from(document.querySelectorAll("#quick [data-qstack*='\"me\"'].on"), (e) => e.textContent)},
               qdom: {on: getComputedStyle(document.getElementById("quick")).display !== "none", table: getComputedStyle(document.querySelector("#guide > .cols")).display !== "none",
                      slab: !!document.querySelector("#quick .qans .slab"), asking: !!document.querySelector("#quick .qans .slab.asking"), whom: document.querySelectorAll("#quick .qans .whom .chip").length,
                      cells: document.querySelectorAll("#quick .qgrid .cell").length, me: document.querySelectorAll("#quick .qgrid .cell.me").length,
@@ -75,6 +135,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     const view = q.on ? "quick" : q.rules ? "rules" : "table", shown = [s.qdom.table ? "table" : "", s.qdom.on ? "quick" : "", s.rdom.on ? "rules" : ""].filter(Boolean).join("+");
     const tableOn = view === "table";
     if (shown !== view || s.rdom.tab !== view) fail(`the view is the ${view}, the page shows ${shown || "nothing"} and the tab that is lit says ${s.rdom.tab}`);
+    if (s.tabs !== (TABLE ? "full,quick,rules" : "quick,rules") || (!TABLE && view === "table")) fail(`the page has the tabs ${s.tabs} and is in the ${view} view${TABLE ? "" : ": as it is served it has the quick tab and the rules"}`);
     if (q.on && q.rules) fail("the quick tab and the rules tab are both on: " + JSON.stringify(q));
     if (view === "rules") {
       rulesLooks++;
@@ -83,18 +144,26 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       if (s.qdom.slab || s.qdom.cells) fail("the rules tab is on, and the quick tab's answer is still on the page");
       if (rulesTapped && canon(s.qstore) !== canon(q)) fail("the store does not say that the rules tab is on\n      window " + canon(q) + "\n      store  " + canon(s.qstore));
     } else if (s.rdom.rules || s.rdom.rows) fail("the rules tab is off, and its rules are still on the page");
-    if (q.on) {
-      const asking = q.line !== "open" && q.from === null, hand = q.r1 !== null && q.r2 !== null;
+    const wrong = soundQuick(q);
+    if (wrong.length) fail("the quick tab's spot: " + wrong.join("; ") + "\n      " + JSON.stringify(q));
+    if (q.on && !wrong.length) {
+      const asking = q.line !== "open" && q.who.length === 0, hand = q.r1 !== null && q.r2 !== null, seats = q.line === "mine" ? q.n - 1 - q.seat : q.seat;
       quicks++;
       if (!s.qdom.slab) fail("the quick tab has no answer");
-      if (q.seat === 0 && q.line !== "open") fail("the quick tab has somebody in before the first seat");
-      if (q.seat === q.n - 1 && q.line === "open") fail("the quick tab has nobody in before the big blind");
-      if (q.from !== null && !(q.from >= 0 && q.from < q.seat)) fail("the quick tab names a seat that is not before the user's: " + JSON.stringify(q));
-      if (asking && q.seat < 2) fail("the quick tab asks who it was where only one seat can be meant: " + JSON.stringify(q));
-      if (asking !== s.qdom.asking) fail(asking ? "the quick tab has to ask who it was, and does not" : "the quick tab asks who it was, and was told");
-      if (asking ? s.qdom.cells !== 0 || s.qdom.whom !== q.seat : s.qdom.cells !== 169) fail(`the quick tab ${asking ? "asks, and" : "answers, and"} has ${s.qdom.cells} hands in its chart and ${s.qdom.whom} seats to tap: ` + JSON.stringify(q));
-      if (!asking && s.qdom.me !== (hand ? 1 : 0)) fail(`the quick tab marks ${s.qdom.me} hands, and ${hand ? "one is" : "none is"} chosen`);
-      if (!asking && hand && !/^(All-in|Fold|Call|Raise|Check)$/i.test(s.qdom.verb)) fail("the quick tab's answer for a hand is: " + s.qdom.verb);
+      if (asking && seats < 2) fail("the quick tab asks who it was where only one seat can be meant: " + JSON.stringify(q));
+      if (asking !== s.qdom.asking || asking !== (s.qa === "asking")) fail((asking ? "the quick tab has to ask who it was, and does not" : "the quick tab asks who it was, and was told") + ` (${s.qa})`);
+      if (asking ? s.qdom.cells !== 0 || s.qdom.whom !== seats : s.qa === "working" || s.qa === "none" ? s.qdom.cells !== 0 : s.qdom.cells !== 169) fail(`the quick tab ${asking ? "asks" : s.qa === "working" ? "is solving" : s.qa === "none" ? "has nothing to decide" : "answers"}, and has ${s.qdom.cells} hands in its chart and ${s.qdom.whom} seats to tap: ` + JSON.stringify(q));
+      if ((s.qa === "solved" || s.qa === "table") && s.qdom.me !== (hand ? 1 : 0)) fail(`the quick tab marks ${s.qdom.me} hands, and ${hand ? "one is" : "none is"} chosen`);
+      if ((s.qa === "solved" || s.qa === "table") && hand && !/^(All-in|Fold|Call|Raise|Check)$/i.test(s.qdom.verb)) fail("the quick tab's answer for a hand is: " + s.qdom.verb);
+      /* the row of the others: the stacks that were said, and the players in the pot; your own stack lit */
+      const said = Object.keys(q.their).concat(q.rest !== null ? ["rest"] : []).sort().join(), pot = q.who.slice().sort((x, y) => x - y).join();
+      if (s.qrow.said.slice().sort().join() !== said || s.qrow.inpot.slice().sort((x, y) => x - y).join() !== pot) fail(`the row of the others marks the stacks ${s.qrow.said} as said (they are ${said || "none"}) and the players ${s.qrow.inpot} as in the pot (they are ${pot || "none"})`);
+      if (s.qrow.mine.length !== 1 || Number(s.qrow.mine[0]) !== q.stack) fail(`your stack is ${q.stack}bb, and the buttons that are lit say ${s.qrow.mine.join(", ") || "nothing"}`);
+      /* which spots are read off the tables: level stacks of the tables' own, and one of their three lines */
+      const level = Object.keys(q.their).every((k) => q.their[k] === q.stack) && (q.rest === null || q.rest === q.stack), shove = q.line === "raise" && q.who.length === 1 && q.size >= 0.4 * q.stack;
+      const tabled = Coach.GAMES[q.game].prizes.length < 4 && level && QK.stacks.includes(q.stack) && (q.line === "open" || (q.who.length === 1 && (q.line === "allin" || shove || (q.line === "raise" && q.size === 2 && q.stack >= QK.raiseFrom))));
+      if (s.qa === "table" && !tabled) fail("a spot the tables do not have was read off them: " + JSON.stringify(q));
+      if (s.qa === "working" && tabled) fail("a spot the tables have is not answered at once: " + JSON.stringify(q));
       if (quickTapped && canon(s.qstore) !== canon(q)) fail("the quick tab's store does not hold its choices\n      window " + canon(q) + "\n      store  " + canon(s.qstore));
     }
     if (s.odd) fail("the page says " + s.odd);
@@ -199,7 +268,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     return s;
   }
   const looked = new Set();
-  let nothing = 0, quicks = 0, quickTapped = false, quickTaps = 0, rulesLooks = 0, rulesTapped = false, rulesTaps = 0, opened = 0;
+  let nothing = 0, quicks = 0, quickTapped = false, quickTaps = 0, rulesLooks = 0, rulesTapped = false, rulesTaps = 0, opened = 0, charts = 0, solved = 0;
   /* what a tap in the quick tab must leave alone: the table view's table, the game being recorded and its hands, the kept games */
   const others = () => page.evaluate(() => { const r = window.MenloSix.record(), t = window.MenloSix.state();
     return JSON.stringify([r.cur ? r.cur.id + ":" + r.cur.hands.length : "", r.games.map((g) => g.id + ":" + g.hands.length + ":" + g.place), t.game, t.n, t.seat, t.stacks, t.prof, t.line, t.who, t.r1, t.r2, t.suited, !!t.drill]); });
@@ -273,13 +342,38 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
       else if (r < 0.12) { const key = pick(["n", "a", "k", "7", "s", "o", "Backspace"]); log.push("key " + key + " in the quick tab"); await page.keyboard.press(key); done = true; quickTapped = true; }
       else if (r < 0.15) { log.push("reload in the quick tab"); await page.reload(); await settle(); done = true; stays = false; }
       else if (r < 0.22) { done = await tap("#btn-next, #btn-reset", "the bar in the quick tab"); quickTapped = done; }
-      else if (r < 0.34) { done = await tap("#quick .qans .whom .chip, #quick .qm td button", "who it was, or a number"); quickTapped = done; }
+      else if (r < 0.30) { done = await tap("#quick .qans .whom .chip, #quick .qm td button", "who it was, or a number"); quickTapped = done; }
+      else if (r < 0.44) { done = await tap("#quick .qin [data-qwho]", "who is in the pot"); quickTapped = done; }
+      else if (r < 0.52) { done = await tap("#quick .qwhose [data-qpad]", "whose stack"); quickTapped = done; }
+      else if (r < 0.66) { done = await tap("#quick [data-qstack], #quick [data-qstep]", "a stack"); quickTapped = done; }
+      else if (r < 0.74) { done = await tap("#quick .qlines [data-q], #quick .qsizes [data-q]", "what happened, or the size of the raise"); quickTapped = done; }
       else { done = await tap("#quick [data-q], #quick [data-qrank], #quick [data-qhand], #quick [data-qact]", "the quick tab"); quickTapped = done; }
       if (done) quickTaps++;
+      /* every so often: the chart, once the spot is answered, against the coach asked directly */
+      /* (a spot that has to be solved is looked at more often than one the tables have) */
+      const solves = done && stays && await page.evaluate(() => { const a = window.MenloSix.quickAnswer(); return !!(a.working || a.out); });
+      if (done && stays && rnd() < (solves ? 0.3 : 0.06)) {
+        const spot = await page.evaluate(() => JSON.parse(JSON.stringify(window.MenloSix.quick())));
+        if (spot.on && !(spot.line !== "open" && spot.who.length === 0) && !soundQuick(spot).length) {
+          await page.waitForFunction(() => window.MenloSix.quickSettled(), null, {timeout: 180000});
+          const got = await page.evaluate(() => ({q: JSON.stringify(window.MenloSix.quick()), cells: Array.from(document.querySelectorAll("#quick .qgrid .cell"), (e) => e.className.split(" ")[1]), solved: !!window.MenloSix.quickAnswer().out, none: !!window.MenloSix.quickAnswer().none}));
+          if (got.q === JSON.stringify(spot)) {                      // (with two windows the other one may have written meanwhile)
+            const ref = directQuick(spot);
+            if (ref.none || got.none) { if (!!ref.none !== got.none) fail("the coach and the page do not agree on whether there is anything to decide at " + got.q); }
+            else {
+              let off = 0;
+              for (let h = 0; h < 169; h++) if (got.cells[h] !== CLS[ref.code[h]]) off++;
+              if (off) fail(`the quick tab's chart is not the coach's answer for the table that was said: ${off} of 169 hands off (${got.solved ? "solved in the page" : "read off the tables"}) at ${got.q}`);
+              charts++; if (got.solved) solved++;
+            }
+          }
+        }
+      }
       if (stays && before !== null && (await others()) !== before) fail("a tap in the quick tab changed the table view's table or its record\n      before " + before.slice(0, 300) + "\n      after  " + (await others()).slice(0, 300));
       await hold();
       continue;
     }
+    if (!TABLE) { fail("the page as it is served is in the table view"); break; }
     if (r2 > 0.955 && !s.form) { done = await tap('[data-tab="quick"]', "the quick tab"); await hold(); continue; }
     if (r2 > 0.925 && !s.form) { done = await tap('[data-tab="rules"]', "the rules tab"); rulesTapped = done; await hold(); continue; }
     if (!s.cur && r < 0.25) { done = await tap('[data-rec="start"]', "start"); if (done) started++; }
@@ -315,7 +409,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
     await hold();
   }
   /* back at the table view: what the record is still owed is worked out there */
-  for (const w of windows) if (await w.evaluate(() => window.MenloSix.quick().on || window.MenloSix.quick().rules)) { await w.evaluate(() => document.querySelector('[data-tab="full"]').click()); log.push("the table view, at the end"); }
+  if (TABLE) for (const w of windows) if (await w.evaluate(() => window.MenloSix.quick().on || window.MenloSix.quick().rules)) { await w.evaluate(() => document.querySelector('[data-tab="full"]').click()); log.push("the table view, at the end"); }
   await settle();
   await page.waitForFunction(() => { const r = window.MenloSix.record(), has = (q) => !q.hand || q.page || q.none || q.asked; return (!r.cur || r.cur.hands.every(has)) && r.games.every((g) => g.hands.every(has)); }, null, {timeout: 120000}).catch(() => fail("an answer that was owed never came"));
   const end = await hold();
@@ -324,7 +418,7 @@ const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && 
   const t = Date.now(), again = Games.again(file.games);
   if (again.moved.length) fail(`${again.moved.length} recorded answers are not the coach's: ` + JSON.stringify(again.moved.slice(0, 3)));
   if (again.filled.length) fail(`${again.filled.length} hands with cards have no answer in the file: ` + JSON.stringify(again.filled.slice(0, 3)));
-  console.log(`seed ${seed0}${TWO ? ", two windows (" + switched + " changes of window)" : ""}: ${log.length} taps, ${started} games started, ${finished} finished, ${put} hands put away; kept ${file.games.length} games with ${hands} hands with cards` +
+  console.log(`seed ${seed0}${TABLE ? ", with the table view" : ""}${TWO ? ", two windows (" + switched + " changes of window)" : ""}: ${log.length} taps, ${charts} charts of the quick tab asked again of the coach (${solved} of them solved in the page)` + (!TABLE ? "" : `, ${started} games started, ${finished} finished, ${put} hands put away; kept ${file.games.length} games with ${hands} hands with cards`) +
               `${nothing ? " (" + nothing + " times nothing to decide)" : ""}${quickTaps ? `; ${quickTaps} taps in the quick tab, looked at ${quicks} times` : ""}${rulesTaps ? `; ${rulesTaps} taps in the rules tab, looked at ${rulesLooks} times, ${opened} lines of hands opened` : ""}; asked again ${again.asked}: ${again.same} as then, ${again.moved.length} another way, ${again.filled.length} had no answer${outs ? ", " + outs + " players taken off with the seats held to their players" : ""}${again.unsaid ? ", " + again.unsaid + " where the page had asked who it was" : ""} (${Date.now() - t} ms); ${fails.length} failed`);
   await browser.close();
   process.exit(fails.length ? 1 : 0);

@@ -562,14 +562,14 @@ function spot(h, who) {
       }
       return {line: "raise", who: [play.indexOf(last.name)].concat(ks(callers)), size: round(last.to / bb, 2), notes};
     }
-    const whoIn = [];
+    const whoIn = [], leftOut = [];
     let left = false;
     for (const p of others) {
       if (p.allin) whoIn.push(p);
       else if (p.how === "call" && p.since === raises.length) { whoIn.push(p); notes.push(`${nm[p.k]} called the all-in with chips behind: counted as all-in`); }
-      else { left = true; notes.push(`${nm[p.k]} ${p.how === "limp" ? "only called" : p.how === "raise" ? "raised" : "called"} before the all-in and has still to answer it: left out`); }
+      else { left = true; leftOut.push(p); notes.push(`${nm[p.k]} ${p.how === "limp" ? "only called" : p.how === "raise" ? "raised" : "called"} before the all-in and has still to answer it: left out`); }
     }
-    return {line: "allin", who: ks(whoIn), notes, left};
+    return {line: "allin", who: ks(whoIn), notes, left, leftOut: ks(leftOut)};
   };
   for (const a of h.pre) {
     const behind = h.chips[a.name] - Math.min(h.ante, h.chips[a.name]);
@@ -686,6 +686,20 @@ function review(t, opt, say) {
         const u = item.answers.unknown;
         if (u) {
           item.judge = judge(d, u);
+          /* A player who has still to answer the all-in (he raised or called before it) is left out of the
+             question, and the page has no line with him in.  The truth lies between two questions: without
+             him, and with him all-in as well.  Where both go on, a fold gave up at least the smaller of the
+             two numbers; where they differ nothing is priced, and neither play is a mistake.  A call that is
+             a fold even without him stays one. */
+          if (d.left && d.leftOut && d.leftOut.length) {
+            const hard = ask(Object.assign({}, q, {who: d.who.concat(d.leftOut).sort((a, b) => a - b)}), "unknown");
+            const goes = (a) => a.play === "CALL" || a.play === "ALLIN", didIn = d.did !== "FOLD";
+            if (hard) {
+              item.hard = hard;
+              if (goes(u) && goes(hard)) { if (!didIn) item.judge = hard.close || u.close ? {verdict: "close", cost: null} : {verdict: "other", cost: Math.max(0, Math.min(u.delta, hard.delta)), why: "at least: a call with the player who had still to answer all-in as well, too"}; }
+              else if (goes(u) !== goes(hard)) item.judge = {verdict: "fine", cost: null, why: "a call without the player who had still to answer, a fold with him all-in as well: not priced"};
+            }
+          }
           /* would the play be another with a quarter fewer or a third more players left?  Asked where the
              money is near enough for the number to matter, and the table is not the last one */
           if (!at.late && at.left > s.n && at.left <= 2.6 * at.paid) {
@@ -860,7 +874,7 @@ function showReview(t, res) {
     }
   }
   out.push("");
-  out.push(`  ${plural(sums.asked, "decision")} asked${sums.unasked ? ` (${sums.unasked} more are spots the page has no line for)` : ""}: ${sums.same} the page's play, ${sums.close + sums.fine} as good (a close hand, or an all-in that earns where the page raises small), ${sums.other} another.`);
+  out.push(`  ${plural(sums.asked, "decision")} asked${sums.unasked ? ` (${sums.unasked} more are spots the page has no line for)` : ""}: ${sums.same} the page's play, ${sums.close + sums.fine} as good (a close hand, an all-in that earns where the page raises small, or a play the page cannot price because a player had still to answer), ${sums.other} another.`);
   out.push(`  Given up by the page's numbers against unknown players (an all-in or the call of one against a fold): ${sums.cost.toFixed(2)}bb of prize money, ${(100 * sums.costB).toFixed(0)}% of a buy-in.` + (sums.swing ? ` ${plural(sums.swing, "play")} would be another with a quarter fewer or a third more players left: marked.` : ""));
   const table = (title, map, order) => {
     out.push("");

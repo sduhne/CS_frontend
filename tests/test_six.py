@@ -54,14 +54,14 @@ class Page(unittest.TestCase):
         for ref in refs:
             self.assertNotRegex(ref, r"^(https?:)?//", ref)
             self.assertTrue(os.path.exists(os.path.join(GUIDE, ref.split("?")[0])), ref)
-        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.css"):
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/spot.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.css"):
             self.assertNotRegex(self.read(name), r"https?://", name)
 
     def test_a_new_page_is_asked_for_by_number(self):
         """A browser keeps files it has seen: the page names its own scripts and styles with its number."""
         html, js = self.read("index.html"), self.read("six/six.js")
         page = re.search(r"const PAGE = (\d+);", js).group(1)
-        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.js"):
+        for name in ("six/six.css", "six/engine.js", "six/coach.js", "six/spot.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.js"):
             self.assertIn(f'"{name}?v={page}"', html, name)
 
     def test_the_earlier_guide_is_still_there(self):
@@ -81,7 +81,7 @@ class Page(unittest.TestCase):
 
     def test_it_reads_nothing_but_what_is_tapped(self):
         """A study aid: no screen reading, no clicking for the player, nothing sent anywhere."""
-        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/review.js"):
+        for name in ("six/six.js", "six/engine.js", "six/coach.js", "six/spot.js", "six/record.js", "six/quick.js", "six/review.js"):
             js = self.read(name)
             for word in ("getDisplayMedia", "captureStream", "XMLHttpRequest", "fetch(", "WebSocket", "sendBeacon",
                          "clipboard.read", "FileReader", "showOpenFilePicker", "EventSource", "importScripts"):
@@ -117,6 +117,35 @@ class Page(unittest.TestCase):
             self.assertIn(part, quick, part)
         self.assertLess(len(quick), 200_000)                         # a page's worth, not a table per stack of every player
 
+    def test_the_quick_tab_knows_who_is_in_and_the_stacks(self):
+        """A spot of the quick tab is who is in the pot and which stacks were said (six/spot.js, which the Daily
+        Hyper page shares).  The tables answer a spot they have; any other is solved in the page, by the
+        solver that was behind the table view."""
+        page, html, spot = self.read("six/six.js"), self.read("index.html"), self.read("six/spot.js")
+        self.assertIn("window.QuickSpot", page)
+        self.assertIn("QuickSpot", spot)
+        self.assertLess(html.index('src="six/coach.js'), html.index('src="six/spot.js'))
+        self.assertLess(html.index('src="six/spot.js'), html.index('src="six/six.js?'))
+        for part in ('const LINES = ["open", "allin", "raise", "limp", "mine"];', "function tabled(s, opt)", "function next(s)"):
+            self.assertIn(part, spot, part)
+        for part in ("SP.tabled(q, QOPT)", "tableOf(st).ask(queryOf(st))", "data-qwho", "data-qpad", "data-qstack", "data-qstep"):
+            self.assertIn(part, page, part)
+        with open(os.path.join(ROOT, "tools", "build_six_page.py"), encoding="utf-8") as fh:
+            self.assertIn('"six/coach.js", "six/spot.js"', fh.read())          # the one-file page carries it too
+
+    def test_the_page_is_served_without_the_table_view(self):
+        """The table view (with its drill and its record of a game) is no longer offered: the page has the quick
+        tab and the rules.  Its code is still there for the page's own checks, behind a word no page sets."""
+        page, html = self.read("six/six.js"), self.read("index.html")
+        self.assertIn("const TABLE_VIEW = !!window.MENLO_TABLE;", page)
+        self.assertNotIn("MENLO_TABLE", html)
+        for name in ("six/engine.js", "six/coach.js", "six/spot.js", "six/record.js", "six/quick.js", "six/review.js"):
+            self.assertNotIn("MENLO_TABLE", self.read(name), name)
+        with open(os.path.join(ROOT, "tools", "build_six_page.py"), encoding="utf-8") as fh:
+            self.assertNotIn("MENLO_TABLE", fh.read())
+        self.assertIn('(TABLE_VIEW ? tab("full", "Table"', page)
+        self.assertIn("if (!TABLE_VIEW && !q.rules) q.on = true;", page)
+
     def test_the_rules_tab_reads_the_tables_and_the_review(self):
         """The rules tab writes no hand by hand: its lines are read off the quick tab's tables at one table, and
         its mistakes are what the review's file says.  The choice of the tab is kept with the quick tab's, in
@@ -124,7 +153,7 @@ class Page(unittest.TestCase):
         page, html = self.read("six/six.js"), self.read("index.html")
         self.assertIn("window.SPIN6_REVIEW", page)
         self.assertIn('const RULES_AT = {game: "x4", kind: NOBODY, stack: 10};', page)
-        self.assertIn("quickRead(q)", page[page.index("function ruleRow"):page.index("function rulesList")])
+        self.assertIn("readAt(q)", page[page.index("function ruleRow"):page.index("function rulesList")])
         self.assertIn('<script src="six/review.js', html)
         self.assertLess(html.index("six/quick.js"), html.index("six/review.js"))
         self.assertLess(html.index("six/review.js"), html.index("six/six.js?"))
@@ -171,6 +200,13 @@ class Solver(unittest.TestCase):
         """... and the record of a game with the reader of its files (the same file holds their tests)."""
         run = subprocess.run(["node", os.path.join(ROOT, "tools", "spin6_test.js")], capture_output=True, text=True, timeout=600)
         self.assertEqual(run.returncode, 0, run.stdout[-2000:] + run.stderr[-4000:])
+        self.assertRegex(run.stdout, r"\d+ tests passed")
+
+    def test_the_quick_tabs_spot(self):
+        """What both pages make of the taps of their quick views: tools/quick_spot_test.js (cases by hand, and
+        both coaches asked about tables made by it)."""
+        run = subprocess.run(["node", os.path.join(ROOT, "tools", "quick_spot_test.js")], capture_output=True, text=True, timeout=600)
+        self.assertEqual(run.returncode, 0, run.stdout[-3000:] + run.stderr[-3000:])
         self.assertRegex(run.stdout, r"\d+ tests passed")
 
     def test_the_reader_of_hand_histories(self):

@@ -268,9 +268,30 @@ test("the review of a tournament: every decision with its answer, and the sums",
   assert.ok(all.every((d) => d.answers && d.answers.unknown && d.judge));
   assert.strictEqual(shown.sums.asked, 16);
   assert.strictEqual(shown.sums.same + shown.sums.close + shown.sums.fine + shown.sums.other, 16);
-  /* queens folded to an all-in with five big blinds: the one priced mistake of the script, and the costliest */
+  /* queens folded to an all-in with five big blinds: the one priced mistake of the script, and the costliest.
+     A player who had raised before the all-in had still to answer it and is left out of the question, so the
+     spot is asked a second time with him all-in as well: queens go on either way, and the fold is priced by
+     the smaller of the two numbers */
   const nine = res.rows[8].decisions[0];
-  assert.ok(nine.did === "FOLD" && nine.answers.unknown.play === "CALL" && nine.judge.verdict === "other" && nine.judge.cost > 2);
+  assert.ok(nine.did === "FOLD" && nine.answers.unknown.play === "CALL" && nine.judge.verdict === "other" && nine.judge.cost > 1.5);
+  assert.deepStrictEqual(nine.leftOut, [0]);
+  assert.ok(nine.hard && nine.hard.play === "CALL" && nine.judge.cost === Math.min(nine.answers.unknown.delta, nine.hard.delta) && /^at least: /.test(nine.judge.why));
+  /* ... and where the two questions differ, neither play is a mistake.  The button raises, the small blind
+     moves all-in with ten big blinds, you are in the big blind: ace-eight calls the small blind alone and
+     folds with the button all-in as well, so its fold is not priced; tens go on either way, so theirs is */
+  const between = (cards) => {
+    const hand = Make.deal({id: "TM3", tournament: 3, name: "Daily Hyper $1", level: 13, at: 0, table: "1", button: 2, hero: P.H, cards,
+                            seats: [[1, P.A, 20000], [2, P.B, 20000], [3, P.C, 7000], [4, P.H, 20000], [5, P.D, 20000], [6, P.F, 20000]],
+                            acts: [["fold", P.D], ["fold", P.F], ["fold", P.A], ["raise", P.B, 1400], ["allin", P.C], ["fold", P.H], ["fold", P.B]]}, Date.UTC(2026, 10, 3, 22, 0, 0));
+    const one = H.gather([{name: "between.txt", text: hand.text + "\n\n"}]);
+    assert.deepStrictEqual(one.problems, []);
+    const r = H.review(one.tournaments[0], {entries: 300});
+    return {d: r.rows[0].decisions[0], sums: H.showReview(one.tournaments[0], r).sums};
+  };
+  const weak = between(["Ah", "8d"]), strong = between(["Th", "Td"]);
+  assert.ok(weak.d.left && weak.d.answers.unknown.play === "CALL" && weak.d.hard.play === "FOLD" && weak.d.judge.verdict === "fine" && weak.d.judge.cost === null && /not priced/.test(weak.d.judge.why));
+  assert.ok(weak.sums.fine === 1 && weak.sums.other === 0 && weak.sums.cost === 0);
+  assert.ok(strong.d.hard.play === "CALL" && strong.d.judge.verdict === "other" && strong.d.judge.cost === Math.min(strong.d.answers.unknown.delta, strong.d.hard.delta) && strong.d.judge.cost > 3);
   assert.ok(/hand {3}9: QQ {3}CO/.test(shown.text.split("the costliest first")[1].split("\n")[1]), shown.text);
   assert.ok(/By kind of spot/.test(shown.text) && /By stage/.test(shown.text) && /taken: 400 entries; 60 places paid/.test(shown.text));
   /* heads-up the kinds are one */

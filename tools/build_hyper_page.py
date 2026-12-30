@@ -28,7 +28,7 @@ SEARCH = ("A poker study guide for GGPoker Daily Hyper tournaments: six-handed h
           "hands and a blinds clock. A rules view has short rules with their hands and the player's own "
           "mistakes. A dark page with yellow accents: a push or fold and ICM trainer.")
 STYLES = ("guide.css", "six/six.css", "hyper/hyper.css")
-SCRIPTS = ("six/eq.js", "six/three.js", "hyper/deck.js", "six/engine.js", "six/coach.js", "hyper/prize.js", "hyper/coach.js",
+SCRIPTS = ("six/eq.js", "six/three.js", "hyper/deck.js", "six/engine.js", "six/coach.js", "six/spot.js", "hyper/prize.js", "hyper/coach.js",
            "hyper/quick.js", "hyper/review.js", "hyper/hyper.js")
 
 

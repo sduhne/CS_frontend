@@ -8,25 +8,27 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%23FFD60A'/%3E%3Cpath d='M8 30V11l12 11 12-11v19h-5V22l-7 6.5L13 22v8z' fill='%230A0A0B'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="guide.css?v=7">
-<link rel="stylesheet" href="six/six.css?v=16">
-<link rel="stylesheet" href="hyper/hyper.css?v=2">
+<link rel="stylesheet" href="six/six.css?v=17">
+<link rel="stylesheet" href="hyper/hyper.css?v=3">
 </head>
 <body>
 <!-- The quick guide for GGPoker's Daily Hyper tournaments: stage, seat, stacks, cards, what happened -> the
-     play.  The quick view reads it off tables (hyper/quick.js); the table view works it out in the page for
-     the table as it stands (six/engine.js, hyper/coach.js, hyper/prize.js).  The page is these files and
+     play.  The quick view reads it off tables (hyper/quick.js) where they have the spot, and works it out in
+     the page for the stacks and players that were tapped where they do not (six/spot.js, six/engine.js,
+     hyper/coach.js, hyper/prize.js).  The page is these files and
      nothing else: it needs no server program and asks nobody for anything. -->
 <div id="guide" class="guide"><p class="loading">Loading&hellip;</p></div>
 <noscript>The quick guide needs JavaScript.</noscript>
 <script src="six/eq.js?v=1"></script>
 <script src="six/three.js?v=1"></script>
-<script src="hyper/deck.js?v=2"></script>
-<script src="six/engine.js?v=16"></script>
-<script src="six/coach.js?v=16"></script>
-<script src="hyper/prize.js?v=2"></script>
-<script src="hyper/coach.js?v=2"></script>
-<script src="hyper/quick.js?v=2"></script>
-<script src="hyper/review.js?v=2"></script>
-<script src="hyper/hyper.js?v=2"></script>
+<script src="hyper/deck.js?v=3"></script>
+<script src="six/engine.js?v=17"></script>
+<script src="six/coach.js?v=17"></script>
+<script src="six/spot.js?v=17"></script>
+<script src="hyper/prize.js?v=3"></script>
+<script src="hyper/coach.js?v=3"></script>
+<script src="hyper/quick.js?v=3"></script>
+<script src="hyper/review.js?v=3"></script>
+<script src="hyper/hyper.js?v=3"></script>
 </body>
 </html>

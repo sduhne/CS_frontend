@@ -29,7 +29,7 @@ SEARCH = ("A poker study guide for six-player Spin & Gold sit and go games. You 
           "a game can be recorded hand by hand. A dark page with yellow accents: a push or fold and ICM "
           "trainer.")
 STYLES = ("guide.css", "six/six.css")
-SCRIPTS = ("six/eq.js", "six/three.js", "six/engine.js", "six/coach.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.js")
+SCRIPTS = ("six/eq.js", "six/three.js", "six/engine.js", "six/coach.js", "six/spot.js", "six/record.js", "six/quick.js", "six/review.js", "six/six.js")
 
 
 def page() -> str:
