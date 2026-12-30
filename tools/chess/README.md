@@ -50,6 +50,19 @@ When a file of the page changes, raise `PAGE` in `ui.js` and the `?v=` marks in 
 
 ## Putting it up
 
+**Live at `https://menlo.bet/chess/` since 30 December 2026, 14:05 UTC**: page 1, the folder `chess/`
+of commit 0cae668, open (no login), put up by the Menlo Gaming session on the owner's word there. That
+session reports the copy in `/opt/menlo-chess`, a `redir /chess /chess/ 308` and a `handle_path
+/chess/*` file server in the Caddyfile, and three headers: `Cache-Control: private, no-cache`,
+`X-Robots-Tag: noindex, nofollow` and the Content-Security-Policy below, which the server now enforces.
+Checked from outside the same day, from where the page was built: `/chess` answers 308 to `/chess/`,
+the page 200 with those headers, and all 15 files byte for byte those of the commit. Not checked by
+anybody: a real phone, Safari.
+
+An update goes the same way: the commit, the sha256 of every file in `chess/`, what changed and what to
+look at, sent to that session. Who may open the page, and anything outside `/chess/`, is the owner's
+word there.
+
 `GO_LIVE.md` is the request to the session that keeps menlo.bet: the files and their sha256, what the
 server would need, what was checked, and what to look at in a preview.
 
