@@ -538,14 +538,22 @@ node -e "const S=require('./guide/six/engine.js'),G=require('./guide/hyper/coach
   gives its number.
   - Page 4 (commit d50b613: Quick asks one stack again, with the word for who has more; two files change,
     `hyper.html` and `hyper/hyper.js`, and `hyper/coach.js` keeps this page's Unknown apart from the Spin
-    & Gold page's new one; no answer of the coach changes) was asked for on 30 December 2026, 23:44 UTC,
-    with page 18 of the Spin & Gold page: "On the site" in that section has the request. Until the Menlo
-    Gaming session reports the swap, the live page is page 3. If the foot of the user's page says page 3
-    afterwards: Quick asks "Your stack" and "The others".
+    & Gold page's new one; no answer of the coach changes) is live there since 31 December 2026, 00:01
+    UTC, by the Menlo Gaming session's report. It went up with page 18 of the Spin & Gold page: "On the
+    site" in that section has the request (30 December, 23:44 UTC), that session's checks and its one
+    remark, which was its own sweep's and holds for this page's test hook as well. Its preview gave
+    the two Daily Hyper cases as sent (the button of six on the bubble with 6bb: 17 hands in 100, 54
+    with "I do" and 14 with "They do", and 43 at all three early on; near the money the big blind
+    against a button all-in of 5bb: 37, and 40 with "I do") and page 3's files on what page 4 keeps.
+    Seen here from outside, signed out, at 00:02 UTC: 401 for `hyper.html` and `hyper/hyper.js` with
+    `?v=4`. Nobody has opened it signed in or on a phone.
+  - If the foot of the user's page says page 3 (a copy the browser kept: a reload brings the new one;
+    or a swap back): Quick asks "Your stack" and "The others".
   - Page 3 (commit b9e7fba: Quick with the stacks said, the Table view not served, the first review; it
-    went up with page 17 of the Spin & Gold page, 34 files) is live there since 30 December 2026, 20:06
-    UTC, by the Menlo Gaming session's report. "On the site" in the Spin & Gold section has the request,
-    that session's checks and its remarks. Its preview gave the six Daily Hyper cases as sent (the big
+    went up with page 17 of the Spin & Gold page, 34 files) was live there from 30 December 2026, 20:06
+    UTC, until page 4 took its place, by the Menlo Gaming session's reports. "On the site" in the Spin &
+    Gold section has the request, that session's checks and its remarks. Its preview gave the six Daily
+    Hyper cases as sent (the big
     blind near the money against an all-in of 3 and of 5; the button on the bubble with 20bb against
     blinds of 6, by the hook and by taps; the button with 12bb each; A5s on the button against a hijack
     all-in of 8; the button early with 10bb each), and a spot solved in the page took about 2.5 seconds
@@ -1470,17 +1478,41 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   - Page 18 (commit d50b613: Unknown as the players were counted, one stack again, the wheel's start,
     the seventh review; 34 files, 11 of them changed against the live copy: `index.html`, `hyper.html`,
     `six/six.js`, `six/six.css`, `six/spot.js`, `six/coach.js`, `six/engine.js`, `six/quick.js`,
-    `six/review.js`, `hyper/hyper.js` and `hyper/coach.js`; none new) was asked for on 30 December 2026,
-    23:44 UTC, with page 4 of the Daily Hyper page: the hashes of the 34 files, what was checked here and
+    `six/review.js`, `hyper/hyper.js` and `hyper/coach.js`; none new) is live there since 31 December
+    2026, 00:01 UTC, with page 4 of the Daily Hyper page, by the Menlo Gaming session's report. It was
+    asked for on 30 December, 23:44 UTC, with the hashes of the 34 files, what was checked here and
     nine cases for a preview (the wheel's start; the three kinds of table; the button of three with 6bb
     under each of the three words: 13, 27 and 70 hands in 100; the big blind against a button all-in of
     3bb: 18, 32, and 70 with each stack said; two all-ins by seat; the rules' new sentences; the Daily
-    Hyper's button on the bubble with 6bb: 17, 54 and 14; its big blind near the money; a swap back).
-    The request is the go-ahead under the owner's standing word ("How a page goes up changed", below),
-    and the user was told so in the same turn. Until that session reports the swap, the live page is
-    page 17: record its report here when it comes (the time, what it read back, its remarks), and what
-    the user says their page shows.
-  - If the foot of the user's page says page 17 after page 18 is up (a copy the browser kept: a reload
+    Hyper's button on the bubble with 6bb: 17, 54 and 14; its big blind near the money; a swap back),
+    and went up under the owner's standing word ("How a page goes up changed", below); the user was
+    told in the same turn that the request is the go-ahead.
+    - That session's checks: a fresh clone with 34 of 34 hashes equal to the list, and exactly the
+      eleven files changed; every diff read whole and `six/quick.js` parsed as plain data (no new
+      address, no network call, no new store name, nothing sets `MENLO_TABLE`); the nine cases in a
+      browser with the figures as sent, the swap back on both pages among them; of its own, an empty
+      console on both pages, hostile and broken stored values (the page opens on a spot it can have
+      and does not write the store again), 320 and 375 wide with nothing cut (the three kinds of
+      table take two rows at 320). Read back on the live folder after the swap: `const PAGE = 18` and
+      `4`, 34 of 34. Page 17 with page 3 of the Daily Hyper page is kept on the server for a swap
+      back.
+    - Seen here from outside, signed out, at 00:02 UTC: 308 for the address, 401 for the page and for
+      `six/six.js`, `six/spot.js` and `six/quick.js` with `?v=18`. Nobody has opened it signed in on
+      the live address or on a phone, and the user has not yet said what their page shows.
+    - That session's one remark, and what it was. In a sweep of its own, driven through the page's
+      test hook alone (`MenloSix.setQuick`, never by taps), a few spots of the big blind of three
+      against an all-in showed no number right after a spot with nobody in. Tried here: the hook
+      reads who is in from `who`, a list of seats. `from` is the word of the pages before 17 and is
+      read only where there is no list, as in a store those pages kept. After a spot with nobody in
+      the list is empty, so a patch with `from` alone leaves the page asking "Who moved all-in?";
+      after another all-in spot it leaves the seat that was said before, and the answer is that
+      seat's (49 hands in 100 for the small blind's all-in of 3bb where the button's is 18). With
+      `who: [0]` the same order answers 18. By taps the page asks who it was and answers once the
+      seat is tapped, as it should. So it was the sweep and not the page; that session was told how
+      the hook reads a patch, and that an answer of a sweep driven with `from` can be the seat's of
+      the spot before. The page's own checks never use that hook: they tap. For the next page: let
+      the hook read a patch's `from` where the patch names no `who`, on both pages.
+  - If the foot of the user's page says page 17 (a copy the browser kept: a reload
     brings the new one; or a swap back): Quick asks "Your stack" and "The others", has two kinds of
     table, starts with 10bb, and Unknown is the old mix (the button of six with 10bb: 23 hands in 100
     where page 18 has 35).
@@ -1491,10 +1523,11 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   - Page 17 (commit b9e7fba: Quick with the stacks said, the Table view not served, the fifth review; 34
     files: seven changed against the live copy, `index.html`, `six/six.js`, `six/six.css`,
     `six/review.js`, `hyper.html`, `hyper/hyper.js` and `hyper/review.js`, and one new, `six/spot.js`)
-    is live there since 30 December 2026, 20:06 UTC, with page 3 of the Daily Hyper page, by the Menlo
-    Gaming session's report. It was asked for at 19:53 UTC, with the hashes of the 34 files, what was
-    checked here and fourteen cases for a preview, and went up under the owner's standing word ("How a
-    page goes up changed", below); the user was told in the same turn that the request is the go-ahead.
+    was live there from 30 December 2026, 20:06 UTC, until page 18 took its place, with page 3 of the
+    Daily Hyper page, by the Menlo Gaming session's reports. It was asked for at 19:53 UTC, with the
+    hashes of the 34 files, what was checked here and fourteen cases for a preview, and went up under
+    the owner's standing word ("How a page goes up changed", below); the user was told in the same turn
+    that the request is the go-ahead.
     - That session's checks: a fresh clone with 34 of 34 hashes equal to the list; `six/spot.js` and
       the whole change read (no new address, no new browser call, the same store names, nothing sets
       `MENLO_TABLE`); the fourteen cases as sent, one of them again through the page's own buttons; of
@@ -1508,7 +1541,8 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
       34 of 34. Page 16 with page 2 of the Daily Hyper page is kept on the server for a swap back.
     - Seen here from outside, signed out, at 20:08 UTC: 308 for the address, 401 for the page,
       `six/spot.js` and `six/six.js` with `?v=17`. Nobody has opened it signed in on the live address
-      or on a phone, and the user has not yet said what their page shows.
+      or on a phone. What the user said of it, a few hours on: they preferred the one stack of the
+      page before ("the buttons are ok"), which is page 18; the device was not said.
     - That session's remarks, none held back. With fewer players each player's said stack goes and the
       stack under All stays: that is meant (All belongs to no seat, and its button stays lit). The
       page has no way to the games recorded before (no card, no download); they stay in the browser,
@@ -1648,12 +1682,14 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   The earlier guide is at menlo.bet/poker/classic.html. A new page goes up through that session (how: the
   point above). Since 26 December the only login is the owner's own: from outside only the redirect and the
   refusal without a login can be checked, and the Menlo Gaming session compares the files' hashes on the
-  server (page 16: 33 of 33, on the live folder after the swap). Nobody but the owner has opened it signed
+  server (page 18: 34 of 34, on the live folder after the swap). Nobody but the owner has opened it signed
   in on the live address or on a phone: say so, and treat what they report from the phone as the evidence
   (27 December, of page 10: "it shows page 10"; 28 December, of page 11: "it shows page 11", and then the
   file of two games recorded with it, taken with "Download the file"; the same day, of page 12: "it shows
   page 12"; the device was not said any of the three times, and nothing was said of how the page looks
-  there or of "Copy it"). What the browser kept from page 8 is taken
+  there or of "Copy it"; 30 December, of page 16: "the quick tab seems to work very well"; the same day,
+  of page 17: the one stack of the page before was easier, "the buttons are ok"). What the browser kept
+  from page 8 is taken
   over once, its Standard players as Unknown; what it kept under page 9 stays as it is. Page 11 uses the
   same choices and keeps its recorded games beside them under names of their own, which the earlier pages
   do not touch: a swap back loses no game. Page 12 reads what page 11 kept as it is; a game it records can
