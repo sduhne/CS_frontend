@@ -1466,6 +1466,38 @@ node -e "const S=require('./guide/six/engine.js'),K=require('./guide/six/coach.j
   given was six players, as a judgment: players who ignore the prizes are a mistake the three-player game
   does not have, and waiting is paid there. Do not turn that into a promise, and keep any results the user
   reports from either game.
+- **Three players, by the hour** (asked on 1 January 2027: "Do you think a 3 player spin and go wins more
+  usd per hour? If so lets build a similar guide but for three players; and start making it more robus
+  with hand histories and summaries"; the playbook, "Three players or six", "By the hour").
+  - The answer given: no, as a judgment. Nothing shows it, and nothing was built: the request was "if so".
+  - The figures behind it. The user's 53 six-player games: 6.5 minutes and 18.9 hands a game (x4 4.7
+    minutes, x6 6.8; to the last two 9.2), 2.75 hands a minute at a table. A three-player game by the
+    simulator of whole games (`tools/spin_sim.py`, everybody all-in or fold) with the pace of the user's
+    own tables (3.8 hands a minute with three players, 5.5 heads-up): 3.3 minutes, of which the player
+    sits 2.8 (12 hands); x2 2.8 minutes, x3 3.5. So about twice the games an hour at the same number of
+    tables, and 1.6 times the hands a minute at each, every one played from the button or a blind.
+  - So three players earn more an hour only with an edge a game of at least half the six-player one, and
+    lose the 7% twice as fast without one. Known of the edge: published three-player winners 2 to 3% a
+    game with every play open; all-in or fold about break-even at best in the simulation; no three-player
+    results of the user's; 52 six-player games (+0.37 a game, give or take 0.32). With three or four
+    tables a point of edge is about 0.3 buy-ins an hour at six players and 0.6 at three (30 and 60
+    games an hour).
+  - One of the two reasons for the pick of 27 December is weaker, and the user was told so: at their
+    tables players who cover an all-in do not call for chips. What is left for six players: the page is
+    fitted to 265 of their own opponents, their results are being counted there, and a change of game
+    starts the count again. What speaks for three: the exact solution, their calls with a middling ace
+    are often right there, and a result shows twice as fast. That the three-player game has more
+    chart-trained regulars is a judgment, not a count.
+  - What they were told to do: stay with one game until about 400 games are counted (they have 52).
+  - If they play three players anyway. The guide for it is the earlier page's Spin & Go mode
+    (`guide/classic.html`: a stack a seat, exact all-ins, Standard, Loose, Tight), on the site since that
+    page went up and linked from the foot. A Quick page in the new style for three players was not built.
+    It would be the six-player Quick with one prize (`prizes: [1]`; the wheel's x10 pays two places): that
+    solver was held to the exact three-player solutions (0.0004 to 0.002bb a decision, in the playbook).
+    The reader of hand histories stops at a game of three players: teach it from their first file, never
+    from memory, then `review` and `field` as for six players. With one prize nobody folds for the
+    prizes: what to count of those tables is calls that are too wide and first all-ins that are too few.
+  - Not a forecast either way. Keep what they report from either game.
 - **It is a chart.** GGPoker forbids charts and outside help during real-money play (since October 2026, any
   third-party tool). The user has said they use it to train. Do not add anything that reads the screen or
   the poker client. The rule was named to the user once more on 28 December 2026, with the review of the

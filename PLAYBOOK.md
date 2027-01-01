@@ -2020,6 +2020,41 @@ own tables the two start level:
 - **The coach's pick is six players**, on the two points above, for a player who trains with this page and
   whose aim is to reach the money first. It is a judgment, not a measurement. The user's own results in
   either game (games played, places) are the first real check: keep them.
+- **By the hour** (asked on 1 January 2027: does the three-player game win more dollars an hour?). Dollars
+  an hour are the edge a game, times the games an hour, times the buy-in.
+  - *Games an hour.* The player's own 53 six-player games lasted 6.5 minutes and 18.9 hands on average,
+    from their first hand to their last (x4: 4.7 minutes and 13.4 hands; x6: 6.8 and 20.7; the 20 games
+    played to the last two: 9.2 and 28.3), at 2.75 hands a minute (2.1 with six players, 2.4 with five, 2.9
+    with four, 3.8 with three, 5.5 heads-up). A three-player game, by the simulator of "Spins" (everybody
+    all-in or fold) run with those last two paces, lasts 3.3 minutes and 15 hands, of which a player sits
+    2.8 minutes and 12 hands (x2: 2.8 minutes; x3: 3.5; the deeper wheels 5 to 6). Real tables also call
+    and raise small, so a game lasts a little longer, but the blinds go by the clock. So: about twice the
+    games an hour at the same number of tables, and at each table 1.6 times the hands a minute (4.4 for
+    2.75), every one of them played from the button or a blind. At the same number of hands a minute it
+    is a quarter to a half more games.
+  - *The edge a game* is the unknown in both. Three players earn more an hour only with an edge a game of
+    at least about half of the six-player one, and without an edge they pay the 7% twice as fast.
+    Published three-player winners make 2 to 3% a game with every play open; all-in or fold came to
+    about break-even at best in the simulation ("Spins"). The player has no three-player results, and 52
+    six-player games (+0.37 a game, give or take 0.32) are a run, not yet an edge.
+  - *In buy-ins.* With three or four tables that is about 30 six-player games an hour or about 60
+    three-player ones, so one point of edge is 0.3 buy-ins an hour at six players and 0.6 at three. A
+    good three-player regular's 2 to 3% would be 1.2 to 1.8 buy-ins an hour there; one game swings by
+    1.5.
+  - *The pick of 27 December, looked at again.* Its first reason has lost weight by the player's own
+    count: at their tables a player who covers an all-in calls no more often than a solid one (62 calls
+    where players for chips would have made 116), so players who ignore the prizes are not the common
+    mistake there. For staying with six players: the page is fitted to the 265 players of those tables,
+    the player's results are being counted there, and every change of game starts that count again. For
+    three players: chips are money, so the answers are the exact solution with nothing taken on trust
+    about prizes; a call with a middling ace, the player's costliest habit, is often right there; and
+    twice the games an hour place a result twice as fast (400 games in about six hours of three or four
+    tables, for about twelve). Against: it is the most studied game of the two, by reputation the one
+    with the most chart-trained regulars (a judgment; nobody here has counted a three-player table).
+  - *The answer given*: no, as a judgment: nothing shows that three players win more an hour, and the
+    likelier reading of what is known is that they do not. Nothing was built for it, since the request
+    was "if so". A guide for three players is there already ("Spin & Go in the quick guide"). No hand
+    history of three players has been read: the reader stops at one until it is taught from a real file.
 
 ### How the answers are made
 
