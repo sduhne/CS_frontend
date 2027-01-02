@@ -1,0 +1,7 @@
+<div class="head"><h1>Configuración</h1></div>
+<div class="tabs" role="group" aria-label="Secciones">
+<a href="{% url 'config:company' %}"{% if tab == "company" %} aria-current="true"{% endif %}>Empresa</a>
+<a href="{% url 'config:users' %}"{% if tab == "users" %} aria-current="true"{% endif %}>Usuarios</a>
+<a href="{% url 'config:catalogs' %}"{% if tab == "catalogs" %} aria-current="true"{% endif %}>Catálogos</a>
+{% if DEMO_MODE %}<a href="{% url 'config:demo' %}"{% if tab == "demo" %} aria-current="true"{% endif %}>Datos de demostración</a>{% endif %}
+</div>

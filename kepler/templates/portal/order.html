@@ -1,0 +1,18 @@
+{% extends "portal/base.html" %}
+{% load kepler %}
+{% block title %}{{ order.number }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'portal:orders' %}">Pedidos y cotizaciones</a> / {{ order.number }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{% if order.is_quote %}Cotización{% else %}Pedido{% endif %} {{ order.number }}</h1>
+<div class="chips"><span class="chip">{{ order.currency }}</span><span class="chip">{% if order.payment_term_days %}Crédito {{ order.payment_term_days }} días{% else %}Contado{% endif %}</span></div></div>
+<div class="actions"><a class="btn" href="{% url 'portal:order_print' order.pk %}">Imprimir / PDF</a>
+{% if order.status == "sent" %}<form method="post" data-confirm="¿Aceptar la cotización {{ order.number }}? Se convierte en pedido en firme.">{% csrf_token %}<input type="hidden" name="accion" value="aceptar"><button class="btn primary" type="submit">Aceptar cotización</button></form>{% endif %}</div></div>
+{% include "partials/steps.html" %}
+<section class="card"><dl class="dl"><dt>Fecha</dt><dd class="mono">{{ order.date|fecha }}</dd>{% if order.validity_date %}<dt>Vigencia</dt><dd class="mono">{{ order.validity_date|fecha }}</dd>{% endif %}<dt>Le atiende</dt><dd>{{ order.salesperson.get_full_name|default:"Ventas" }}</dd>{% if order.client_ref %}<dt>Su orden de compra</dt><dd class="mono">{{ order.client_ref }}</dd>{% endif %}</dl></section>
+<section class="card"><h2>Partidas</h2>
+{% if order.status == "sale" %}{% include "partials/lines_table.html" with doc=order progress="sale" progress_label="Entregado" %}{% else %}{% include "partials/lines_table.html" with doc=order %}{% endif %}
+{% if order.notes %}<p class="note">{{ order.notes }}</p>{% endif %}</section>
+{% if invoices %}<section class="card flush"><h2>Facturas de este pedido</h2><div class="table-wrap"><table class="t"><tbody>
+{% for inv in invoices %}<tr><th scope="row" class="key"><a href="{% url 'portal:invoice' inv.pk %}">{{ inv.number }}</a></th><td class="mono">{{ inv.date|fecha }}</td><td class="num">{{ inv.total|money }}</td><td>{% state inv.state inv.state_label %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+<div class="head"><h1>Contabilidad</h1><div class="actions"><a class="btn primary" href="{% url 'contabilidad:entry_new' %}">Nueva póliza</a></div></div>
+<div class="tabs" role="group" aria-label="Secciones">
+<a href="{% url 'contabilidad:entries' %}"{% if tab == "entries" %} aria-current="true"{% endif %}>Pólizas</a>
+<a href="{% url 'contabilidad:accounts' %}"{% if tab == "accounts" %} aria-current="true"{% endif %}>Catálogo de cuentas</a>
+<a href="{% url 'contabilidad:ledger' %}"{% if tab == "ledger" %} aria-current="true"{% endif %}>Libro mayor</a>
+<a href="{% url 'contabilidad:banks' %}"{% if tab == "banks" %} aria-current="true"{% endif %}>Bancos y caja</a>
+</div>

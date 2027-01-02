@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Tablero{% endblock %}
+{% block content %}
+<div class="head">
+  <h1>Tablero</h1>
+  <div class="context">Al {{ today|fecha_texto }} · {{ company.currency }} · {{ company.name }}</div>
+</div>
+<div class="toolbar">
+  <div class="tabs" role="group" aria-label="Periodo">
+    {% for key, label in periods %}<a href="?p={{ key }}"{% if key == period %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+  </div>
+  <div class="actions">
+    {% if profile|can:"ventas" %}<a class="btn" href="{% url 'ventas:new' %}">Nueva cotización</a>{% endif %}
+    {% if profile|can:"facturacion" %}<a class="btn primary" href="{% url 'facturacion:new' 'out_invoice' %}">Nueva factura</a>{% endif %}
+  </div>
+</div>
+
+{% if sales is not None %}
+<div class="grid c4">
+  <div class="kpi"><div class="eyebrow">Ventas facturadas · {{ period_label }}</div>
+    <div class="value">{{ sales|money }}</div>
+    <div class="sub">{% delta sales_delta %} vs. periodo anterior</div></div>
+  <div class="kpi">{% if ar_overdue_count %}<span class="flag" aria-hidden="true"></span>{% endif %}
+    <div class="eyebrow">Por cobrar</div>
+    <div class="value">{{ ar_total|money }}</div>
+    <div class="sub">{% if ar_overdue_count %}<a class="down" href="{% url 'reportes:aging' 'cobrar' %}">▼ {{ ar_overdue_count }} vencida{{ ar_overdue_count|pluralize }} · {{ ar_overdue|money }}</a>{% else %}Toda la cartera está al corriente{% endif %}</div></div>
+  <div class="kpi"><div class="eyebrow">Por pagar</div>
+    <div class="value">{{ ap_total|money }}</div>
+    <div class="sub">vence en 7 días · {{ ap_week|money }}</div></div>
+  {% if bank_total is not None %}<div class="kpi"><div class="eyebrow">Bancos y caja</div>
+    <div class="value">{{ bank_total|money }}</div>
+    <div class="sub">{{ bank_count }} cuenta{{ bank_count|pluralize }} · saldo en libros</div></div>{% endif %}
+</div>
+{% endif %}
+
+<div class="split">
+  {% if chart %}<section class="card wide" aria-labelledby="g1">
+    <div class="card-head"><h2 id="g1">Ventas facturadas · últimos {{ chart.bars|length }} meses cerrados</h2><span class="mono muted">miles de {{ company.currency }}, sin IVA</span></div>
+    <div class="chart">
+      <svg viewBox="0 0 560 210" role="img" aria-label="Ventas facturadas por mes, en miles de pesos. {{ chart.summary }}">
+        {% for t in chart.ticks %}<line class="grid-line" x1="{{ chart.left }}" y1="{{ t.y }}" x2="{{ chart.right }}" y2="{{ t.y }}"/><text class="axis" x="44" y="{{ t.text_y }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+        {% for b in chart.bars %}<path class="bar" d="{{ b.path }}"/><text class="axis" x="{{ b.cx }}" y="200" text-anchor="middle">{{ b.month }}</text>{% endfor %}
+        <text class="tip-label" x="{{ chart.last.cx }}" y="{{ chart.last.label_y }}" text-anchor="middle">{{ chart.last.thousands }}</text>
+        {% for b in chart.bars %}<rect class="hit" x="{{ b.slot_x }}" y="{{ chart.top }}" width="{{ b.slot_w }}" height="152" tabindex="0" role="img" aria-label="{{ b.label }}: {{ b.amount|money }} {{ company.currency }}" data-tip-title="{{ b.label }}" data-tip-value="{{ b.amount|money }} {{ company.currency }}"/>{% endfor %}
+      </svg>
+    </div>
+    <details class="reveal"><summary class="link note">Ver las cifras en tabla</summary>
+      <div class="table-wrap"><table class="t"><thead><tr><th scope="col">Mes</th><th scope="col" class="num">Ventas sin IVA</th></tr></thead>
+      <tbody>{% for b in chart.bars %}<tr><th scope="row">{{ b.label }}</th><td class="num">{{ b.amount|money }}</td></tr>{% endfor %}</tbody></table></div>
+    </details>
+  </section>{% endif %}
+  {% if funnel %}<section class="card narrow" aria-labelledby="g2">
+    <div class="card-head"><h2 id="g2">Embudo de ventas · CRM</h2><span class="mono muted">monto esperado, {{ company.currency }}</span></div>
+    <div class="funnel">
+      {% for r in funnel.rows %}<div><div class="rowline"><span>{{ r.stage.name }} · {{ r.count }}</span><span class="mono">{{ r.total|money0 }}</span></div>
+        <svg role="img" aria-label="{{ r.stage.name }}: {{ r.total|money0 }}"><rect class="bar" x="0" y="0" width="{% if r.width > 2 %}6{% else %}0{% endif %}" height="12"/><rect class="bar" x="0" y="0" width="{{ r.width|unlocalize_num }}%" height="12" rx="4"/></svg></div>{% endfor %}
+    </div>
+    <a class="link" href="{% url 'crm:kanban' %}">Abrir el tablero de oportunidades</a>
+  </section>{% endif %}
+</div>
+
+<div class="split">
+  {% if receivables is not None %}<section class="card flush wide" aria-labelledby="t1">
+    <div class="card-head"><h2 id="t1">Facturas por cobrar</h2><a class="link note" href="{% url 'facturacion:list' %}?estado=abiertas">Ver todas</a></div>
+    <div class="table-wrap"><table class="t min-s">
+      <thead><tr><th scope="col">Folio</th><th scope="col">Cliente</th><th scope="col">Vence</th><th scope="col" class="num">Saldo</th><th scope="col">Estado</th></tr></thead>
+      <tbody>
+      {% for inv in receivables %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' inv.pk %}">{{ inv.number }}</a></th><td>{{ inv.partner.name }}</td><td class="mono">{{ inv.due_date|fecha }}</td><td class="num">{{ inv.residual_mxn|money }}</td><td>{% state inv.state inv.state_label %}</td></tr>
+      {% empty %}<tr><td colspan="5" class="empty">Todas las facturas están cobradas.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </section>{% endif %}
+  {% if iva %}<section class="card narrow" aria-labelledby="t2">
+    <h2 id="t2">IVA de {{ iva.first|mes }} · flujo de efectivo</h2>
+    <div class="pairs">
+      <div><span>IVA trasladado cobrado</span><span class="mono">{{ iva.causado|money }}</span></div>
+      <div><span>IVA acreditable pagado</span><span class="mono">{{ iva.acreditable|neg|money }}</span></div>
+      <div><span>IVA retenido por enterar</span><span class="mono">{{ iva.retenido|money }}</span></div>
+      <div class="strong"><span>{% if iva.saldo >= 0 %}IVA a cargo{% else %}Saldo a favor{% endif %}</span><span class="mono">{% if iva.saldo >= 0 %}{{ iva.a_cargo|money }}{% else %}{{ iva.a_favor|money }}{% endif %}</span></div>
+    </div>
+    <p class="note">Calculado sobre lo efectivamente cobrado y pagado en el mes. <a class="link" href="{% url 'reportes:iva' %}?anio={{ iva.year }}&amp;mes={{ iva.month }}">Abrir el reporte</a></p>
+  </section>{% endif %}
+</div>
+{% endblock %}

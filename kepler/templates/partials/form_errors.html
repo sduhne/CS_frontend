@@ -1,0 +1,2 @@
+{% if form.non_field_errors %}<div class="flash error" role="alert"><span class="tag">Revisa</span><span>{% for e in form.non_field_errors %}{{ e }} {% endfor %}</span></div>{% endif %}
+{% if formset and formset.non_form_errors %}<div class="flash error" role="alert"><span class="tag">Revisa</span><span>{% for e in formset.non_form_errors %}{{ e }} {% endfor %}</span></div>{% endif %}

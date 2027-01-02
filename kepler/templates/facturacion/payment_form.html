@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{% if inv.is_sale %}Registrar cobro{% else %}Registrar pago{% endif %}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'facturacion:detail' inv.pk %}">{{ inv.number }}</a> / {% if inv.is_sale %}Cobro{% else %}Pago{% endif %}</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>{% if inv.is_sale %}Registrar cobro{% else %}Registrar pago{% endif %} · {{ inv.number }}</h1></div>
+<div class="split">
+<form method="post" class="stack wide" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><div class="form-grid">
+{% for f in form %}{% field f %}{% endfor %}
+</div>
+{% if inv.is_sale and inv.metodo_pago == "PPD" %}<p class="note">Esta factura es PPD: al guardar se genera el complemento de recepción de pagos con la parcialidad y el saldo insoluto.</p>{% endif %}
+</section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button><a class="btn" href="{% url 'facturacion:detail' inv.pk %}">Cancelar</a></div>
+</form>
+<section class="card narrow"><h2 class="eyebrow">Factura</h2><div class="lead">{{ inv.partner.name }}</div>
+<div class="pairs"><div><span>Total</span><span class="mono">{{ inv.total|money }} {{ inv.currency }}</span></div><div><span>Pagado</span><span class="mono">{{ inv.paid_amount|money }}</span></div><div class="strong"><span>Saldo</span><span class="mono">{{ inv.amount_residual|money }}</span></div></div>
+<p class="note">Vence el {{ inv.due_date|fecha }}. El IVA correspondiente pasa a {% if inv.is_sale %}cobrado{% else %}acreditable pagado{% endif %} en la misma póliza.</p></section>
+</div>
+{% endblock %}

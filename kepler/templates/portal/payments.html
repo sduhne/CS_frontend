@@ -1,0 +1,11 @@
+{% extends "portal/base.html" %}
+{% load kepler %}
+{% block title %}Pagos{% endblock %}
+{% block content %}
+<div class="head"><h1>Pagos</h1></div>
+<section class="card flush"><div class="table-wrap"><table class="t min-m">
+<thead><tr><th scope="col">Folio</th><th scope="col">Fecha</th><th scope="col">Forma de pago</th><th scope="col">Factura</th><th scope="col">Referencia</th><th scope="col" class="num">Importe</th><th scope="col">Complemento</th></tr></thead>
+<tbody>{% for p in page %}<tr><th scope="row" class="mono">{{ p.number }}</th><td class="mono">{{ p.date|fecha }}</td><td>{{ p.get_forma_pago_display }}</td><td class="mono">{% for a in p.allocations.all %}<a class="link" href="{% url 'portal:invoice' a.invoice.pk %}">{{ a.invoice.number }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</td><td class="mono">{{ p.reference }}</td><td class="num">{{ p.amount|money }} {{ p.currency }}</td><td>{% if p.cfdi_uuid %}<a class="link" href="{% url 'portal:payment_xml' p.pk %}">XML</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="empty">Todavía sin pagos registrados.</td></tr>{% endfor %}</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

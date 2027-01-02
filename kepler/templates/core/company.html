@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Empresa{% endblock %}
+{% block content %}
+{% include "core/_tabs.html" %}
+<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><h2>Datos fiscales del emisor</h2>
+<p class="note">Estos datos aparecen en cada CFDI y en la contabilidad electrónica.</p>
+<div class="form-grid">
+{% field form.name "wide" %}{% field form.trade_name %}{% field form.rfc %}{% field form.regimen_fiscal %}{% field form.zip_code %}
+</div></section>
+<section class="card"><h2>Domicilio y contacto</h2>
+<div class="form-grid">
+{% field form.street "wide" %}{% field form.colonia %}{% field form.city %}{% field form.state %}{% field form.phone %}{% field form.email %}{% field form.website %}
+</div></section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button></div>
+</form>
+{% endblock %}

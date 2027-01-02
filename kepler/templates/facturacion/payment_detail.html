@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ payment.number }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'pagos:list' %}">Cobros y pagos</a> / {{ payment.number }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{{ payment.get_kind_display }} {{ payment.number }}</h1>
+<div class="chips"><span class="chip">{{ payment.get_status_display }}</span>{% if payment.cfdi_uuid %}<span class="chip">Complemento de pago 2.0</span>{% endif %}</div></div>
+<div class="actions">
+{% if payment.cfdi_uuid %}<a class="btn" href="{% url 'pagos:xml' payment.pk %}">XML del complemento</a>{% endif %}
+{% if payment.status == "posted" %}<form method="post" data-confirm="¿Cancelar {{ payment.number }}? El saldo volverá a la factura.">{% csrf_token %}<input type="hidden" name="accion" value="cancelar"><button class="btn danger" type="submit">Cancelar</button></form>{% endif %}
+</div></div>
+<div class="grid c2">
+<section class="card"><h2 class="eyebrow">Movimiento</h2><div class="lead"><a href="{% url 'contactos:detail' payment.partner.pk %}">{{ payment.partner.name }}</a></div>
+<dl class="dl"><dt>Fecha</dt><dd class="mono">{{ payment.date|fecha }}</dd><dt>Importe</dt><dd class="mono">{{ payment.amount|money }} {{ payment.currency }}</dd>{% if payment.currency != company.currency %}<dt>Tipo de cambio</dt><dd class="mono">{{ payment.exchange_rate|num }} · {{ payment.amount_mxn|money }} {{ company.currency }}</dd>{% endif %}
+<dt>Forma de pago</dt><dd>{{ payment.get_forma_pago_display }}</dd><dt>Cuenta</dt><dd>{{ payment.bank_account.name }}</dd><dt>Referencia</dt><dd class="mono">{{ payment.reference|default:"Sin referencia" }}</dd>
+{% if payment.cfdi_uuid %}<dt>Folio del complemento</dt><dd class="mono">{{ payment.cfdi_uuid }}</dd>{% endif %}</dl></section>
+<section class="card flush"><h2>Facturas pagadas</h2><div class="table-wrap"><table class="t"><thead><tr><th scope="col">Factura</th><th scope="col" class="num">Parcialidad</th><th scope="col" class="num">Saldo anterior</th><th scope="col" class="num">Pagado</th><th scope="col" class="num">Saldo insoluto</th></tr></thead><tbody>
+{% for a in allocations %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' a.invoice.pk %}">{{ a.invoice.number }}</a></th><td class="num">{{ a.installment }}</td><td class="num">{{ a.previous_balance|money }}</td><td class="num">{{ a.amount|money }}</td><td class="num">{{ a.new_balance|money }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+</div>
+{% if payment.journal_entry %}<section class="card flush"><div class="card-head"><h2>Póliza contable</h2><a class="link mono" href="{% url 'contabilidad:entry' payment.journal_entry.pk %}">{{ payment.journal_entry.number }}</a></div>
+{% include "partials/entry_lines.html" %}</section>{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Auxiliar de la DIOT{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / DIOT</nav>{% endblock %}
+{% block content %}
+{% include "reportes/_head.html" with title="Auxiliar de la DIOT" subtitle="Operaciones con terceros" %}
+{% include "reportes/_month.html" %}
+<section class="card flush">
+<div class="card-head"><h2>Pagado a proveedores del {{ data.first|fecha }} al {{ data.last|fecha }}</h2><span class="mono muted">{{ company.currency }}</span></div>
+<div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">RFC</th><th scope="col">Proveedor</th><th scope="col">Tercero</th><th scope="col">Operación</th><th scope="col" class="num">Base 16%</th><th scope="col" class="num">Base 8%</th><th scope="col" class="num">Base 0%</th><th scope="col" class="num">Exento</th><th scope="col" class="num">IVA pagado</th><th scope="col" class="num">IVA retenido</th></tr></thead>
+<tbody>{% for r in data.rows %}<tr><td class="mono">{{ r.partner.rfc }}</td><th scope="row">{{ r.partner.name }}</th><td class="mono">{{ r.partner.tipo_tercero }}</td><td class="mono">{{ r.partner.tipo_operacion }}</td><td class="num">{{ r.base16|money }}</td><td class="num">{{ r.base8|money }}</td><td class="num">{{ r.base0|money }}</td><td class="num">{{ r.exento|money }}</td><td class="num">{{ r.iva|money }}</td><td class="num">{{ r.ret_iva|money }}</td></tr>
+{% empty %}<tr><td colspan="10" class="empty">Sin pagos a proveedores en el mes.</td></tr>{% endfor %}</tbody>
+<tfoot><tr><td></td><th scope="row" colspan="3">Total</th><td class="num">{{ data.totals.base16|money }}</td><td class="num">{{ data.totals.base8|money }}</td><td class="num">{{ data.totals.base0|money }}</td><td class="num">{{ data.totals.exento|money }}</td><td class="num">{{ data.totals.iva|money }}</td><td class="num">{{ data.totals.ret_iva|money }}</td></tr></tfoot>
+</table></div></section>
+<p class="note">La DIOT se arma con lo efectivamente pagado en el mes. Este auxiliar entrega las bases por tasa y por proveedor para capturar o cargar la declaración.</p>
+{% endblock %}

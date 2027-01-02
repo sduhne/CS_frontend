@@ -1,0 +1,16 @@
+{% extends "portal/base.html" %}
+{% load kepler %}
+{% block title %}Facturas{% endblock %}
+{% block content %}
+<div class="head"><h1>Facturas</h1></div>
+<div class="tabs" role="group" aria-label="Estado">
+<a href="{% qs estado=None %}"{% if tab == "todas" %} aria-current="true"{% endif %}>Todas</a>
+<a href="{% qs estado='abiertas' %}"{% if tab == "abiertas" %} aria-current="true"{% endif %}>Con saldo</a>
+<a href="{% qs estado='pagadas' %}"{% if tab == "pagadas" %} aria-current="true"{% endif %}>Pagadas</a>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Folio</th><th scope="col">Tipo</th><th scope="col">Fecha</th><th scope="col">Vence</th><th scope="col" class="num">Total</th><th scope="col" class="num">Saldo</th><th scope="col">Estado</th><th scope="col">Archivos</th></tr></thead>
+<tbody>{% for inv in page %}<tr><th scope="row" class="key"><a href="{% url 'portal:invoice' inv.pk %}">{{ inv.number }}</a></th><td>{% if inv.is_refund %}Nota de crédito{% else %}Factura{% endif %}</td><td class="mono">{{ inv.date|fecha }}</td><td class="mono">{{ inv.due_date|fecha }}</td><td class="num">{{ inv.total|money }} {{ inv.currency }}</td><td class="num">{{ inv.amount_residual|money }}</td><td>{% state inv.state inv.state_label %}</td><td><a class="link" href="{% url 'portal:invoice_xml' inv.pk %}">XML</a> · <a class="link" href="{% url 'portal:invoice_print' inv.pk %}">PDF</a></td></tr>
+{% empty %}<tr><td colspan="8" class="empty">Sin facturas en esta vista.</td></tr>{% endfor %}</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

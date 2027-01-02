@@ -1,0 +1,8 @@
+# Versiones exactas. Todas se instalan desde wheels, sin compilador.
+Django==5.2.20
+asgiref==3.14.0
+sqlparse==0.6.1
+gunicorn==27.0.1
+whitenoise==6.12.0
+dj-database-url==3.2.0
+# Para PostgreSQL: añade psycopg[binary] y define KEPLER_DATABASE_URL.

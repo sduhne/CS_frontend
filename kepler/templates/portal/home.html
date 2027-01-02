@@ -1,0 +1,24 @@
+{% extends "portal/base.html" %}
+{% load kepler %}
+{% block title %}Portal de clientes{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{{ partner.name }}</h1><div class="chips"><span class="chip">RFC {{ partner.rfc }}</span><span class="chip">{% if partner.payment_term_days %}Crédito {{ partner.payment_term_days }} días{% else %}Contado{% endif %}</span></div></div></div>
+<div class="grid c3">
+<div class="kpi"><div class="eyebrow">Saldo por pagar</div><div class="value">{{ balance|money }}</div><div class="sub">{{ open_count }} factura{{ open_count|pluralize }} con saldo · {{ partner.currency }}</div></div>
+<div class="kpi">{% if overdue_count %}<span class="flag" aria-hidden="true"></span>{% endif %}<div class="eyebrow">Vencido</div><div class="value">{{ overdue_total|money }}</div><div class="sub">{% if overdue_count %}<span class="down">▼ {{ overdue_count }} factura{{ overdue_count|pluralize }} vencida{{ overdue_count|pluralize }}</span>{% else %}al corriente{% endif %}</div></div>
+<div class="kpi"><div class="eyebrow">Cotizaciones por responder</div><div class="value">{{ quotes|length }}</div><div class="sub">{% if quotes %}esperan su aceptación{% else %}sin pendientes{% endif %}</div></div>
+</div>
+{% if quotes %}<section class="card flush"><h2>Cotizaciones por responder</h2><div class="table-wrap"><table class="t min-s"><tbody>
+{% for o in quotes %}<tr><th scope="row" class="key"><a href="{% url 'portal:order' o.pk %}">{{ o.number }}</a></th><td class="mono">{{ o.date|fecha }}</td><td>{% if o.validity_date %}Vigente hasta {{ o.validity_date|fecha }}{% endif %}</td><td class="num">{{ o.total|money }} {{ o.currency }}</td><td><a class="btn small" href="{% url 'portal:order' o.pk %}">Revisar</a></td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+<section class="card flush"><div class="card-head"><h2>Facturas con saldo</h2><a class="link" href="{% url 'portal:invoices' %}?estado=abiertas">Ver todas</a></div>
+<div class="table-wrap"><table class="t min-m">
+<thead><tr><th scope="col">Factura</th><th scope="col">Fecha</th><th scope="col">Vence</th><th scope="col" class="num">Total</th><th scope="col" class="num">Saldo</th><th scope="col">Estado</th></tr></thead>
+<tbody>{% for inv in open_invoices %}<tr><th scope="row" class="key"><a href="{% url 'portal:invoice' inv.pk %}">{{ inv.number }}</a></th><td class="mono">{{ inv.date|fecha }}</td><td class="mono">{{ inv.due_date|fecha }}</td><td class="num">{{ inv.total|money }}</td><td class="num">{{ inv.amount_residual|money }}</td><td>{% state inv.state inv.state_label %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Sin saldos pendientes.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="card flush"><div class="card-head"><h2>Pedidos recientes</h2><a class="link" href="{% url 'portal:orders' %}">Ver todos</a></div>
+<div class="table-wrap"><table class="t min-m">
+<thead><tr><th scope="col">Pedido</th><th scope="col">Fecha</th><th scope="col" class="num">Total</th><th scope="col">Entrega</th><th scope="col">Facturación</th></tr></thead>
+<tbody>{% for o in orders %}<tr><th scope="row" class="key"><a href="{% url 'portal:order' o.pk %}">{{ o.number }}</a></th><td class="mono">{{ o.date|fecha }}</td><td class="num">{{ o.total|money }} {{ o.currency }}</td><td>{% state o.delivery_status o.get_delivery_status_display %}</td><td>{% state o.invoice_status o.get_invoice_status_display %}</td></tr>
+{% empty %}<tr><td colspan="5" class="empty">Todavía sin pedidos.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

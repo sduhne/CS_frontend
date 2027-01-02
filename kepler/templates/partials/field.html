@@ -1,0 +1,7 @@
+<div class="field {{ css }}{% if f.errors %} has-error{% endif %}">
+{% if is_check %}<label class="check">{{ f }}<span>{{ label }}</span></label>
+{% elif is_multi %}<span class="label" id="{{ f.auto_id }}_label">{{ label }}</span><div class="checks" role="group" aria-labelledby="{{ f.auto_id }}_label">{{ f }}</div>
+{% else %}<label for="{{ f.id_for_label }}">{{ label }}{% if not f.field.required %} <span class="req">(opcional)</span>{% endif %}</label>{{ f }}{% endif %}
+{% if help %}<span class="help">{{ help }}</span>{% endif %}
+{% for error in f.errors %}<span class="error">{{ error }}</span>{% endfor %}
+</div>

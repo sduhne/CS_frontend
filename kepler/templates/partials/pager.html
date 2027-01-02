@@ -1,0 +1,8 @@
+{% load kepler %}{% if page.paginator.count %}<nav class="pager" aria-label="Paginación">
+<span>{{ page.start_index }} a {{ page.end_index }} de {{ page.paginator.count }}</span>
+{% if page.paginator.num_pages > 1 %}<span class="row">
+{% if page.has_previous %}<a class="btn small" href="{% qs pagina=page.previous_page_number %}">Anterior</a>{% endif %}
+<span>Página {{ page.number }} de {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="btn small" href="{% qs pagina=page.next_page_number %}">Siguiente</a>{% endif %}
+</span>{% endif %}
+</nav>{% endif %}

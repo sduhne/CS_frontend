@@ -1,0 +1,3 @@
+{% if messages %}<div class="stack" role="status">
+{% for message in messages %}<div class="flash {{ message.level_tag }}"><span class="tag">{% if message.level_tag == "error" %}Revisa{% elif message.level_tag == "success" %}Listo{% else %}Aviso{% endif %}</span><span>{{ message }}</span></div>{% endfor %}
+</div>{% endif %}

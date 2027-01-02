@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ order.number }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'ventas:list' %}">Ventas</a> / {{ order.number }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{% if order.is_quote %}Cotización{% else %}Pedido{% endif %} {{ order.number }}</h1>
+<div class="chips"><span class="chip">{{ order.currency }}</span><span class="chip">{% if order.payment_term_days %}Crédito {{ order.payment_term_days }} días{% else %}Contado{% endif %}</span>{% if order.client_ref %}<span class="chip">OC cliente {{ order.client_ref }}</span>{% endif %}</div></div>
+<div class="actions">
+<a class="btn" href="{% url 'ventas:print' order.pk %}">Imprimir / PDF</a>
+{% if order.is_quote %}<a class="btn" href="{% url 'ventas:edit' order.pk %}">Editar</a>
+{% if order.status == "draft" %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="enviar"><button class="btn" type="submit">Marcar enviada</button></form>{% endif %}
+<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="confirmar"><button class="btn primary" type="submit">Confirmar pedido</button></form>{% endif %}
+{% if order.can_deliver %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="entregar"><button class="btn{% if not order.can_invoice %} primary{% endif %}" type="submit">Entregar</button></form>{% endif %}
+{% if order.can_invoice %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="facturar"><button class="btn primary" type="submit">Facturar</button></form>{% endif %}
+{% if order.status != "cancel" %}<form method="post" data-confirm="¿Cancelar {{ order.number }}?">{% csrf_token %}<input type="hidden" name="accion" value="cancelar"><button class="btn danger" type="submit">Cancelar</button></form>{% endif %}
+</div></div>
+{% include "partials/steps.html" %}
+<div class="grid c2">
+<section class="card"><h2 class="eyebrow">Cliente</h2><div class="lead"><a href="{% url 'contactos:detail' order.partner.pk %}">{{ order.partner.name }}</a></div>
+<dl class="dl"><dt>RFC</dt><dd class="mono">{{ order.partner.rfc }}</dd><dt>Contacto</dt><dd>{{ order.partner.contact_name|default:"Sin contacto" }}</dd><dt>Saldo por cobrar</dt><dd class="mono">{{ order.partner.receivable|money }}</dd></dl></section>
+<section class="card"><h2 class="eyebrow">Documento</h2>
+<dl class="dl"><dt>Fecha</dt><dd class="mono">{{ order.date|fecha }}</dd><dt>Vigencia</dt><dd class="mono">{{ order.validity_date|fecha|default:"Sin vigencia" }}</dd><dt>Vendedor</dt><dd>{{ order.salesperson.get_full_name|default:"Sin asignar" }}</dd><dt>Almacén</dt><dd>{{ order.warehouse }}</dd>{% if order.opportunity %}<dt>Oportunidad</dt><dd><a class="link" href="{% url 'crm:detail' order.opportunity.pk %}">{{ order.opportunity.name }}</a></dd>{% endif %}</dl></section>
+</div>
+<section class="card"><h2>Partidas</h2>
+{% include "partials/lines_table.html" with doc=order progress="sale" progress_label="Entregado" %}
+{% if order.notes %}<p class="note">{{ order.notes }}</p>{% endif %}</section>
+<div class="split">
+<div class="stack wide">
+{% if invoices %}<section class="card flush"><h2>Facturas</h2><div class="table-wrap"><table class="t"><tbody>
+{% for inv in invoices %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' inv.pk %}">{{ inv.display_number }}</a></th><td class="mono">{{ inv.date|fecha }}</td><td class="num">{{ inv.total|money }}</td><td>{% state inv.state inv.state_label %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if moves %}<section class="card flush"><h2>Entregas</h2><div class="table-wrap"><table class="t"><thead><tr><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Costo unitario</th></tr></thead><tbody>
+{% for m in moves %}<tr><td class="mono">{{ m.date|fecha }}</td><th scope="row">{{ m.product.name }}</th><td class="num">{{ m.qty|num }}</td><td class="num">{{ m.unit_cost|money }}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+</div>
+<div class="narrow">{% include "partials/history.html" %}</div>
+</div>
+{% endblock %}

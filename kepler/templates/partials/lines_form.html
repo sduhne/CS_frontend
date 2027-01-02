@@ -1,0 +1,24 @@
+{% comment %}Tabla editable de partidas. Requiere: formset, y json_script "line-data".{% endcomment %}
+{{ formset.management_form }}
+<div class="table-wrap">
+<table class="t lines" data-lines data-prefix="{{ formset.prefix }}" data-mode="{{ mode|default:'sale' }}">
+<thead><tr>
+<th scope="col" class="c-prod">Producto</th><th scope="col" class="c-desc">Descripción</th><th scope="col" class="c-qty">Cantidad</th>
+<th scope="col" class="c-unit">Unidad</th><th scope="col" class="c-price">P. unitario</th><th scope="col" class="c-disc">Desc. %</th>
+<th scope="col" class="c-tax">Impuestos</th><th scope="col" class="c-amt num">Importe</th><th scope="col" class="c-del"><span class="muted">Quitar</span></th>
+</tr></thead>
+<tbody>
+{% for form in formset %}{% include "partials/line_row.html" with form=form %}{% endfor %}
+</tbody>
+</table>
+</div>
+<template data-empty-row>{% include "partials/line_row.html" with form=formset.empty_form %}</template>
+<div class="row spread">
+<button class="btn small" type="button" data-add-line>Agregar partida</button>
+<div class="totals" data-totals aria-live="polite">
+<div><span>Subtotal</span><span class="mono" data-t="subtotal">0.00</span></div>
+<div><span>Impuestos trasladados</span><span class="mono" data-t="tax">0.00</span></div>
+<div data-row="ret" hidden><span>Impuestos retenidos</span><span class="mono" data-t="ret">0.00</span></div>
+<div class="grand"><span>Total</span><span class="mono" data-t="total">0.00</span></div>
+</div>
+</div>

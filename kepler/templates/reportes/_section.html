@@ -1,0 +1,3 @@
+{% load kepler %}<tr class="section"><th scope="rowgroup" colspan="2">{{ title }}</th>{% if pct %}<td></td>{% endif %}</tr>
+{% for i in section.items %}<tr><th scope="row"><span class="mono muted">{{ i.account.code }}</span> {{ i.account.name }}</th><td class="num">{{ i.amount|money }}</td>{% if pct %}<td></td>{% endif %}</tr>{% endfor %}
+<tr class="total"><th scope="row">{{ total_label }}</th><td class="num">{{ section.total|money }}</td>{% if pct %}<td></td>{% endif %}</tr>

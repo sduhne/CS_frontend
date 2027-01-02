@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Compras{% endblock %}
+{% block content %}
+<div class="head"><h1>Compras</h1><div class="actions"><a class="btn primary" href="{% url 'compras:new' %}">Nueva solicitud</a></div></div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Vista">
+<a href="{% qs vista=None %}"{% if tab == "todos" %} aria-current="true"{% endif %}>Todas</a>
+<a href="{% qs vista='solicitudes' %}"{% if tab == "solicitudes" %} aria-current="true"{% endif %}>Solicitudes</a>
+<a href="{% qs vista='ordenes' %}"{% if tab == "ordenes" %} aria-current="true"{% endif %}>Órdenes</a>
+<a href="{% qs vista='recibir' %}"{% if tab == "recibir" %} aria-current="true"{% endif %}>Por recibir</a>
+<a href="{% qs vista='facturar' %}"{% if tab == "facturar" %} aria-current="true"{% endif %}>Por facturar</a>
+</div>
+<form class="search" method="get" role="search">{% if tab != "todos" %}<input type="hidden" name="vista" value="{{ tab }}">{% endif %}
+<input type="search" name="q" value="{{ q }}" placeholder="Folio o proveedor" aria-label="Buscar órdenes"><button class="btn" type="submit">Buscar</button></form>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Folio</th><th scope="col">Proveedor</th><th scope="col">Fecha</th><th scope="col">Entrega esperada</th><th scope="col" class="num">Total</th><th scope="col">Estado</th><th scope="col">Recepción</th><th scope="col">Facturación</th></tr></thead>
+<tbody>
+{% for o in page %}<tr><th scope="row" class="key"><a href="{% url 'compras:detail' o.pk %}">{{ o.number }}</a></th><td>{{ o.partner.name }}</td><td class="mono">{{ o.date|fecha }}</td><td class="mono">{{ o.expected_date|fecha }}</td><td class="num">{{ o.total|money }} {{ o.currency }}</td><td>{% state o.status o.get_status_display %}</td><td>{% if o.status == "purchase" %}{% state o.receipt_status o.get_receipt_status_display %}{% endif %}</td><td>{% if o.status == "purchase" %}{% state o.invoice_status o.get_invoice_status_display %}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">No hay órdenes en esta vista.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

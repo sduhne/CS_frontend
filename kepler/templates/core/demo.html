@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Datos de demostración{% endblock %}
+{% block content %}
+{% include "core/_tabs.html" %}
+<section class="card"><h2>Restablecer la empresa de demostración</h2>
+<p>Esta instancia corre en modo demo con una empresa inventada, Comercializadora Orión. Al restablecer se borran todas las operaciones capturadas y se vuelven a generar seis meses de compras, ventas, facturas, cobros y pólizas.</p>
+<p class="note">Los usuarios se conservan. Las cuentas de prueba vuelven a su contraseña original.</p>
+<form method="post" data-confirm="Se borrarán todas las operaciones capturadas. ¿Continuar?">{% csrf_token %}
+<button class="btn danger" type="submit">Restablecer datos de demostración</button></form>
+</section>
+{% endblock %}

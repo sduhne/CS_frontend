@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}{% if po %}{{ po.number }}{% else %}Nueva solicitud{% endif %}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'compras:list' %}">Compras</a> / {% if po %}<a href="{% url 'compras:detail' po.pk %}">{{ po.number }}</a> / Editar{% else %}Nueva solicitud{% endif %}</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>{% if po %}Editar {{ po.number }}{% else %}Nueva solicitud{% endif %}</h1></div>
+{% if po %}{% url 'compras:detail' po.pk as cancel_url %}{% else %}{% url 'compras:list' as cancel_url %}{% endif %}
+{% include "partials/doc_form.html" with mode="purchase" %}
+{% endblock %}

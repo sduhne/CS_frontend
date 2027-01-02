@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}CRM{% endblock %}
+{% block content %}
+{% include "crm/_head.html" with view="kanban" %}
+<form hidden>{% csrf_token %}</form>
+<div class="kanban" data-kanban>
+{% for col in columns %}<section class="kan-col" aria-labelledby="col{{ col.stage.pk }}">
+<div class="kan-head"><h2 id="col{{ col.stage.pk }}">{{ col.stage.name }} <span class="mono muted" data-count>{{ col.cards|length }}</span></h2><span class="mono" data-sum>{{ col.total|money0 }}</span></div>
+<div class="kan-list" data-stage="{{ col.stage.pk }}">
+{% for opp in col.cards %}<article class="kan-card" draggable="true" data-id="{{ opp.pk }}" data-amount="{{ opp.expected_revenue|unlocalize_num }}" data-move-url="{% url 'crm:move' opp.pk %}">
+{% if opp.pk == attention %}<span class="flag" aria-hidden="true"></span>{% endif %}
+<a class="title" href="{% url 'crm:detail' opp.pk %}">{{ opp.name }}</a>
+<span class="who">{{ opp.customer_label }}</span>
+<div class="foot"><span class="mono">{{ opp.expected_revenue|money0 }}</span>{% if opp.next_step %}<span class="state{% if opp.next_step.overdue %} down{% endif %}">{% if opp.next_step.overdue %}▼ {% endif %}{{ opp.next_step.get_kind_display }} · {{ opp.next_step.due_date|fecha }}</span>{% elif opp.status == "won" %}<span class="state up">Ganada</span>{% endif %}</div>
+</article>{% endfor %}
+</div>
+<p class="note" data-empty{% if col.cards %} hidden{% endif %}>Sin oportunidades en esta etapa.</p>
+</section>{% endfor %}
+</div>
+<p class="note">Arrastra una tarjeta para cambiarla de etapa. La columna de cierre muestra lo ganado en los últimos 30 días. El punto amarillo marca la actividad con más atraso.</p>
+{% endblock %}

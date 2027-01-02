@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Nueva póliza{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'contabilidad:entries' %}">Pólizas</a> / Nueva</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>Nueva póliza</h1></div>
+<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><div class="form-grid">{% field form.kind %}{% field form.date %}{% field form.reference %}{% field form.concept "wide" %}</div></section>
+<section class="card"><h2>Movimientos</h2>
+<p class="note">La póliza se guarda sólo si la suma del debe es igual a la del haber.</p>
+{{ formset.management_form }}
+<div class="table-wrap"><table class="t lines" data-lines data-kind="entry" data-prefix="{{ formset.prefix }}">
+<thead><tr><th scope="col" class="c-acct">Cuenta</th><th scope="col" class="c-desc">Concepto</th><th scope="col" class="c-money">Debe</th><th scope="col" class="c-money">Haber</th><th scope="col" class="c-del"><span class="muted">Quitar</span></th></tr></thead>
+<tbody>{% for f in formset %}{% include "contabilidad/_entry_row.html" with form=f %}{% endfor %}</tbody>
+</table></div>
+<template data-empty-row>{% include "contabilidad/_entry_row.html" with form=formset.empty_form %}</template>
+<div class="row spread"><button class="btn small" type="button" data-add-line>Agregar movimiento</button>
+<div class="totals" data-entry-totals aria-live="polite"><div><span>Debe</span><span class="mono" data-t="debit">0.00</span></div><div><span>Haber</span><span class="mono" data-t="credit">0.00</span></div><div class="grand"><span>Diferencia</span><span class="mono" data-t="diff">0.00</span></div></div></div>
+</section>
+<div class="form-actions"><button class="btn primary" type="submit">Registrar póliza</button><a class="btn" href="{% url 'contabilidad:entries' %}">Cancelar</a></div>
+</form>
+{% endblock %}

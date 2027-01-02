@@ -1,0 +1,11 @@
+{% extends "portal/base.html" %}
+{% load kepler %}
+{% block title %}Pedidos y cotizaciones{% endblock %}
+{% block content %}
+<div class="head"><h1>Pedidos y cotizaciones</h1></div>
+<section class="card flush"><div class="table-wrap"><table class="t min-m">
+<thead><tr><th scope="col">Folio</th><th scope="col">Fecha</th><th scope="col">Su orden de compra</th><th scope="col" class="num">Total</th><th scope="col">Estado</th><th scope="col">Entrega</th><th scope="col">Facturación</th></tr></thead>
+<tbody>{% for o in page %}<tr><th scope="row" class="key"><a href="{% url 'portal:order' o.pk %}">{{ o.number }}</a></th><td class="mono">{{ o.date|fecha }}</td><td class="mono">{{ o.client_ref }}</td><td class="num">{{ o.total|money }} {{ o.currency }}</td><td>{% state o.status o.get_status_display %}</td><td>{% if o.status == "sale" %}{% state o.delivery_status o.get_delivery_status_display %}{% endif %}</td><td>{% if o.status == "sale" %}{% state o.invoice_status o.get_invoice_status_display %}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="empty">Todavía sin documentos.</td></tr>{% endfor %}</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

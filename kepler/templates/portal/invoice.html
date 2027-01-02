@@ -1,0 +1,17 @@
+{% extends "portal/base.html" %}
+{% load kepler %}
+{% block title %}{{ inv.number }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'portal:invoices' %}">Facturas</a> / {{ inv.number }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{% if inv.is_refund %}Nota de crédito{% else %}Factura{% endif %} {{ inv.number }}</h1>
+<div class="chips"><span class="chip">CFDI 4.0</span><span class="chip">{{ inv.metodo_pago }}{% if inv.payment_term_days %} · {{ inv.payment_term_days }} días{% endif %}</span><span class="chip">{{ inv.currency }}</span></div></div>
+<div class="actions"><a class="btn" href="{% url 'portal:invoice_xml' inv.pk %}">XML</a><a class="btn primary" href="{% url 'portal:invoice_print' inv.pk %}">Imprimir / PDF</a></div></div>
+{% include "partials/steps.html" %}
+<section class="card"><dl class="dl"><dt>Folio fiscal</dt><dd class="mono">{{ inv.cfdi_uuid }}</dd><dt>Fecha / vence</dt><dd class="mono">{{ inv.date|fecha }}{% if inv.due_date %} · {{ inv.due_date|fecha }}{% endif %}</dd><dt>Método de pago</dt><dd>{{ inv.get_metodo_pago_display }}</dd><dt>Forma de pago</dt><dd>{{ inv.get_forma_pago_display }}</dd><dt>Uso del CFDI</dt><dd>{{ inv.get_uso_cfdi_display }}</dd>{% if inv.sale_order and inv.sale_order.status != "draft" %}<dt>Pedido</dt><dd><a class="link" href="{% url 'portal:order' inv.sale_order.pk %}">{{ inv.sale_order.number }}</a></dd>{% endif %}</dl></section>
+<section class="card"><h2>Conceptos</h2>
+{% include "partials/lines_table.html" with doc=inv show_sat=True %}
+{% if inv.status != "cancelled" %}<div class="totals"><div class="grand"><span>Saldo insoluto</span><span class="mono">{{ inv.amount_residual|money }}</span></div></div>{% endif %}</section>
+{% if allocations %}<section class="card flush"><h2>Pagos aplicados</h2><div class="table-wrap"><table class="t min-m">
+<thead><tr><th scope="col">Parcialidad</th><th scope="col">Folio</th><th scope="col">Fecha</th><th scope="col" class="num">Saldo anterior</th><th scope="col" class="num">Importe</th><th scope="col" class="num">Saldo insoluto</th><th scope="col">Complemento</th></tr></thead>
+<tbody>{% for a in allocations %}<tr><td class="mono">{{ a.installment }}</td><th scope="row" class="mono">{{ a.payment.number }}</th><td class="mono">{{ a.payment.date|fecha }}</td><td class="num">{{ a.previous_balance|money }}</td><td class="num">{{ a.amount|money }}</td><td class="num">{{ a.new_balance|money }}</td><td>{% if a.payment.cfdi_uuid %}<a class="link" href="{% url 'portal:payment_xml' a.payment.pk %}">XML</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}

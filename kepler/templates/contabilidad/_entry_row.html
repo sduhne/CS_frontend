@@ -1,0 +1,7 @@
+<tr data-line>
+<td class="c-acct">{{ form.account }}{% for e in form.account.errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+<td class="c-desc">{{ form.description }}</td>
+<td class="c-money">{{ form.debit }}{% for e in form.debit.errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+<td class="c-money">{{ form.credit }}{% for e in form.credit.errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+<td class="c-del"><span hidden>{{ form.DELETE }}</span><button class="icon-btn" type="button" data-del-line aria-label="Quitar movimiento">×</button></td>
+</tr>

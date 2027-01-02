@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ kind_label }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% if side == 'clientes' %}{% url 'facturacion:list' %}{% else %}{% url 'facturacion:suppliers' %}{% endif %}">Facturas de {{ side }}</a> / {% if inv %}<a href="{% url 'facturacion:detail' inv.pk %}">{{ inv.display_number }}</a> / Editar{% else %}Nueva{% endif %}</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ kind_label }}{% if inv %} · borrador{% endif %}</h1></div>
+{% if inv %}{% url 'facturacion:detail' inv.pk as cancel_url %}{% elif side == "clientes" %}{% url 'facturacion:list' as cancel_url %}{% else %}{% url 'facturacion:suppliers' as cancel_url %}{% endif %}
+{% if from_order %}
+<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><h2>Datos del comprobante</h2><div class="form-grid">
+{% for f in form %}{% if f.name == "notes" %}{% field f "wide" %}{% else %}{% field f %}{% endif %}{% endfor %}
+</div></section>
+<section class="card"><h2>Conceptos</h2>
+<p class="note">Las partidas vienen de {% if inv.sale_order %}el pedido {{ inv.sale_order.number }}{% else %}la orden {{ inv.purchase_order.number }}{% endif %} y se facturan tal cual, para que inventario y facturación coincidan.</p>
+{% include "partials/lines_table.html" with doc=inv show_sat=True %}</section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button><a class="btn" href="{{ cancel_url }}">Cancelar</a></div>
+</form>
+{{ partner_data|json_script:"partner-data" }}
+{% else %}
+{% include "partials/doc_form.html" with lines_title="Conceptos" %}
+{% endif %}
+{% endblock %}

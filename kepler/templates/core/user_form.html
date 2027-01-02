@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{% if obj %}{{ obj.username }}{% else %}Nuevo usuario{% endif %}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'config:users' %}">Usuarios</a> / {% if obj %}{{ obj.username }}{% else %}Nuevo{% endif %}</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>{% if obj %}Editar usuario{% else %}Nuevo usuario{% endif %}</h1></div>
+<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><div class="form-grid">
+{% field form.username %}{% field form.first_name %}{% field form.last_name %}{% field form.email %}{% field form.role %}{% field form.partner %}{% field form.password %}{% field form.is_active %}
+</div></section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button><a class="btn" href="{% url 'config:users' %}">Cancelar</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Reportes{% endblock %}
+{% block content %}
+<div class="head"><h1>Reportes</h1></div>
+<div class="grid c3">
+<section class="card"><h2 class="eyebrow">Estados financieros</h2><ul class="links">
+<li><a href="{% url 'reportes:resultados' %}">Estado de resultados</a></li>
+<li><a href="{% url 'reportes:balance' %}">Balance general</a></li>
+<li><a href="{% url 'reportes:balanza' %}">Balanza de comprobación</a></li>
+<li><a href="{% url 'contabilidad:ledger' %}">Libro mayor</a></li></ul></section>
+<section class="card"><h2 class="eyebrow">Fiscal</h2><ul class="links">
+<li><a href="{% url 'reportes:iva' %}">IVA del mes, flujo de efectivo</a></li>
+<li><a href="{% url 'reportes:diot' %}">Auxiliar de la DIOT</a></li>
+<li><a href="{% url 'reportes:electronica' %}">Contabilidad electrónica (XML)</a></li></ul></section>
+<section class="card"><h2 class="eyebrow">Cartera y ventas</h2><ul class="links">
+<li><a href="{% url 'reportes:aging' 'cobrar' %}">Antigüedad de cuentas por cobrar</a></li>
+<li><a href="{% url 'reportes:aging' 'pagar' %}">Antigüedad de cuentas por pagar</a></li>
+<li><a href="{% url 'reportes:ventas' %}">Ventas por cliente y por producto</a></li></ul></section>
+</div>
+<section class="card flush"><h2>Cruces de integridad</h2>
+<div class="table-wrap"><table class="t min-m">
+<thead><tr><th scope="col">Cruce</th><th scope="col" class="num">Contabilidad</th><th scope="col" class="num">Auxiliar</th><th scope="col" class="num">Diferencia</th><th scope="col">Resultado</th></tr></thead>
+<tbody>{% for c in checks %}<tr><th scope="row">{{ c.name }}</th><td class="num">{{ c.books|money }}</td><td class="num">{{ c.expected|money }}</td><td class="num">{{ c.diff|money }}</td><td>{% if c.diff %}{% state "overdue" "Revisar" %}{% else %}{% state "paid" "Cuadra" %}{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="note">Cada documento genera su póliza al momento. Estos cruces comparan los auxiliares contra la contabilidad y deben dar cero.</p></section>
+{% endblock %}

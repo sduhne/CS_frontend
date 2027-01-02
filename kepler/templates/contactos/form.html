@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{% if partner %}{{ partner.name }}{% else %}Nuevo contacto{% endif %}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'contactos:list' %}">Contactos</a> / {% if partner %}<a href="{% url 'contactos:detail' partner.pk %}">{{ partner.name }}</a> / Editar{% else %}Nuevo{% endif %}</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>{% if partner %}Editar contacto{% else %}Nuevo contacto{% endif %}</h1></div>
+<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><h2>Identidad</h2><div class="form-grid">
+{% field form.name "wide" %}{% field form.trade_name %}{% field form.is_customer %}{% field form.is_supplier %}{% field form.active %}
+</div></section>
+<section class="card"><h2>Datos fiscales</h2>
+<p class="note">El RFC se valida con su dígito verificador. El tipo de persona se deduce del RFC: 12 caracteres es persona moral y 13 es persona física.</p>
+<div class="form-grid">
+{% field form.rfc %}{% field form.regimen_fiscal %}{% field form.uso_cfdi %}{% field form.zip_code %}{% field form.street "wide" %}{% field form.colonia %}{% field form.city %}{% field form.state %}
+</div></section>
+<section class="card"><h2>Contacto y condiciones comerciales</h2><div class="form-grid">
+{% field form.contact_name %}{% field form.email %}{% field form.phone %}{% field form.salesperson %}{% field form.payment_term_days %}{% field form.credit_limit %}{% field form.forma_pago %}{% field form.currency %}{% field form.tipo_tercero %}{% field form.tipo_operacion %}{% field form.notes "wide" %}
+</div></section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button><a class="btn" href="{% if partner %}{% url 'contactos:detail' partner.pk %}{% else %}{% url 'contactos:list' %}{% endif %}">Cancelar</a></div>
+</form>
+{% endblock %}

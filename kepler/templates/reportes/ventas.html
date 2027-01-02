@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Ventas{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / Ventas</nav>{% endblock %}
+{% block content %}
+{% include "reportes/_head.html" with title="Ventas por cliente y producto" subtitle="Facturado sin impuestos" %}
+{% include "reportes/_period.html" %}
+<div class="grid c2">
+<section class="card flush"><div class="card-head"><h2>Por cliente</h2><span class="mono muted">{{ customers.total|money0 }} {{ company.currency }}</span></div>
+<div class="table-wrap"><table class="t min-s">
+<thead><tr><th scope="col">Cliente</th><th scope="col" class="num">Facturas</th><th scope="col" class="num">Ventas</th><th scope="col" class="num">Participación</th></tr></thead>
+<tbody>{% for r in customers.rows %}<tr><th scope="row"><a class="link" href="{% url 'contactos:detail' r.partner.pk %}">{{ r.partner.name }}</a></th><td class="num">{{ r.count }}</td><td class="num">{{ r.amount|money }}</td><td class="num">{{ r.share|pct }}</td></tr>
+{% empty %}<tr><td colspan="4" class="empty">Sin ventas en el periodo.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="card flush"><div class="card-head"><h2>Por producto</h2><span class="mono muted">margen a costo promedio</span></div>
+<div class="table-wrap"><table class="t min-s">
+<thead><tr><th scope="col">Producto</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Ventas</th><th scope="col" class="num">Margen</th></tr></thead>
+<tbody>{% for r in products.rows %}<tr><th scope="row">{% if r.product %}<a class="link" href="{% url 'inventario:detail' r.product.pk %}">{{ r.product.name }}</a>{% else %}Conceptos sin producto{% endif %}</th><td class="num">{{ r.qty|num }}</td><td class="num">{{ r.amount|money }}</td><td class="num">{% if r.margin_pct is not None %}{{ r.margin_pct|pct }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="empty">Sin ventas en el periodo.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+<p class="note">Del {{ start|fecha }} al {{ end|fecha }}. Las notas de crédito se restan de las ventas del cliente.</p>
+{% endblock %}

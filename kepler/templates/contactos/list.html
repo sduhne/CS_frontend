@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Contactos{% endblock %}
+{% block content %}
+<div class="head"><h1>Contactos</h1>
+<div class="actions"><a class="btn primary" href="{% url 'contactos:new' %}">Nuevo contacto</a></div></div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Tipo">
+<a href="{% qs tipo=None %}"{% if tab == "todos" %} aria-current="true"{% endif %}>Todos</a>
+<a href="{% qs tipo='clientes' %}"{% if tab == "clientes" %} aria-current="true"{% endif %}>Clientes</a>
+<a href="{% qs tipo='proveedores' %}"{% if tab == "proveedores" %} aria-current="true"{% endif %}>Proveedores</a>
+</div>
+<form class="search" method="get" role="search">{% if tab != "todos" %}<input type="hidden" name="tipo" value="{{ tab }}">{% endif %}
+<input type="search" name="q" value="{{ q }}" placeholder="Nombre, RFC, correo o ciudad" aria-label="Buscar contactos"><button class="btn" type="submit">Buscar</button></form>
+</div>
+<section class="card flush">
+<div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Nombre o razón social</th><th scope="col">RFC</th><th scope="col">Ciudad</th><th scope="col">Tipo</th><th scope="col" class="num">Por cobrar</th><th scope="col" class="num">Por pagar</th></tr></thead>
+<tbody>
+{% for p in page %}<tr><th scope="row"><a class="link" href="{% url 'contactos:detail' p.pk %}">{{ p.name }}</a></th><td class="mono">{{ p.rfc }}</td><td>{{ p.city }}</td><td>{% if p.is_customer %}Cliente{% endif %}{% if p.is_customer and p.is_supplier %} · {% endif %}{% if p.is_supplier %}Proveedor{% endif %}</td><td class="num">{% if p.is_customer %}{{ p.receivable|money }}{% endif %}</td><td class="num">{% if p.is_supplier %}{{ p.payable|money }}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Ningún contacto coincide con la búsqueda.</td></tr>{% endfor %}
+</tbody></table></div>
+</section>
+{% include "partials/pager.html" %}
+{% endblock %}

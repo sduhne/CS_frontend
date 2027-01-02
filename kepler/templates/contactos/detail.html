@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ partner.name }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'contactos:list' %}">Contactos</a> / {{ partner.name }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{{ partner.name }}</h1>
+<div class="chips">{% if partner.is_customer %}<span class="chip">Cliente</span>{% endif %}{% if partner.is_supplier %}<span class="chip">Proveedor</span>{% endif %}<span class="chip">{{ partner.get_kind_display }}</span>{% if not partner.active %}<span class="chip">Inactivo</span>{% endif %}</div></div>
+<div class="actions">
+{% if partner.whatsapp_url %}<a class="btn" href="{{ partner.whatsapp_url }}" rel="noopener noreferrer" target="_blank">WhatsApp</a>{% endif %}
+{% if partner.is_customer and profile|can:"crm" %}<a class="btn" href="{% url 'crm:new' %}?cliente={{ partner.pk }}">Nueva oportunidad</a>{% endif %}
+{% if partner.is_customer and profile|can:"ventas" %}<a class="btn" href="{% url 'ventas:new' %}?cliente={{ partner.pk }}">Nueva cotización</a>{% endif %}
+<a class="btn primary" href="{% url 'contactos:edit' partner.pk %}">Editar</a></div></div>
+{% if partner.rfc_aviso %}<div class="flash"><span class="tag">Aviso</span><span>{{ partner.rfc_aviso }}</span></div>{% endif %}
+<div class="grid c3">
+<div class="kpi"><div class="eyebrow">Por cobrar</div><div class="value">{{ partner.receivable|money }}</div><div class="sub">{% if partner.credit_limit %}límite {{ partner.credit_limit|money }}{% else %}sin límite de crédito{% endif %}</div></div>
+<div class="kpi"><div class="eyebrow">Por pagar</div><div class="value">{{ partner.payable|money }}</div><div class="sub">crédito de {{ partner.payment_term_days }} días</div></div>
+<div class="kpi"><div class="eyebrow">Ventas · 12 meses</div><div class="value">{{ sold|money }}</div><div class="sub">sin IVA, {{ company.currency }}</div></div>
+</div>
+<div class="grid c2">
+<section class="card"><h2 class="eyebrow">Datos fiscales</h2>
+<dl class="dl"><dt>RFC</dt><dd class="mono">{{ partner.rfc }}</dd><dt>Régimen fiscal</dt><dd>{{ partner.get_regimen_fiscal_display }}</dd><dt>Uso del CFDI</dt><dd>{{ partner.get_uso_cfdi_display }}</dd><dt>Domicilio fiscal</dt><dd>{{ partner.address|default:"Sin domicilio" }}</dd><dt>DIOT</dt><dd>{{ partner.get_tipo_tercero_display }} · {{ partner.get_tipo_operacion_display }}</dd></dl></section>
+<section class="card"><h2 class="eyebrow">Contacto y condiciones</h2>
+<dl class="dl"><dt>Contacto</dt><dd>{{ partner.contact_name|default:"Sin contacto" }}</dd><dt>Correo</dt><dd>{{ partner.email|default:"Sin correo" }}</dd><dt>Teléfono</dt><dd class="mono">{{ partner.phone|default:"Sin teléfono" }}</dd><dt>Forma de pago</dt><dd>{{ partner.get_forma_pago_display }}</dd><dt>Moneda</dt><dd>{{ partner.get_currency_display }}</dd><dt>Vendedor</dt><dd>{{ partner.salesperson.get_full_name|default:"Sin asignar" }}</dd></dl>
+{% if partner.notes %}<p class="note">{{ partner.notes }}</p>{% endif %}</section>
+</div>
+<section class="card flush"><h2>Facturas recientes</h2>
+<div class="table-wrap"><table class="t min-m"><thead><tr><th scope="col">Folio</th><th scope="col">Tipo</th><th scope="col">Fecha</th><th scope="col">Vence</th><th scope="col" class="num">Total</th><th scope="col" class="num">Saldo</th><th scope="col">Estado</th></tr></thead><tbody>
+{% for inv in invoices %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' inv.pk %}">{{ inv.number }}</a></th><td>{{ inv.get_kind_display }}</td><td class="mono">{{ inv.date|fecha }}</td><td class="mono">{{ inv.due_date|fecha }}</td><td class="num">{{ inv.total|money }} {{ inv.currency }}</td><td class="num">{{ inv.amount_residual|money }}</td><td>{% state inv.state inv.state_label %}</td></tr>
+{% empty %}<tr><td colspan="7" class="empty">Aún no hay facturas con este contacto.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<div class="grid c2">
+{% if orders %}<section class="card flush"><h2>Pedidos y cotizaciones</h2><div class="table-wrap"><table class="t"><tbody>
+{% for o in orders %}<tr><th scope="row" class="key"><a href="{% url 'ventas:detail' o.pk %}">{{ o.number }}</a></th><td class="mono">{{ o.date|fecha }}</td><td class="num">{{ o.total|money }}</td><td>{% state o.status o.get_status_display %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if purchases %}<section class="card flush"><h2>Órdenes de compra</h2><div class="table-wrap"><table class="t"><tbody>
+{% for o in purchases %}<tr><th scope="row" class="key"><a href="{% url 'compras:detail' o.pk %}">{{ o.number }}</a></th><td class="mono">{{ o.date|fecha }}</td><td class="num">{{ o.total|money }}</td><td>{% state o.status o.get_status_display %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if opportunities %}<section class="card flush"><h2>Oportunidades abiertas</h2><div class="table-wrap"><table class="t"><tbody>
+{% for o in opportunities %}<tr><th scope="row"><a class="link" href="{% url 'crm:detail' o.pk %}">{{ o.name }}</a></th><td>{{ o.stage.name }}</td><td class="num">{{ o.expected_revenue|money0 }}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+</div>
+{% endblock %}

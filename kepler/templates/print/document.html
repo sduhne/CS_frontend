@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ title }} {{ doc.display_number|default:doc.number }}{% endblock %}
+{% block body %}
+<div class="print-body">
+<div class="print-bar"><a class="btn" href="{% url back.0 back.1 %}">Volver</a><button class="btn primary" type="button" data-print>Imprimir o guardar como PDF</button></div>
+<article class="sheet">
+<header class="sheet-head">
+<div class="stack"><span class="brand">{% include "partials/mark.html" %}<span class="lead">{{ company.name }}</span></span>
+<div class="note">RFC <span class="mono">{{ company.rfc }}</span> · {{ company.get_regimen_fiscal_display }}<br>{{ company.address }}{% if company.phone %}<br>{{ company.phone }} · {{ company.email }}{% endif %}</div></div>
+<div class="folio"><span class="eyebrow">{{ title }}</span><span class="big">{{ doc.display_number|default:doc.number }}</span>{% for chip in chips %}<span class="eyebrow">{{ chip }}</span>{% endfor %}</div>
+</header>
+<div class="grid c2">
+<section class="stack"><h2 class="eyebrow">{{ party_label }}</h2><div class="lead">{{ partner.name }}</div>
+<div class="note">RFC <span class="mono">{{ partner.rfc }}</span>{% if partner.regimen_fiscal %} · {{ partner.get_regimen_fiscal_display }}{% endif %}<br>{{ partner.address }}</div></section>
+<section><dl class="dl">{% for label, value in meta %}{% if value %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endif %}{% endfor %}</dl></section>
+</div>
+{% include "partials/lines_table.html" with show_sat=show_sat %}
+{% if doc.notes %}<p class="note">{{ doc.notes }}</p>{% endif %}
+{% if fiscal %}<section class="stack"><h2 class="eyebrow">Datos fiscales</h2><dl class="dl">{% for label, value in fiscal %}<dt>{{ label }}</dt><dd class="mono">{{ value }}</dd>{% endfor %}</dl></section>{% endif %}
+<p class="legal">{{ legal }}</p>
+</article>
+</div>
+{% endblock %}

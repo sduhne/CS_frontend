@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ po.number }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'compras:list' %}">Compras</a> / {{ po.number }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{% if po.status == "draft" %}Solicitud{% else %}Orden de compra{% endif %} {{ po.number }}</h1>
+<div class="chips"><span class="chip">{{ po.currency }}</span><span class="chip">{% if po.payment_term_days %}Crédito {{ po.payment_term_days }} días{% else %}Contado{% endif %}</span>{% if po.supplier_ref %}<span class="chip">Cotización {{ po.supplier_ref }}</span>{% endif %}</div></div>
+<div class="actions">
+<a class="btn" href="{% url 'compras:print' po.pk %}">Imprimir / PDF</a>
+{% if po.status == "draft" %}<a class="btn" href="{% url 'compras:edit' po.pk %}">Editar</a>
+<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="confirmar"><button class="btn primary" type="submit">Confirmar orden</button></form>{% endif %}
+{% if po.can_receive %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="recibir"><button class="btn primary" type="submit">Recibir mercancía</button></form>{% endif %}
+{% if po.can_invoice %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="facturar"><button class="btn{% if not po.can_receive %} primary{% endif %}" type="submit">Registrar factura</button></form>{% endif %}
+{% if po.status != "cancel" %}<form method="post" data-confirm="¿Cancelar {{ po.number }}?">{% csrf_token %}<input type="hidden" name="accion" value="cancelar"><button class="btn danger" type="submit">Cancelar</button></form>{% endif %}
+</div></div>
+{% include "partials/steps.html" %}
+<div class="grid c2">
+<section class="card"><h2 class="eyebrow">Proveedor</h2><div class="lead"><a href="{% url 'contactos:detail' po.partner.pk %}">{{ po.partner.name }}</a></div>
+<dl class="dl"><dt>RFC</dt><dd class="mono">{{ po.partner.rfc }}</dd><dt>Contacto</dt><dd>{{ po.partner.contact_name|default:"Sin contacto" }}</dd><dt>Saldo por pagar</dt><dd class="mono">{{ po.partner.payable|money }}</dd></dl></section>
+<section class="card"><h2 class="eyebrow">Documento</h2>
+<dl class="dl"><dt>Fecha</dt><dd class="mono">{{ po.date|fecha }}</dd><dt>Entrega esperada</dt><dd class="mono">{{ po.expected_date|fecha|default:"Sin fecha" }}</dd><dt>Recibir en</dt><dd>{{ po.warehouse }}</dd></dl></section>
+</div>
+<section class="card"><h2>Partidas</h2>
+{% include "partials/lines_table.html" with doc=po progress="purchase" progress_label="Recibido" %}
+{% if po.notes %}<p class="note">{{ po.notes }}</p>{% endif %}</section>
+<div class="split">
+<div class="stack wide">
+{% if invoices %}<section class="card flush"><h2>Facturas del proveedor</h2><div class="table-wrap"><table class="t"><tbody>
+{% for inv in invoices %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' inv.pk %}">{{ inv.display_number }}</a></th><td class="mono">{{ inv.date|fecha }}</td><td class="num">{{ inv.total|money }}</td><td>{% state inv.state inv.state_label %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if moves %}<section class="card flush"><h2>Recepciones</h2><div class="table-wrap"><table class="t"><thead><tr><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Costo unitario</th></tr></thead><tbody>
+{% for m in moves %}<tr><td class="mono">{{ m.date|fecha }}</td><th scope="row">{{ m.product.name }}</th><td class="num">{{ m.qty|num }}</td><td class="num">{{ m.unit_cost|money }}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+</div>
+<div class="narrow">{% include "partials/history.html" %}</div>
+</div>
+{% endblock %}

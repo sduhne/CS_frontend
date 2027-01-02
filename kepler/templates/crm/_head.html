@@ -1,0 +1,12 @@
+<div class="head"><h1>CRM</h1>
+<div class="actions"><a class="btn primary" href="{% url 'crm:new' %}">Nueva oportunidad</a></div></div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Vista">
+<a href="{% url 'crm:kanban' %}{% if mine %}?de=mios{% endif %}"{% if view == "kanban" %} aria-current="true"{% endif %}>Tablero</a>
+<a href="{% url 'crm:list' %}{% if mine %}?de=mios{% endif %}"{% if view == "list" %} aria-current="true"{% endif %}>Lista</a>
+</div>
+<div class="tabs" role="group" aria-label="Responsable">
+<a href="?"{% if not mine %} aria-current="true"{% endif %}>Todo el equipo</a>
+<a href="?de=mios"{% if mine %} aria-current="true"{% endif %}>Mis oportunidades</a>
+</div>
+</div>

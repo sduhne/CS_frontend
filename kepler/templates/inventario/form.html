@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{% if product %}{{ product.name }}{% else %}Nuevo producto{% endif %}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'inventario:list' %}">Inventario</a> / {% if product %}<a href="{% url 'inventario:detail' product.pk %}">{{ product.sku }}</a> / Editar{% else %}Nuevo{% endif %}</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>{% if product %}Editar producto{% else %}Nuevo producto{% endif %}</h1></div>
+<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><h2>Producto</h2><div class="form-grid">
+{% field form.sku %}{% field form.name "wide" %}{% field form.kind %}{% field form.category %}{% field form.unit %}{% field form.sat_code %}{% field form.sale_price %}{% field form.min_stock %}{% field form.can_be_sold %}{% field form.can_be_purchased %}{% field form.active %}{% field form.description "wide" %}
+</div></section>
+<section class="card"><h2>Impuestos y contabilidad</h2><div class="form-grid">
+{% field form.taxes_sale %}{% field form.taxes_purchase %}{% field form.income_account %}{% field form.expense_account %}
+</div></section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button><a class="btn" href="{% if product %}{% url 'inventario:detail' product.pk %}{% else %}{% url 'inventario:list' %}{% endif %}">Cancelar</a></div>
+</form>
+{% endblock %}

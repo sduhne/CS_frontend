@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Catálogos{% endblock %}
+{% block content %}
+{% include "core/_tabs.html" %}
+<div class="grid c2">
+<section class="card flush"><h2>Impuestos</h2>
+<div class="table-wrap"><table class="t"><thead><tr><th scope="col">Clave</th><th scope="col">Nombre</th><th scope="col" class="num">Tasa</th><th scope="col">Tipo</th></tr></thead><tbody>
+{% for t in taxes %}<tr><th scope="row" class="key">{{ t.code }}</th><td>{{ t.name }}</td><td class="num">{{ t.percent }}%</td><td>{% if t.is_retention %}Retención{% else %}Traslado{% endif %} · {{ t.get_sat_impuesto_display }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card flush"><h2>Folios</h2>
+<div class="table-wrap"><table class="t"><thead><tr><th scope="col">Documento</th><th scope="col">Serie</th><th scope="col" class="num">Siguiente</th></tr></thead><tbody>
+{% for s in sequences %}<tr><th scope="row">{{ s.code }}</th><td class="mono">{{ s.prefix }}</td><td class="num">{{ s.next_number }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card flush"><h2>Almacenes</h2>
+<div class="table-wrap"><table class="t"><thead><tr><th scope="col">Clave</th><th scope="col">Nombre</th><th scope="col">Domicilio</th></tr></thead><tbody>
+{% for w in warehouses %}<tr><th scope="row" class="key">{{ w.code }}</th><td>{{ w.name }}</td><td>{{ w.address }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card flush"><h2>Etapas del CRM</h2>
+<div class="table-wrap"><table class="t"><thead><tr><th scope="col">Etapa</th><th scope="col" class="num">Probabilidad</th><th scope="col">Cierre</th></tr></thead><tbody>
+{% for s in stages %}<tr><th scope="row">{{ s.name }}</th><td class="num">{{ s.probability }}%</td><td>{% if s.is_won %}Ganada{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card flush"><h2>Bancos y caja</h2>
+<div class="table-wrap"><table class="t"><thead><tr><th scope="col">Cuenta</th><th scope="col">Banco</th><th scope="col">Moneda</th><th scope="col">Cuenta contable</th></tr></thead><tbody>
+{% for b in banks %}<tr><th scope="row">{{ b.name }}</th><td>{{ b.bank|default:"Efectivo" }}{% if b.number %} · <span class="mono">{{ b.number }}</span>{% endif %}</td><td class="mono">{{ b.currency }}</td><td class="mono">{{ b.account.code }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+</div>
+<p class="note">Los catálogos del SAT (régimen fiscal, uso del CFDI, forma y método de pago, claves de unidad) vienen incluidos en el sistema.</p>
+{% endblock %}

@@ -1,0 +1,4 @@
+{% load kepler %}<div class="table-wrap"><table class="t min-s">
+<thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Concepto</th><th scope="col" class="num">Debe</th><th scope="col" class="num">Haber</th></tr></thead>
+<tbody>{% for l in entry_lines %}<tr><td class="key"><a href="{% url 'contabilidad:ledger' %}?cuenta={{ l.account.pk }}">{{ l.account.code }}</a></td><th scope="row">{{ l.account.name }}</th><td>{{ l.description }}</td><td class="num">{% if l.debit %}{{ l.debit|money }}{% endif %}</td><td class="num">{% if l.credit %}{{ l.credit|money }}{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{% if account %}{{ account.code }}{% else %}Nueva cuenta{% endif %}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'contabilidad:accounts' %}">Catálogo de cuentas</a> / {% if account %}{{ account.code }}{% else %}Nueva{% endif %}</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>{% if account %}Editar cuenta {{ account.code }}{% else %}Nueva cuenta{% endif %}</h1></div>
+<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><div class="form-grid">{% field form.code %}{% field form.name "wide" %}{% field form.sat_code %}{% field form.type %}{% field form.nature %}{% field form.parent %}{% field form.is_group %}{% field form.active %}</div></section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button><a class="btn" href="{% url 'contabilidad:accounts' %}">Cancelar</a></div>
+</form>
+{% endblock %}

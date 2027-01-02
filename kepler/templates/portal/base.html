@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block body %}
+<header class="portal-top"><div class="inner">
+<a class="brand" href="{% url 'portal:home' %}" aria-label="Portal de clientes, inicio">{% include "partials/mark.html" %}<span class="word">menlo <b>kepler</b></span></a>
+<nav class="portal-nav" aria-label="Secciones">{% for item in portal_nav %}<a href="{% url item.url_name %}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}</nav>
+<div class="row"><span class="who">{{ user.username }}</span>
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="linkbtn" type="submit">Cerrar sesión</button></form></div>
+</div></header>
+<main class="portal-main" id="contenido">
+{% block crumbs %}{% endblock %}
+{% include "partials/messages.html" %}
+{% block content %}{% endblock %}
+<p class="note">Portal de clientes de {{ company.display_name }} para {{ partner.name }}{% if company.email %} · Dudas sobre un documento: {{ company.email }}{% if company.phone %} · {{ company.phone }}{% endif %}{% endif %}</p>
+</main>
+{% endblock %}

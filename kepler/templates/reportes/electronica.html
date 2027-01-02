@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Contabilidad electrónica{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / Contabilidad electrónica</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>Contabilidad electrónica</h1><div class="chips"><span class="chip">Anexo 24 · versión 1.3</span></div></div></div>
+{% include "reportes/_month.html" %}
+<div class="grid c2">
+<section class="card"><h2>Catálogo de cuentas</h2>
+<p class="note">Cuentas con su código agrupador, nivel y naturaleza. Se envía la primera vez y cada vez que el catálogo cambia.</p>
+<div class="form-actions"><a class="btn primary" href="?periodo={{ current }}&amp;archivo=catalogo">Descargar XML del catálogo</a></div></section>
+<section class="card"><h2>Balanza de comprobación</h2>
+<p class="note">Saldo inicial, debe, haber y saldo final de cada cuenta del mes elegido. Se envía cada mes.</p>
+<div class="form-actions"><a class="btn primary" href="?periodo={{ current }}&amp;archivo=balanza">Descargar XML de la balanza</a></div></section>
+</div>
+<p class="note">Los archivos siguen la estructura del SAT. Antes de enviarlos se sellan con el certificado de la empresa y se comprimen; ese paso se conecta junto con el timbrado.</p>
+{% endblock %}

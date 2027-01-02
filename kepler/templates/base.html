@@ -1,0 +1,41 @@
+{% load static kepler %}<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}Inicio{% endblock %} · Kepler · Menlo</title>
+<link rel="icon" href="{% static 'kepler/favicon.svg' %}" type="image/svg+xml">
+<link rel="stylesheet" href="{% static 'kepler/css/fonts.css' %}">
+<link rel="stylesheet" href="{% static 'kepler/css/kepler.css' %}">
+</head>
+<body>
+{% block body %}
+<div class="shell">
+  <aside class="side" id="side">
+    <div class="side-top">
+      <a class="brand" href="{% url 'home' %}" aria-label="Kepler, inicio">{% include "partials/mark.html" %}<span class="word">menlo <b>kepler</b></span></a>
+      <button class="btn small menu-toggle" type="button" aria-expanded="false" aria-controls="nav" data-menu>Menú</button>
+    </div>
+    <nav class="nav" id="nav" aria-label="Módulos">
+      {% for group in nav_groups %}
+        {% if group.title %}<div class="nav-title">{{ group.title }}</div>{% endif %}
+        {% for item in group.items %}<a href="{% url item.url_name %}"{% if item.active %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="side-foot">
+      {% if DEMO_MODE %}<span class="chip">Demo · datos de prueba</span>{% endif %}
+      <span class="who">{{ company.display_name }} · {{ user.username }}</span>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="linkbtn" type="submit">Cerrar sesión</button></form>
+    </div>
+  </aside>
+  <main class="main" id="contenido">
+    {% block crumbs %}{% endblock %}
+    {% include "partials/messages.html" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
+<script src="{% static 'kepler/js/kepler.js' %}" defer></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{% load kepler %}<section class="card" aria-labelledby="hist">
+<h2 id="hist">Historial</h2>
+<form method="post" class="inline-form">{% csrf_token %}
+<div class="field"><label for="nota">Agregar una nota</label><input type="text" id="nota" name="_note" maxlength="500" required></div>
+<button class="btn" type="submit">Guardar nota</button>
+</form>
+<ol class="timeline">
+{% for entry in history %}<li{% if entry.is_note %} class="is-note"{% endif %}><span>{{ entry.message }}</span><span class="meta">{{ entry.created|fecha_hora }} · {{ entry.user.get_full_name|default:entry.user.username|default:"Sistema" }}</span></li>
+{% empty %}<li class="muted">Todavía no hay movimientos.</li>{% endfor %}
+</ol>
+</section>

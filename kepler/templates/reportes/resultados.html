@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Estado de resultados{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / Estado de resultados</nav>{% endblock %}
+{% block content %}
+{% include "reportes/_head.html" with title="Estado de resultados" subtitle=company.name %}
+{% include "reportes/_period.html" %}
+<div class="grid c3">
+<div class="kpi"><div class="eyebrow">Ingresos</div><div class="value">{{ data.ingresos.total|money0 }}</div><div class="sub">{{ company.currency }} · sin impuestos</div></div>
+<div class="kpi"><div class="eyebrow">Utilidad bruta</div><div class="value">{{ data.utilidad_bruta|money0 }}</div><div class="sub">margen {{ data.margen_bruto|pct }}</div></div>
+<div class="kpi"><div class="eyebrow">Utilidad neta</div><div class="value">{{ data.utilidad_neta|money0 }}</div><div class="sub">{% if data.utilidad_neta < 0 %}<span class="down">▼ margen {{ data.margen_neto|pct }}</span>{% else %}margen {{ data.margen_neto|pct }}{% endif %}</div></div>
+</div>
+<section class="card flush">
+<div class="card-head"><h2>{{ start|fecha }} a {{ end|fecha }}</h2><span class="mono muted">{{ company.currency }}</span></div>
+<div class="table-wrap"><table class="t min-s">
+<thead><tr><th scope="col">Concepto</th><th scope="col" class="num">Importe</th><th scope="col" class="num">% de ingresos</th></tr></thead>
+<tbody>
+{% include "reportes/_section.html" with title="Ingresos" section=data.ingresos total_label="Total de ingresos" pct=True %}
+{% include "reportes/_section.html" with title="Costo de ventas" section=data.costos total_label="Total de costos" pct=True %}
+<tr class="total key-row"><th scope="row">Utilidad bruta</th><td class="num">{{ data.utilidad_bruta|money }}</td><td class="num">{{ data.margen_bruto|pct }}</td></tr>
+{% include "reportes/_section.html" with title="Gastos de operación" section=data.gastos total_label="Total de gastos" pct=True %}
+<tr class="total key-row"><th scope="row">Utilidad de operación</th><td class="num">{{ data.utilidad_operacion|money }}</td><td class="num">{{ data.margen_operacion|pct }}</td></tr>
+{% if data.financieros.items %}{% include "reportes/_section.html" with title="Resultado financiero" section=data.financieros total_label="Resultado financiero neto" pct=True %}{% endif %}
+</tbody>
+<tfoot><tr><th scope="row">Utilidad neta antes de impuestos</th><td class="num">{{ data.utilidad_neta|money }}</td><td class="num">{{ data.margen_neto|pct }}</td></tr></tfoot>
+</table></div></section>
+<p class="note">Los ingresos y costos se reconocen al facturar y al entregar. La provisión de ISR y PTU se registra con póliza manual.</p>
+{% endblock %}

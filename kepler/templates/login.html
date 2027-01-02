@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Entrar{% endblock %}
+{% block body %}
+<div class="login">
+  <section class="login-brand">
+    <a class="brand" href="{% url 'login' %}" aria-label="Kepler, inicio">{% include "partials/mark.html" with w=46 h=30 %}<span class="word">menlo <b>kepler</b></span></a>
+    <div class="pitch">
+      <p class="eyebrow">ERP y CRM · Menlo Kepler</p>
+      <h1>Ventas, facturas y contabilidad en un solo <span class="end">lugar</span></h1>
+      <p>Construimos Kepler con la facturación electrónica y la contabilidad fiscal dentro del núcleo, listas desde el primer día.</p>
+      <ul class="pills">
+        <li>CFDI 4.0 y complemento de pago</li><li>IVA en flujo de efectivo</li><li>Contabilidad electrónica (Anexo 24)</li>
+        <li>Auxiliar de DIOT</li><li>CRM con embudo de ventas</li><li>Portal de clientes</li>
+      </ul>
+    </div>
+    <p class="mono muted">Kepler · Menlo Consulting</p>
+  </section>
+  <section class="login-form">
+    <form method="post" novalidate>{% csrf_token %}
+      <h2>Inicia sesión</h2>
+      {% if locked %}<div class="flash error" role="alert"><span class="tag">Pausa</span><span>Hubo varios intentos seguidos con este usuario. Espera unos minutos y vuelve a probar.</span></div>{% endif %}
+      {% if form.non_field_errors %}<div class="flash error" role="alert"><span class="tag">Revisa</span><span>El usuario o la contraseña no coinciden.</span></div>{% endif %}
+      <div class="field"><label for="{{ form.username.id_for_label }}">Usuario</label>{{ form.username }}</div>
+      <div class="field"><label for="{{ form.password.id_for_label }}">Contraseña</label>{{ form.password }}</div>
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <button class="btn primary" type="submit">Entrar</button>
+      {% if demo_users %}<div class="demo-box">
+        <span class="chip">Demo · datos de prueba</span>
+        <dl>
+          {% for username, password, first, last, role in demo_users %}<dt>{% if role == "admin" %}Administrador, ve todo el ERP{% else %}Cliente, entra a su portal{% endif %}</dt><dd class="mono">{{ username }} / {{ password }}</dd>{% endfor %}
+        </dl>
+      </div>{% endif %}
+    </form>
+  </section>
+</div>
+{% endblock %}

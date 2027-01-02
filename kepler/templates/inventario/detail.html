@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ product.name }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'inventario:list' %}">Inventario</a> / {{ product.sku }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{{ product.name }}</h1>
+<div class="chips"><span class="chip">{{ product.sku }}</span><span class="chip">{{ product.get_kind_display }}</span>{% if product.category %}<span class="chip">{{ product.category }}</span>{% endif %}{% if not product.active %}<span class="chip">Inactivo</span>{% endif %}</div></div>
+<div class="actions"><a class="btn primary" href="{% url 'inventario:edit' product.pk %}">Editar</a></div></div>
+{% if product.is_storable %}<div class="grid c3">
+<div class="kpi">{% if product.low_stock %}<span class="flag" aria-hidden="true"></span>{% endif %}<div class="eyebrow">Existencia</div><div class="value">{{ product.stock|num }}<small>{{ product.unit }}</small></div><div class="sub">{% if product.low_stock %}<span class="down">▼ mínimo {{ product.min_stock|num }}</span>{% else %}mínimo {{ product.min_stock|num }}{% endif %}</div></div>
+<div class="kpi"><div class="eyebrow">Costo promedio</div><div class="value">{{ product.cost|money }}</div><div class="sub">{{ company.currency }} por {{ product.get_unit_display }}</div></div>
+<div class="kpi"><div class="eyebrow">Valor en inventario</div><div class="value">{{ product.stock_value|money }}</div><div class="sub">existencia × costo promedio</div></div>
+</div>{% endif %}
+<div class="grid c2">
+<section class="card"><h2 class="eyebrow">Ficha</h2>
+<dl class="dl"><dt>Clave SAT</dt><dd class="mono">{{ product.sat_code }}</dd><dt>Unidad</dt><dd>{{ product.get_unit_display }}</dd><dt>Precio de venta</dt><dd class="mono">{% if product.can_be_sold %}{{ product.sale_price|money }} {{ company.currency }}{% else %}No se vende{% endif %}</dd>
+<dt>Impuestos de venta</dt><dd>{{ product.taxes_sale.all|join:", "|default:"Ninguno" }}</dd><dt>Impuestos de compra</dt><dd>{{ product.taxes_purchase.all|join:", "|default:"Ninguno" }}</dd>
+<dt>Cuenta de ingresos</dt><dd>{{ product.income_account|default:"Por defecto" }}</dd><dt>Cuenta de gasto</dt><dd>{{ product.expense_account|default:"Por defecto" }}</dd></dl>
+{% if product.description %}<p class="note">{{ product.description }}</p>{% endif %}</section>
+{% if product.is_storable %}<section class="card"><h2 class="eyebrow">Existencias por almacén</h2>
+<div class="pairs">{% for row in per_warehouse %}<div><span>{{ row.warehouse }}</span><span class="mono">{{ row.qty|num }}</span></div>{% endfor %}</div>
+<h3>Ajustar por conteo físico</h3>
+<form method="post" class="form-grid" novalidate>{% csrf_token %}{% include "partials/form_errors.html" %}
+{% field form.warehouse %}{% field form.new_qty %}{% field form.reason "wide" %}
+<div class="form-actions"><button class="btn" type="submit">Registrar ajuste</button></div></form></section>{% endif %}
+</div>
+{% if product.is_storable %}<section class="card flush"><h2>Movimientos recientes</h2>
+<div class="table-wrap"><table class="t min-m"><thead><tr><th scope="col">Fecha</th><th scope="col">Referencia</th><th scope="col">Almacén</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Costo unitario</th><th scope="col">Póliza</th></tr></thead><tbody>
+{% for m in moves %}<tr><td class="mono">{{ m.date|fecha }}</td><th scope="row">{{ m.reference }}</th><td>{{ m.warehouse.code }}</td><td class="num">{{ m.qty|num }}</td><td class="num">{{ m.unit_cost|money }}</td><td class="key">{% if m.journal_entry %}<a href="{% url 'contabilidad:entry' m.journal_entry.pk %}">{{ m.journal_entry.number }}</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Sin movimientos todavía.</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% endblock %}

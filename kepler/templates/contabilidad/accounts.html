@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Catálogo de cuentas{% endblock %}
+{% block content %}
+{% include "contabilidad/_tabs.html" %}
+<section class="card flush">
+<div class="card-head"><h2>Catálogo de cuentas · código agrupador del SAT</h2><a class="btn small" href="{% url 'contabilidad:account_new' %}">Nueva cuenta</a></div>
+<div class="table-wrap"><table class="t min-m">
+<thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Agrupador</th><th scope="col">Tipo</th><th scope="col">Naturaleza</th><th scope="col" class="num">Saldo al día</th></tr></thead>
+<tbody>
+{% for r in rows %}<tr class="lvl-{{ r.account.level }}"><td class="key"><a href="{% url 'contabilidad:account_edit' r.account.pk %}">{{ r.account.code }}</a></td><th scope="row">{{ r.account.name }}</th><td class="mono">{{ r.account.sat_code }}</td><td>{{ r.account.get_type_display }}</td><td>{{ r.account.get_nature_display }}</td><td class="num">{% if r.account.is_group %}{{ r.closing|money }}{% else %}<a href="{% url 'contabilidad:ledger' %}?cuenta={{ r.account.pk }}">{{ r.closing|money }}</a>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<p class="note">Las cuentas de mayor acumulan a sus subcuentas y no reciben movimientos. Cada cuenta se liga al código agrupador con el que se envía la contabilidad electrónica.</p>
+{% endblock %}

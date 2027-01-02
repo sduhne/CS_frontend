@@ -1,0 +1,12 @@
+<tr data-line{% if form.errors %} class="has-error"{% endif %}>
+<td class="c-prod">{{ form.id }}{{ form.product }}</td>
+<td class="c-desc">{{ form.description }}{% for e in form.description.errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+<td class="c-qty">{{ form.qty }}{% for e in form.qty.errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+<td class="c-unit">{{ form.unit }}</td>
+<td class="c-price">{{ form.price_unit }}{% for e in form.price_unit.errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+<td class="c-disc">{{ form.discount }}{% for e in form.discount.errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+<td class="c-tax"><details class="taxpick"><summary data-tax-summary>Sin impuestos</summary><div class="menu">{{ form.taxes }}</div></details></td>
+<td class="c-amt num" data-amount>0.00</td>
+<td class="c-del"><span hidden>{{ form.DELETE }}</span><button class="icon-btn" type="button" data-del-line aria-label="Quitar partida">×</button>
+{% for e in form.non_field_errors %}<span class="error">{{ e }}</span>{% endfor %}</td>
+</tr>

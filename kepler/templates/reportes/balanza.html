@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Balanza de comprobación{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / Balanza de comprobación</nav>{% endblock %}
+{% block content %}
+{% include "reportes/_head.html" with title="Balanza de comprobación" subtitle=company.name %}
+{% include "reportes/_period.html" %}
+<section class="card flush">
+<div class="card-head"><h2>{{ start|fecha }} a {{ end|fecha }}</h2><span class="mono muted">{{ company.currency }}</span></div>
+<div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col" class="num">Saldo inicial</th><th scope="col" class="num">Debe</th><th scope="col" class="num">Haber</th><th scope="col" class="num">Saldo final</th></tr></thead>
+<tbody>{% for r in data.rows %}<tr class="lvl-{{ r.account.level }}"><td class="mono">{% if r.account.is_group %}{{ r.account.code }}{% else %}<a href="{% url 'contabilidad:ledger' %}?cuenta={{ r.account.pk }}&amp;desde={{ start|date:'Y-m-d' }}&amp;hasta={{ end|date:'Y-m-d' }}">{{ r.account.code }}</a>{% endif %}</td><th scope="row">{{ r.account.name }}</th><td class="num">{{ r.opening|money }}</td><td class="num">{{ r.debit|money }}</td><td class="num">{{ r.credit|money }}</td><td class="num">{{ r.closing|money }}</td></tr>
+{% empty %}<tr><td colspan="6" class="empty">Sin movimientos en el periodo.</td></tr>{% endfor %}</tbody>
+<tfoot><tr><td></td><th scope="row">Sumas de movimientos</th><td></td><td class="num">{{ data.totals.debit|money }}</td><td class="num">{{ data.totals.credit|money }}</td><td></td></tr>
+<tr><td></td><th scope="row">Saldos finales deudores y acreedores</th><td></td><td class="num">{{ data.totals.close_d|money }}</td><td class="num">{{ data.totals.close_c|money }}</td><td></td></tr></tfoot>
+</table></div></section>
+<p class="note">Los saldos se muestran según la naturaleza de cada cuenta. Las cuentas de mayor acumulan a sus subcuentas.</p>
+{% endblock %}

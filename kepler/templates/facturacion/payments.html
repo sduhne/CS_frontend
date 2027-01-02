@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Cobros y pagos{% endblock %}
+{% block content %}
+<div class="head"><h1>Cobros y pagos</h1></div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Tipo">
+<a href="{% qs tipo=None %}"{% if tab == "todos" %} aria-current="true"{% endif %}>Todos</a>
+<a href="{% qs tipo='cobros' %}"{% if tab == "cobros" %} aria-current="true"{% endif %}>Cobros a clientes</a>
+<a href="{% qs tipo='pagos' %}"{% if tab == "pagos" %} aria-current="true"{% endif %}>Pagos a proveedores</a>
+</div>
+<form class="search" method="get" role="search">{% if tab != "todos" %}<input type="hidden" name="tipo" value="{{ tab }}">{% endif %}
+<input type="search" name="q" value="{{ q }}" placeholder="Folio, contacto o referencia" aria-label="Buscar pagos"><button class="btn" type="submit">Buscar</button></form>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Folio</th><th scope="col">Contacto</th><th scope="col">Fecha</th><th scope="col">Forma de pago</th><th scope="col">Cuenta</th><th scope="col">Factura</th><th scope="col" class="num">Importe</th><th scope="col">Estado</th></tr></thead>
+<tbody>
+{% for p in page %}<tr><th scope="row" class="key"><a href="{% url 'pagos:detail' p.pk %}">{{ p.number }}</a></th><td>{{ p.partner.name }}</td><td class="mono">{{ p.date|fecha }}</td><td>{{ p.get_forma_pago_display }}</td><td>{{ p.bank_account.name }}</td><td class="mono">{% for a in p.allocations.all %}{{ a.invoice.number }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td class="num">{{ p.amount|money }} {{ p.currency }}</td><td>{% state p.status p.get_status_display %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">Sin movimientos en esta vista.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

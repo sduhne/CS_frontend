@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Antigüedad de saldos{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / Antigüedad de saldos</nav>{% endblock %}
+{% block content %}
+{% if side == "cobrar" %}{% include "reportes/_head.html" with title="Cuentas por cobrar" subtitle="Antigüedad de saldos" %}{% else %}{% include "reportes/_head.html" with title="Cuentas por pagar" subtitle="Antigüedad de saldos" %}{% endif %}
+<div class="tabs print-hide" role="group" aria-label="Cartera">
+<a href="{% url 'reportes:aging' 'cobrar' %}"{% if side == "cobrar" %} aria-current="true"{% endif %}>Por cobrar</a>
+<a href="{% url 'reportes:aging' 'pagar' %}"{% if side == "pagar" %} aria-current="true"{% endif %}>Por pagar</a>
+</div>
+<div class="grid c3">
+<div class="kpi"><div class="eyebrow">Saldo total</div><div class="value">{{ data.totals.total|money0 }}</div><div class="sub">{{ company.currency }} al {{ data.as_of|fecha }}</div></div>
+<div class="kpi">{% if data.overdue %}<span class="flag" aria-hidden="true"></span>{% endif %}<div class="eyebrow">Vencido</div><div class="value">{{ data.overdue|money0 }}</div><div class="sub">{% if data.overdue %}<span class="down">▼ {% if side == "cobrar" %}requiere cobranza{% else %}requiere programar pago{% endif %}</span>{% else %}cartera al corriente{% endif %}</div></div>
+<div class="kpi"><div class="eyebrow">Por vencer</div><div class="value">{{ data.totals.current|money0 }}</div><div class="sub">dentro de plazo</div></div>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">{% if side == "cobrar" %}Cliente{% else %}Proveedor{% endif %}</th>{% for key, label in data.buckets %}<th scope="col" class="num">{{ label }}</th>{% endfor %}<th scope="col" class="num">Total</th></tr></thead>
+<tbody>{% for r in data.rows %}<tr><th scope="row"><a class="link" href="{% url 'contactos:detail' r.partner.pk %}">{{ r.partner.name }}</a></th><td class="num">{{ r.current|money }}</td><td class="num">{{ r.b30|money }}</td><td class="num">{{ r.b60|money }}</td><td class="num">{{ r.b90|money }}</td><td class="num">{{ r.b90p|money }}</td><td class="num">{{ r.total|money }}</td></tr>
+{% empty %}<tr><td colspan="7" class="empty">Sin saldos abiertos.</td></tr>{% endfor %}</tbody>
+<tfoot><tr><th scope="row">Total</th><td class="num">{{ data.totals.current|money }}</td><td class="num">{{ data.totals.b30|money }}</td><td class="num">{{ data.totals.b60|money }}</td><td class="num">{{ data.totals.b90|money }}</td><td class="num">{{ data.totals.b90p|money }}</td><td class="num">{{ data.totals.total|money }}</td></tr></tfoot>
+</table></div></section>
+<section class="card flush"><h2>Detalle por factura</h2><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Factura</th><th scope="col">Contacto</th><th scope="col">Fecha</th><th scope="col">Vence</th><th scope="col">Situación</th><th scope="col" class="num">Saldo {{ company.currency }}</th></tr></thead>
+<tbody>{% for r in data.rows %}{% for i in r.invoices %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' i.invoice.pk %}">{{ i.invoice.display_number }}</a></th><td>{{ r.partner.name }}</td><td class="mono">{{ i.invoice.date|fecha }}</td><td class="mono">{{ i.invoice.due_date|fecha }}</td><td>{% if i.days > 0 %}{% state "overdue" "Vencida" %} <span class="mono muted">{{ i.days }} d</span>{% else %}{% state "posted" "Por vencer" %}{% endif %}</td><td class="num">{{ i.amount|money }}</td></tr>{% endfor %}{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

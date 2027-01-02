@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ opp.name }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'crm:kanban' %}">CRM</a> / {{ opp.name }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{{ opp.name }}</h1>
+<div class="chips"><span class="chip">{{ opp.get_status_display }}</span><span class="chip">{{ opp.get_source_display }}</span>{% if opp.priority %}<span class="chip">Prioridad {{ opp.get_priority_display }}</span>{% endif %}</div></div>
+<div class="actions">
+<a class="btn" href="{% url 'crm:edit' opp.pk %}">Editar</a>
+{% if opp.status == "open" %}
+<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="cotizar"><button class="btn" type="submit">Crear cotización</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="ganar"><button class="btn primary" type="submit">Marcar ganada</button></form>
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="reabrir"><button class="btn" type="submit">Reabrir</button></form>{% endif %}
+</div></div>
+<ol class="steps" aria-label="Etapa">
+{% for s in stages %}<li{% if s.pk == opp.stage_id and opp.status != "lost" %} aria-current="step"{% elif s.order < opp.stage.order %} class="done"{% endif %}>{{ s.name }}</li>{% endfor %}
+{% if opp.status == "lost" %}<li aria-current="step">Perdida{% if opp.lost_reason %} · {{ opp.lost_reason }}{% endif %}</li>{% endif %}
+</ol>
+<div class="split">
+<div class="stack wide">
+<section class="card"><h2 class="eyebrow">Oportunidad</h2>
+<dl class="dl"><dt>Cliente</dt><dd>{% if opp.partner %}<a class="link" href="{% url 'contactos:detail' opp.partner.pk %}">{{ opp.partner.name }}</a>{% else %}{{ opp.company_name|default:"Prospecto sin empresa" }}{% endif %}</dd>
+<dt>Contacto</dt><dd>{{ opp.contact_name|default:"Sin contacto" }}</dd><dt>Correo</dt><dd>{{ opp.email|default:"Sin correo" }}</dd><dt>Teléfono</dt><dd class="mono">{{ opp.phone|default:"Sin teléfono" }}</dd>
+<dt>Monto esperado</dt><dd class="mono">{{ opp.expected_revenue|money }} {{ company.currency }}</dd><dt>Probabilidad</dt><dd class="mono">{{ opp.probability }}% · ponderado {{ opp.weighted|money }}</dd>
+<dt>Cierre estimado</dt><dd class="mono">{{ opp.expected_close|fecha|default:"Sin fecha" }}</dd><dt>Responsable</dt><dd>{{ opp.owner.get_full_name|default:opp.owner.username|default:"Sin asignar" }}</dd></dl>
+{% if opp.notes %}<p class="note">{{ opp.notes }}</p>{% endif %}
+{% if opp.status == "open" %}<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="accion" value="etapa">
+<div class="field"><label for="stage">Cambiar de etapa</label><select id="stage" name="stage">{% for s in stages %}<option value="{{ s.pk }}"{% if s.pk == opp.stage_id %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div><button class="btn" type="submit">Mover</button></form>{% endif %}
+</section>
+<section class="card"><h2>Actividades</h2>
+<div class="table-wrap"><table class="t"><tbody>
+{% for a in activities %}<tr><th scope="row">{{ a.summary }}</th><td>{{ a.get_kind_display }}</td><td class="mono">{{ a.due_date|fecha }}</td><td>{% if a.done %}{% state "paid" "Hecha" %}{% elif a.overdue %}{% state "overdue" "Atrasada" %}{% else %}{% state "ok" "Pendiente" %}{% endif %}</td><td>{% if not a.done %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="hecha"><input type="hidden" name="activity" value="{{ a.pk }}"><button class="btn small" type="submit">Marcar hecha</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td class="empty">Programa la siguiente actividad para dar seguimiento.</td></tr>{% endfor %}
+</tbody></table></div>
+<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="accion" value="actividad">
+{% field activity_form.kind %}{% field activity_form.summary %}{% field activity_form.due_date %}<button class="btn" type="submit">Programar</button></form>
+</section>
+{% if orders %}<section class="card flush"><h2>Cotizaciones y pedidos</h2><div class="table-wrap"><table class="t"><tbody>
+{% for o in orders %}<tr><th scope="row" class="key"><a href="{% url 'ventas:detail' o.pk %}">{{ o.number }}</a></th><td class="mono">{{ o.date|fecha }}</td><td class="num">{{ o.total|money }} {{ o.currency }}</td><td>{% state o.status o.get_status_display %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if opp.status == "open" %}<section class="card"><h2>Cerrar como perdida</h2>
+<form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="accion" value="perder">
+<div class="field"><label for="motivo">Motivo</label><input type="text" id="motivo" name="motivo" maxlength="200" required></div><button class="btn danger" type="submit">Marcar perdida</button></form></section>{% endif %}
+</div>
+<div class="narrow">{% include "partials/history.html" %}</div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Movimientos de inventario{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'inventario:list' %}">Inventario</a> / Movimientos</nav>{% endblock %}
+{% block content %}
+<div class="head"><h1>Movimientos de inventario</h1></div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Tipo">
+<a href="{% qs tipo=None %}"{% if not kind %} aria-current="true"{% endif %}>Todos</a>
+<a href="{% qs tipo='in' %}"{% if kind == "in" %} aria-current="true"{% endif %}>Entradas</a>
+<a href="{% qs tipo='out' %}"{% if kind == "out" %} aria-current="true"{% endif %}>Salidas</a>
+<a href="{% qs tipo='adjust' %}"{% if kind == "adjust" %} aria-current="true"{% endif %}>Ajustes</a>
+</div>
+<form class="search" method="get" role="search">{% if kind %}<input type="hidden" name="tipo" value="{{ kind }}">{% endif %}
+<input type="search" name="q" value="{{ q }}" placeholder="Producto o referencia" aria-label="Buscar movimientos"><button class="btn" type="submit">Buscar</button></form>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Fecha</th><th scope="col">Producto</th><th scope="col">Referencia</th><th scope="col">Almacén</th><th scope="col" class="num">Cantidad</th><th scope="col" class="num">Costo unitario</th><th scope="col" class="num">Valor</th><th scope="col">Póliza</th></tr></thead>
+<tbody>
+{% for m in page %}<tr><td class="mono">{{ m.date|fecha }}</td><th scope="row"><a class="link" href="{% url 'inventario:detail' m.product.pk %}">{{ m.product.name }}</a></th><td>{{ m.reference }}</td><td>{{ m.warehouse.code }}</td><td class="num">{{ m.qty|num }}</td><td class="num">{{ m.unit_cost|money }}</td><td class="num">{{ m.value|money }}</td><td class="key">{% if m.journal_entry %}<a href="{% url 'contabilidad:entry' m.journal_entry.pk %}">{{ m.journal_entry.number }}</a>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">Sin movimientos.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

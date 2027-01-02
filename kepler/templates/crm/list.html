@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Oportunidades{% endblock %}
+{% block content %}
+{% include "crm/_head.html" with view="list" %}
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Estado">
+<a href="{% qs estado='abiertas' %}"{% if tab == "abiertas" %} aria-current="true"{% endif %}>Abiertas</a>
+<a href="{% qs estado='ganadas' %}"{% if tab == "ganadas" %} aria-current="true"{% endif %}>Ganadas</a>
+<a href="{% qs estado='perdidas' %}"{% if tab == "perdidas" %} aria-current="true"{% endif %}>Perdidas</a>
+<a href="{% qs estado='todas' %}"{% if tab == "todas" %} aria-current="true"{% endif %}>Todas</a>
+</div>
+<form class="search" method="get" role="search"><input type="hidden" name="estado" value="{{ tab }}">{% if mine %}<input type="hidden" name="de" value="mios">{% endif %}
+<input type="search" name="q" value="{{ q }}" placeholder="Oportunidad o cliente" aria-label="Buscar oportunidades"><button class="btn" type="submit">Buscar</button></form>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Oportunidad</th><th scope="col">Cliente</th><th scope="col">Etapa</th><th scope="col" class="num">Monto esperado</th><th scope="col" class="num">Prob.</th><th scope="col">Cierre</th><th scope="col">Responsable</th><th scope="col">Estado</th></tr></thead>
+<tbody>
+{% for o in page %}<tr><th scope="row"><a class="link" href="{% url 'crm:detail' o.pk %}">{{ o.name }}</a></th><td>{{ o.customer_label }}</td><td>{{ o.stage.name }}</td><td class="num">{{ o.expected_revenue|money }}</td><td class="num">{{ o.probability }}%</td><td class="mono">{{ o.expected_close|fecha }}</td><td>{{ o.owner.get_full_name|default:o.owner.username|default:"" }}</td><td>{% state o.status o.get_status_display %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">No hay oportunidades en esta vista.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

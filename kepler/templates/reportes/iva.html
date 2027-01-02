@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}IVA del mes{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / IVA del mes</nav>{% endblock %}
+{% block content %}
+{% include "reportes/_head.html" with title="IVA del mes" subtitle="Flujo de efectivo" %}
+{% include "reportes/_month.html" %}
+<div class="grid c4">
+<div class="kpi"><div class="eyebrow">IVA cobrado</div><div class="value">{{ data.causado|money0 }}</div><div class="sub">trasladado efectivamente cobrado</div></div>
+<div class="kpi"><div class="eyebrow">IVA pagado</div><div class="value">{{ data.acreditable|money0 }}</div><div class="sub">acreditable efectivamente pagado</div></div>
+<div class="kpi">{% if data.a_cargo and not data.settled %}<span class="flag" aria-hidden="true"></span>{% endif %}<div class="eyebrow">{% if data.a_favor %}Saldo a favor{% else %}IVA a cargo{% endif %}</div><div class="value">{% if data.a_favor %}{{ data.a_favor|money0 }}{% else %}{{ data.a_cargo|money0 }}{% endif %}</div><div class="sub">{% if data.settled %}determinado en contabilidad{% elif data.a_cargo %}pendiente de determinar{% else %}del {{ data.first|fecha }} al {{ data.last|fecha }}{% endif %}</div></div>
+<div class="kpi"><div class="eyebrow">IVA retenido</div><div class="value">{{ data.retenido|money0 }}</div><div class="sub">se entera por separado</div></div>
+</div>
+<div class="grid c2">
+<section class="card flush"><h2>IVA trasladado cobrado</h2><div class="table-wrap"><table class="t">
+<thead><tr><th scope="col">Tasa</th><th scope="col" class="num">Base cobrada</th><th scope="col" class="num">IVA</th></tr></thead>
+<tbody>{% for r in data.ventas %}<tr><th scope="row">{{ r.tax.name }}</th><td class="num">{{ r.base|money }}</td><td class="num">{{ r.amount|money }}</td></tr>{% empty %}<tr><td colspan="3" class="empty">Sin cobros en el mes.</td></tr>{% endfor %}
+{% if data.otros_causado %}<tr><th scope="row">Otros movimientos en la cuenta</th><td></td><td class="num">{{ data.otros_causado|money }}</td></tr>{% endif %}</tbody>
+<tfoot><tr><th scope="row">Total cobrado</th><td></td><td class="num">{{ data.causado|money }}</td></tr></tfoot></table></div></section>
+<section class="card flush"><h2>IVA acreditable pagado</h2><div class="table-wrap"><table class="t">
+<thead><tr><th scope="col">Tasa</th><th scope="col" class="num">Base pagada</th><th scope="col" class="num">IVA</th></tr></thead>
+<tbody>{% for r in data.compras %}<tr><th scope="row">{{ r.tax.name }}</th><td class="num">{{ r.base|money }}</td><td class="num">{{ r.amount|money }}</td></tr>{% empty %}<tr><td colspan="3" class="empty">Sin pagos en el mes.</td></tr>{% endfor %}
+{% if data.otros_acreditable %}<tr><th scope="row">Otros movimientos en la cuenta</th><td></td><td class="num">{{ data.otros_acreditable|money }}</td></tr>{% endif %}</tbody>
+<tfoot><tr><th scope="row">Total pagado</th><td></td><td class="num">{{ data.acreditable|money }}</td></tr></tfoot></table></div></section>
+</div>
+<div class="split">
+<section class="card wide"><h2>Determinación</h2>
+<div class="pairs"><div><span>IVA trasladado cobrado</span><span class="mono">{{ data.causado|money }}</span></div><div><span>IVA acreditable pagado</span><span class="mono">{{ data.acreditable|neg|money }}</span></div><div class="strong"><span>{% if data.a_favor %}Saldo a favor{% else %}IVA a cargo{% endif %}</span><span class="mono">{% if data.a_favor %}{{ data.a_favor|money }}{% else %}{{ data.a_cargo|money }}{% endif %}</span></div></div>
+{% if data.settled %}<p class="note">La póliza de determinación de este mes ya está registrada con la referencia DET-IVA-{{ data.year }}{{ data.month|stringformat:"02d" }}.</p>
+{% elif can_settle %}<form method="post" class="form-actions print-hide" data-confirm="¿Registrar la póliza de determinación de IVA del mes?">{% csrf_token %}<button class="btn primary" type="submit">Registrar póliza de determinación</button></form>
+<p class="note">La póliza cancela el IVA cobrado contra el pagado y deja la diferencia en IVA por pagar o en saldo a favor.</p>
+{% else %}<p class="note">El mes sigue abierto. La determinación se registra al cierre.</p>{% endif %}</section>
+<section class="card narrow"><h2 class="eyebrow">Todavía sin flujo</h2>
+<div class="pairs"><div><span>IVA trasladado por cobrar</span><span class="mono">{{ data.pendiente_cobro|money }}</span></div><div><span>IVA acreditable por pagar</span><span class="mono">{{ data.pendiente_pago|money }}</span></div></div>
+<p class="note">Se causa y se acredita hasta que la factura se cobra o se paga.</p></section>
+</div>
+{% endblock %}

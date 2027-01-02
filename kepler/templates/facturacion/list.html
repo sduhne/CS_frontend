@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Facturación{% endblock %}
+{% block content %}
+<div class="head"><h1>Facturación</h1>
+<div class="actions">{% if side == "clientes" %}<a class="btn primary" href="{% url 'facturacion:new' 'out_invoice' %}">Nueva factura</a>{% else %}<a class="btn primary" href="{% url 'facturacion:new' 'in_invoice' %}">Registrar factura de proveedor</a>{% endif %}</div></div>
+<div class="tabs" role="group" aria-label="Tipo de documento">
+<a href="{% url 'facturacion:list' %}"{% if side == "clientes" %} aria-current="true"{% endif %}>Clientes</a>
+<a href="{% url 'facturacion:suppliers' %}"{% if side == "proveedores" %} aria-current="true"{% endif %}>Proveedores</a>
+</div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Estado">
+<a href="{% qs estado=None %}"{% if tab == "todas" %} aria-current="true"{% endif %}>Todas</a>
+<a href="{% qs estado='borradores' %}"{% if tab == "borradores" %} aria-current="true"{% endif %}>Borradores{% if counts.borradores %}<span class="n">{{ counts.borradores }}</span>{% endif %}</a>
+<a href="{% qs estado='abiertas' %}"{% if tab == "abiertas" %} aria-current="true"{% endif %}>Con saldo</a>
+<a href="{% qs estado='vencidas' %}"{% if tab == "vencidas" %} aria-current="true"{% endif %}>Vencidas{% if counts.vencidas %}<span class="n">{{ counts.vencidas }}</span>{% endif %}</a>
+<a href="{% qs estado='pagadas' %}"{% if tab == "pagadas" %} aria-current="true"{% endif %}>Pagadas</a>
+<a href="{% qs estado='canceladas' %}"{% if tab == "canceladas" %} aria-current="true"{% endif %}>Canceladas</a>
+</div>
+<form class="search" method="get" role="search">{% if tab != "todas" %}<input type="hidden" name="estado" value="{{ tab }}">{% endif %}
+<input type="search" name="q" value="{{ q }}" placeholder="Folio, contacto o folio fiscal" aria-label="Buscar facturas"><button class="btn" type="submit">Buscar</button></form>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Folio</th><th scope="col">{% if side == "clientes" %}Cliente{% else %}Proveedor{% endif %}</th><th scope="col">Tipo</th><th scope="col">Fecha</th><th scope="col">Vence</th><th scope="col" class="num">Total</th><th scope="col" class="num">Saldo</th><th scope="col">Estado</th></tr></thead>
+<tbody>
+{% for inv in page %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' inv.pk %}">{{ inv.display_number }}</a></th><td>{{ inv.partner.name }}</td><td>{% if inv.is_refund %}Nota de crédito{% else %}Factura{% endif %}</td><td class="mono">{{ inv.date|fecha }}</td><td class="mono">{{ inv.due_date|fecha }}</td><td class="num">{{ inv.total|money }} {{ inv.currency }}</td><td class="num">{{ inv.amount_residual|money }}</td><td>{% state inv.state inv.state_label %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">No hay documentos en esta vista.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

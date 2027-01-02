@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Inventario{% endblock %}
+{% block content %}
+<div class="head"><h1>Inventario</h1><div class="actions"><a class="btn" href="{% url 'inventario:moves' %}">Movimientos</a><a class="btn primary" href="{% url 'inventario:new' %}">Nuevo producto</a></div></div>
+<div class="grid c3">
+<div class="kpi"><div class="eyebrow">Valor del inventario</div><div class="value">{{ stock_value|money }}</div><div class="sub">costo promedio · {{ company.currency }}</div></div>
+<div class="kpi">{% if low_count %}<span class="flag" aria-hidden="true"></span>{% endif %}<div class="eyebrow">En o bajo el mínimo</div><div class="value">{{ low_count }}</div><div class="sub">{% if low_count %}<a class="down" href="?vista=bajas">▼ revisar y reabastecer</a>{% else %}existencias completas{% endif %}</div></div>
+<div class="kpi"><div class="eyebrow">Productos almacenables</div><div class="value">{{ storable_count }}</div><div class="sub">{{ warehouses }} almacén{{ warehouses|pluralize:"es" }}</div></div>
+</div>
+<div class="toolbar">
+<div class="tabs" role="group" aria-label="Vista">
+<a href="{% qs vista=None %}"{% if tab == "todos" %} aria-current="true"{% endif %}>Todos</a>
+<a href="{% qs vista='almacenables' %}"{% if tab == "almacenables" %} aria-current="true"{% endif %}>Almacenables</a>
+<a href="{% qs vista='servicios' %}"{% if tab == "servicios" %} aria-current="true"{% endif %}>Servicios</a>
+<a href="{% qs vista='gastos' %}"{% if tab == "gastos" %} aria-current="true"{% endif %}>Gastos</a>
+<a href="{% qs vista='bajas' %}"{% if tab == "bajas" %} aria-current="true"{% endif %}>Existencia baja</a>
+</div>
+<form class="search" method="get" role="search">{% if tab != "todos" %}<input type="hidden" name="vista" value="{{ tab }}">{% endif %}
+<input type="search" name="q" value="{{ q }}" placeholder="Nombre, clave interna o clave SAT" aria-label="Buscar productos"><button class="btn" type="submit">Buscar</button></form>
+</div>
+<section class="card flush"><div class="table-wrap"><table class="t min-l">
+<thead><tr><th scope="col">Clave</th><th scope="col">Producto</th><th scope="col">Tipo</th><th scope="col" class="num">Existencia</th><th scope="col" class="num">Mínimo</th><th scope="col" class="num">Costo prom.</th><th scope="col" class="num">Precio</th><th scope="col">Estado</th></tr></thead>
+<tbody>
+{% for p in page %}<tr><th scope="row" class="key"><a href="{% url 'inventario:detail' p.pk %}">{{ p.sku }}</a></th><td>{{ p.name }}</td><td>{{ p.get_kind_display }}</td>
+{% if p.is_storable %}<td class="num">{{ p.on_hand|num }}</td><td class="num">{{ p.min_stock|num }}</td><td class="num">{{ p.cost|money }}</td>{% else %}<td></td><td></td><td></td>{% endif %}
+<td class="num">{% if p.can_be_sold %}{{ p.sale_price|money }}{% endif %}</td>
+<td>{% if not p.active %}{% state "cancelled" "Inactivo" %}{% elif p.is_storable and p.min_stock > 0 and p.on_hand <= p.min_stock %}{% state "overdue" "Reabastecer" %}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">Ningún producto coincide.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% include "partials/pager.html" %}
+{% endblock %}

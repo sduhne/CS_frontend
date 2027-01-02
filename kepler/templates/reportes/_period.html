@@ -1,0 +1,6 @@
+{% load kepler %}<form method="get" class="card print-hide"><div class="inline-form">
+<div class="field"><label for="desde">Desde</label><input type="date" id="desde" name="desde" value="{{ start|date:'Y-m-d' }}"></div>
+<div class="field"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta" value="{{ end|date:'Y-m-d' }}"></div>
+<button class="btn primary" type="submit">Consultar</button>
+<div class="chips">{% for label, a, b in ranges %}<a class="chip" href="?desde={{ a|date:"Y-m-d" }}&amp;hasta={{ b|date:"Y-m-d" }}">{{ label }}</a>{% endfor %}</div>
+</div></form>

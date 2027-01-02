@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Balance general{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'reportes:index' %}">Reportes</a> / Balance general</nav>{% endblock %}
+{% block content %}
+{% include "reportes/_head.html" with title="Balance general" subtitle=company.name %}
+<form method="get" class="card print-hide"><div class="inline-form">
+<div class="field"><label for="al">Al día</label><input type="date" id="al" name="al" value="{{ as_of|date:'Y-m-d' }}"></div>
+<button class="btn primary" type="submit">Consultar</button></div></form>
+<div class="grid c2">
+<section class="card flush"><div class="card-head"><h2>Activo</h2><span class="mono muted">al {{ as_of|fecha }}</span></div>
+<div class="table-wrap"><table class="t"><tbody>
+{% include "reportes/_section.html" with title="Circulante" section=data.circulante total_label="Total circulante" %}
+{% if data.fijo.items %}{% include "reportes/_section.html" with title="No circulante" section=data.fijo total_label="Total no circulante" %}{% endif %}
+</tbody><tfoot><tr><th scope="row">Total del activo</th><td class="num">{{ data.activo_total|money }}</td></tr></tfoot></table></div></section>
+<section class="card flush"><div class="card-head"><h2>Pasivo y capital</h2><span class="mono muted">{{ company.currency }}</span></div>
+<div class="table-wrap"><table class="t"><tbody>
+{% include "reportes/_section.html" with title="Pasivo" section=data.pasivo total_label="Total del pasivo" %}
+<tr class="section"><th scope="rowgroup" colspan="2">Capital contable</th></tr>
+{% for i in data.capital.items %}<tr><th scope="row"><span class="mono muted">{{ i.account.code }}</span> {{ i.account.name }}</th><td class="num">{{ i.amount|money }}</td></tr>{% endfor %}
+<tr><th scope="row">Resultado de ejercicios anteriores</th><td class="num">{{ data.resultado_anteriores|money }}</td></tr>
+<tr><th scope="row">Resultado del ejercicio</th><td class="num">{{ data.resultado_ejercicio|money }}</td></tr>
+<tr class="total"><th scope="row">Total del capital</th><td class="num">{{ data.capital_total|money }}</td></tr>
+</tbody><tfoot><tr><th scope="row">Total de pasivo y capital</th><td class="num">{{ data.pasivo_capital_total|money }}</td></tr></tfoot></table></div></section>
+</div>
+<p class="note">{% if data.cuadra %}El activo es igual a la suma de pasivo y capital.{% else %}<span class="down">▼ El balance tiene una diferencia. Revisa los cruces de integridad en Reportes.</span>{% endif %}</p>
+{% endblock %}

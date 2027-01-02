@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}Póliza {{ entry.number }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% url 'contabilidad:entries' %}">Pólizas</a> / {{ entry.number }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>Póliza {{ entry.number }}</h1>
+<div class="chips"><span class="chip">{{ entry.get_kind_display }}</span><span class="chip">{{ entry.get_status_display }}</span>{% if automatic %}<span class="chip">Automática</span>{% else %}<span class="chip">Manual</span>{% endif %}</div></div>
+<div class="actions"><button class="btn" type="button" data-print>Imprimir</button>
+{% if entry.status == "posted" and not automatic %}<form method="post" data-confirm="¿Cancelar la póliza {{ entry.number }}?">{% csrf_token %}<input type="hidden" name="accion" value="cancelar"><button class="btn danger" type="submit">Cancelar</button></form>{% endif %}</div></div>
+<section class="card"><dl class="dl"><dt>Fecha</dt><dd class="mono">{{ entry.date|fecha }}</dd><dt>Concepto</dt><dd>{{ entry.concept }}</dd><dt>Referencia</dt><dd class="mono">{{ entry.reference|default:"Sin referencia" }}</dd>
+<dt>Origen</dt><dd>{% for inv in invoices %}<a class="link" href="{% url 'facturacion:detail' inv.pk %}">{{ inv.get_kind_display }} {{ inv.number }}</a> {% endfor %}{% for p in payments %}<a class="link" href="{% url 'pagos:detail' p.pk %}">{{ p.get_kind_display }} {{ p.number }}</a> {% endfor %}{% if moves %}Movimiento de inventario{% endif %}{% if not automatic %}Captura manual{% endif %}</dd>
+{% if entry.reversal_of %}<dt>Revierte a</dt><dd><a class="link mono" href="{% url 'contabilidad:entry' entry.reversal_of.pk %}">{{ entry.reversal_of.number }}</a></dd>{% endif %}
+{% for r in reversals %}<dt>Revertida por</dt><dd><a class="link mono" href="{% url 'contabilidad:entry' r.pk %}">{{ r.number }}</a></dd>{% endfor %}
+<dt>Capturó</dt><dd>{{ entry.created_by.get_full_name|default:entry.created_by.username|default:"Sistema" }}</dd></dl></section>
+<section class="card flush"><h2>Movimientos</h2>
+{% include "partials/entry_lines.html" %}
+<div class="totals"><div class="grand"><span>Sumas iguales</span><span class="mono">{{ entry.total|money }}</span></div></div></section>
+{% endblock %}

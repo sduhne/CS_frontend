@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load kepler %}
+{% block title %}{{ inv.display_number }}{% endblock %}
+{% block crumbs %}<nav class="crumbs" aria-label="Ruta"><a href="{% if side == 'clientes' %}{% url 'facturacion:list' %}{% else %}{% url 'facturacion:suppliers' %}{% endif %}">Facturas de {{ side }}</a> / {{ inv.display_number }}</nav>{% endblock %}
+{% block content %}
+<div class="head"><div class="head-title"><h1>{% if inv.is_refund %}Nota de crédito{% else %}Factura{% endif %} {{ inv.display_number }}</h1>
+<div class="chips">
+{% if inv.is_sale %}<span class="chip">CFDI 4.0 · {% if inv.is_refund %}Egreso{% else %}Ingreso{% endif %}</span>{% else %}<span class="chip">Comprobante recibido</span>{% endif %}
+<span class="chip">{{ inv.metodo_pago }}{% if inv.payment_term_days %} · {{ inv.payment_term_days }} días{% endif %}</span>
+{% if inv.currency != company.currency %}<span class="chip">{{ inv.currency }} · TC {{ inv.exchange_rate|num }}</span>{% endif %}
+{% if inv.is_sale and not is_fiscal %}<span class="chip">Modo demo · sin validez fiscal</span>{% endif %}
+</div></div>
+<div class="actions">
+{% if inv.status == "draft" %}
+<a class="btn" href="{% url 'facturacion:edit' inv.pk %}">Editar</a>
+<form method="post" data-confirm="¿Eliminar este borrador?">{% csrf_token %}<input type="hidden" name="accion" value="eliminar"><button class="btn danger" type="submit">Eliminar</button></form>
+<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="publicar"><button class="btn primary" type="submit">{% if inv.is_sale %}Timbrar{% else %}Registrar{% endif %}</button></form>
+{% else %}
+{% if inv.is_sale %}<a class="btn" href="{% url 'facturacion:xml' inv.pk %}">XML</a>{% endif %}
+<a class="btn" href="{% url 'facturacion:print' inv.pk %}">Imprimir / PDF</a>
+{% if inv.kind == "out_invoice" and inv.status == "posted" %}<form method="post">{% csrf_token %}<input type="hidden" name="accion" value="nota"><button class="btn" type="submit">Nota de crédito</button></form>{% endif %}
+{% if inv.status == "posted" and not inv.is_refund %}<a class="btn primary" href="{% url 'facturacion:pay' inv.pk %}">{% if inv.is_sale %}Registrar cobro{% else %}Registrar pago{% endif %}</a>{% endif %}
+{% endif %}
+</div></div>
+{% include "partials/steps.html" %}
+<div class="grid c2">
+<section class="card"><h2 class="eyebrow">{% if inv.is_sale %}Receptor{% else %}Emisor{% endif %}</h2>
+<div class="lead"><a href="{% url 'contactos:detail' inv.partner.pk %}">{{ inv.partner.name }}</a></div>
+<dl class="dl"><dt>RFC</dt><dd class="mono">{{ inv.partner.rfc }}</dd><dt>Régimen fiscal</dt><dd>{{ inv.partner.get_regimen_fiscal_display }}</dd><dt>Domicilio fiscal</dt><dd>{{ inv.partner.address|default:"Sin domicilio" }}</dd>{% if inv.is_sale %}<dt>Uso del CFDI</dt><dd>{{ inv.get_uso_cfdi_display }}</dd>{% endif %}</dl></section>
+<section class="card"><h2 class="eyebrow">Comprobante</h2>
+<dl class="dl">
+{% if inv.is_sale %}<dt>Folio fiscal</dt><dd class="mono">{{ inv.cfdi_uuid|default:"Se asigna al timbrar" }}</dd>{% else %}<dt>Folio del proveedor</dt><dd class="mono">{{ inv.supplier_ref|default:"Sin capturar" }}</dd>{% if inv.supplier_uuid %}<dt>UUID recibido</dt><dd class="mono">{{ inv.supplier_uuid }}</dd>{% endif %}{% endif %}
+<dt>Fecha / vence</dt><dd class="mono">{{ inv.date|fecha }}{% if inv.due_date %} · {{ inv.due_date|fecha }}{% endif %}</dd>
+<dt>Método de pago</dt><dd>{{ inv.get_metodo_pago_display }}</dd><dt>Forma de pago</dt><dd>{{ inv.get_forma_pago_display }}</dd><dt>Moneda</dt><dd>{{ inv.get_currency_display }}</dd>
+{% if inv.sale_order %}<dt>Origen</dt><dd><a class="link" href="{% url 'ventas:detail' inv.sale_order.pk %}">Pedido {{ inv.sale_order.number }}</a></dd>{% endif %}
+{% if inv.purchase_order %}<dt>Origen</dt><dd><a class="link" href="{% url 'compras:detail' inv.purchase_order.pk %}">Orden {{ inv.purchase_order.number }}</a></dd>{% endif %}
+{% if inv.origin_invoice %}<dt>Factura relacionada</dt><dd><a class="link" href="{% url 'facturacion:detail' inv.origin_invoice.pk %}">{{ inv.origin_invoice.number }}</a> · relación 01</dd>{% endif %}
+{% if inv.status == "cancelled" %}<dt>Motivo de cancelación</dt><dd>{{ inv.get_cancel_reason_display }}</dd>{% endif %}
+</dl></section>
+</div>
+<section class="card"><h2>Conceptos</h2>
+{% include "partials/lines_table.html" with doc=inv show_sat=True %}
+{% if inv.status == "posted" or inv.status == "paid" %}<div class="totals"><div class="grand"><span>{% if inv.is_sale %}Saldo insoluto{% else %}Saldo por pagar{% endif %}</span><span class="mono">{{ inv.amount_residual|money }}</span></div></div>{% endif %}
+{% if inv.notes %}<p class="note">{{ inv.notes }}</p>{% endif %}</section>
+{% if allocations %}<section class="card flush"><h2>{% if inv.is_sale %}Cobros aplicados{% else %}Pagos aplicados{% endif %}</h2>
+<div class="table-wrap"><table class="t min-m"><thead><tr><th scope="col">Parcialidad</th><th scope="col">Folio</th><th scope="col">Fecha</th><th scope="col">Forma de pago</th><th scope="col" class="num">Saldo anterior</th><th scope="col" class="num">Importe</th><th scope="col" class="num">Saldo insoluto</th><th scope="col">Estado</th></tr></thead><tbody>
+{% for a in allocations %}<tr><td class="mono">{{ a.installment }}</td><th scope="row" class="key"><a href="{% url 'pagos:detail' a.payment.pk %}">{{ a.payment.number }}</a></th><td class="mono">{{ a.payment.date|fecha }}</td><td>{{ a.payment.get_forma_pago_display }}</td><td class="num">{{ a.previous_balance|money }}</td><td class="num">{{ a.amount|money }}</td><td class="num">{{ a.new_balance|money }}</td><td>{% state a.payment.status a.payment.get_status_display %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if credit_notes %}<section class="card flush"><h2>Notas de crédito relacionadas</h2><div class="table-wrap"><table class="t"><tbody>
+{% for nc in credit_notes %}<tr><th scope="row" class="key"><a href="{% url 'facturacion:detail' nc.pk %}">{{ nc.display_number }}</a></th><td class="mono">{{ nc.date|fecha }}</td><td class="num">{{ nc.total|money }}</td><td>{% state nc.state nc.state_label %}</td></tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+<div class="split">
+<div class="stack wide">
+{% if inv.journal_entry %}<section class="card flush"><div class="card-head"><h2>Póliza contable</h2><a class="link mono" href="{% url 'contabilidad:entry' inv.journal_entry.pk %}">{{ inv.journal_entry.number }}</a></div>
+{% include "partials/entry_lines.html" %}
+<p class="note">El IVA se registra como no cobrado y pasa a cobrado con cada pago, en proporción a lo pagado.</p></section>{% endif %}
+{% if inv.status == "posted" %}<section class="card"><h2>Cancelar el documento</h2>
+<p class="note">{% if inv.is_sale %}La cancelación se reporta al SAT con su motivo. {% endif %}Si hay pagos aplicados, cancélalos primero.</p>
+<form method="post" class="inline-form" data-confirm="¿Cancelar {{ inv.number }}? Se generará la póliza inversa.">{% csrf_token %}<input type="hidden" name="accion" value="cancelar">
+<div class="field"><label for="motivo">Motivo</label><select id="motivo" name="motivo">{% for code, label in cancel_reasons %}<option value="{{ code }}"{% if code == "02" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+<button class="btn danger" type="submit">Cancelar documento</button></form></section>{% endif %}
+</div>
+<div class="narrow">{% include "partials/history.html" %}</div>
+</div>
+{% endblock %}

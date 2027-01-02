@@ -1,0 +1,13 @@
+{% load kepler %}<form method="post" class="stack" novalidate>{% csrf_token %}
+{% include "partials/form_errors.html" %}
+<section class="card"><h2>Datos generales</h2><div class="form-grid">
+{% for f in form %}{% if f.name == "notes" %}{% field f "wide" %}{% else %}{% field f %}{% endif %}{% endfor %}
+</div></section>
+<section class="card"><h2>{{ lines_title|default:"Partidas" }}</h2>
+<p class="note">Al elegir un producto se llenan descripción, unidad, precio e impuestos. Los totales se recalculan al guardar.</p>
+{% include "partials/lines_form.html" %}
+</section>
+<div class="form-actions"><button class="btn primary" type="submit">Guardar</button><a class="btn" href="{{ cancel_url }}">Cancelar</a></div>
+</form>
+{{ line_data|json_script:"line-data" }}
+{{ partner_data|json_script:"partner-data" }}

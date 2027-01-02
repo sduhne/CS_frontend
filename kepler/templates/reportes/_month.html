@@ -1,0 +1,4 @@
+<form method="get" class="card print-hide"><div class="inline-form">
+<div class="field"><label for="periodo">Mes</label><select id="periodo" name="periodo" data-autosubmit>{% for m in months %}<option value="{{ m.value }}"{% if m.value == current %} selected{% endif %}>{{ m.label }}</option>{% endfor %}</select></div>
+<button class="btn primary" type="submit">Consultar</button>
+</div></form>
